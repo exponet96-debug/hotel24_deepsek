@@ -4754,11 +4754,13 @@ html[data-theme='dark'] .h24d-room-photo.is-loading {
 html[data-theme='dark'] .h24d-room-photo { background: #1a222c; }
 
 /* ---- Скелетон блока номеров --------------------------------------------
-   Пока ответ партнёра в пути, на месте списка — его будущая форма: заголовок, две
-   строки с описанием и цена. Переливание своё: готовый .skeleton-block из footer.css
-   светло-серый и на тёмной панели вспыхивал бы. */
+   Пока ответ партнёра в пути, на месте списка — его будущая форма: настоящий заголовок
+   «Номера и цены», строка-пояснение и две карточки номера (название, мета, три превью,
+   цена). Размеры заданы в rem, а не в процентах: проценты в широкой панели растягивали
+   полосы на всю ширину и скелетон читался как случайные серые прямоугольники. */
 
-.h24d-rooms--loading .h24d-room { padding: .5rem 0; border-top: 0; }
+.h24d-rooms--loading { padding: 0 1rem .5rem; }
+.h24d-rooms--loading .h24d-room { padding: .75rem 0; border-top: 1px solid #eef2f7; }
 
 .h24d-skel {
     background: linear-gradient(90deg, #e8eef5 25%, #f4f8fc 37%, #e8eef5 63%);
@@ -4772,17 +4774,16 @@ html[data-theme='dark'] .h24d-room-photo { background: #1a222c; }
     100% { background-position: 0 50%; }
 }
 
-.h24d-skel-line { height: .75rem; margin-bottom: .5rem; }
-.h24d-skel-line.is-title { width: 42%; height: 1rem; }
-.h24d-skel-line.is-note { width: 62%; }
-.h24d-skel-line.is-room { width: 70%; height: .875rem; }
-.h24d-skel-line.is-meta { width: 38%; }
-.h24d-skel-line.is-price { width: 28%; height: .875rem; margin-bottom: 0; }
+.h24d-skel-line { height: .75rem; margin: 0 0 .5rem; border-radius: .25rem; }
+.h24d-skel-line.is-note { width: 15rem; max-width: 70%; }
+.h24d-skel-line.is-room { width: 11rem; max-width: 80%; height: .875rem; margin: .75rem 0 .5rem; }
+.h24d-skel-line.is-meta { width: 7.5rem; max-width: 60%; }
+.h24d-skel-line.is-price { width: 5rem; height: .875rem; margin: .5rem 0 0; }
 
 .h24d-skel-photo {
     flex: 0 0 auto;
-    width: 6.5rem;
-    height: 4.25rem;
+    width: 4.5rem;
+    height: 3.25rem;
     border-radius: .5rem;
 }
 

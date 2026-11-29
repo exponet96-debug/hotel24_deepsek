@@ -602,7 +602,11 @@
         var block = make('section', 'h24d-rooms h24d-rooms--loading');
         block.setAttribute('aria-hidden', 'true');
 
-        block.appendChild(make('div', 'h24d-skel h24d-skel-line is-title'));
+        // Настоящий заголовок: без него скелетон читался как случайные серые полосы.
+        var skeletonTitle = make('h3', 'h24d-rooms-title');
+        skeletonTitle.textContent = 'Номера и цены';
+        block.appendChild(skeletonTitle);
+
         block.appendChild(make('div', 'h24d-skel h24d-skel-line is-note'));
 
         for (var i = 0; i < 2; i++) {
