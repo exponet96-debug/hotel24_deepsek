@@ -1267,10 +1267,21 @@
             gallery.setAttribute('tabindex', '0');
             gallery.setAttribute('aria-label', 'Фотографии гостиницы');
             for (var p = 0; p < photos.length; p++) {
-                var img = make('img', 'h24d-photo');
+                var img = make('img', 'h24d-photo is-loading');
                 img.src = photos[p];
                 img.alt = (name || 'Гостиница') + ' — фото ' + (p + 1);
                 img.loading = p === 0 ? 'eager' : 'lazy';
+
+                // Пока кадр не пришёл — скелетон на месте снимка. Через this, а не через
+                // переменную цикла: иначе обработчики смотрели бы на последнюю картинку.
+                img.addEventListener('load', function () {
+                    this.classList.remove('is-loading');
+                });
+                img.addEventListener('error', function () {
+                    this.classList.remove('is-loading');
+                    this.classList.add('is-broken');
+                });
+
                 gallery.appendChild(img);
             }
             panel.appendChild(gallery);

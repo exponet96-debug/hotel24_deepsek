@@ -4722,6 +4722,26 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
 
 .h24d-room-photo.is-broken { opacity: .35; }
 
+/* Скелетон ждёт загрузки и в главной ленте гостиницы: пока снимок не пришёл, на его
+   месте переливается подложка. Кадры ленты ленивые, поэтому скелетон виден и при
+   прокрутке вбок — до момента, когда кадр реально понадобился. */
+.h24d-photo.is-loading {
+    background: linear-gradient(90deg, #e8eef5 25%, #f4f8fc 37%, #e8eef5 63%);
+    background-size: 400% 100%;
+    animation: h24-skel 1.4s ease infinite;
+}
+
+.h24d-photo.is-broken { opacity: .35; }
+
+html[data-theme='dark'] .h24d-photo.is-loading {
+    background: linear-gradient(90deg, #1c2531 25%, #243040 37%, #1c2531 63%);
+    background-size: 400% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .h24d-photo.is-loading { animation: none; }
+}
+
 html[data-theme='dark'] .h24d-room-photo.is-loading {
     background: linear-gradient(90deg, #1c2531 25%, #243040 37%, #1c2531 63%);
     background-size: 400% 100%;
