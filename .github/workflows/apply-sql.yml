@@ -43,7 +43,7 @@ jobs:
     steps:
       - name: Apply scripts
         shell: powershell
-        working-directory: C:\inetpub\wwwroot\hotel24_github
+        working-directory: C:\inetpub\wwwroot\hotel24_deepsek
         run: |
           $ErrorActionPreference = "Stop"
 

@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-hotel24-kimi
+  group: deploy-hotel24-deepsek
   cancel-in-progress: false
 
 jobs:
@@ -18,13 +18,13 @@ jobs:
     steps:
       - name: Deploy main to IIS directory
         shell: powershell
-        working-directory: C:\inetpub\wwwroot\hotel24_kimi
+        working-directory: C:\inetpub\wwwroot\hotel24_deepsek
         env:
           GH_DEPLOY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = "Stop"
-          $target = "C:\inetpub\wwwroot\hotel24_kimi"
-          $repoUrl = "https://github.com/exponet96-debug/hotel24_kimi.git"
+          $target = "C:\inetpub\wwwroot\hotel24_deepsek"
+          $repoUrl = "https://github.com/exponet96-debug/hotel24_deepsek.git"
 
           $machinePath = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
           $userPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
@@ -38,7 +38,7 @@ jobs:
 
           $newRepository = -not (Test-Path -LiteralPath (Join-Path $target ".git"))
           if ($newRepository) {
-            $backupRoot = Join-Path $env:RUNNER_WORKSPACE "hotel24_kimi_backups"
+            $backupRoot = Join-Path $env:RUNNER_WORKSPACE "hotel24_deepsek_backups"
             $backup = Join-Path $backupRoot ("backup_" + [DateTime]::UtcNow.ToString("yyyyMMdd_HHmmss"))
             New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
 
