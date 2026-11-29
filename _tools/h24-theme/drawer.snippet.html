@@ -719,7 +719,15 @@
             cityNode.textContent = city;
             textBox.appendChild(cityNode);
         }
-        panel.appendChild(textBox);
+        // Название и адрес ставим сразу под шапкой, перед блоком фактов: это первое, что
+        // читают в панели, и искать его после фотографий приходилось прокруткой.
+        // На телефоне порядок по-прежнему задаёт CSS (order), там всё остаётся как было.
+        var factsBlock = panel.querySelector('.h24d-facts');
+        if (factsBlock && factsBlock.parentNode === panel) {
+            panel.insertBefore(textBox, factsBlock);
+        } else {
+            panel.appendChild(textBox);
+        }
 
         // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
         // и панель тогда перерисовывается.
