@@ -67,6 +67,10 @@
     var windowIndex = {};
     var priceCache = {};
 
+    // Очередь цен: одна на гостиницу. Без этого каждое переоткрытие панели запускало
+    // вторую очередь по тем же окнам, и запросы копились.
+    var priceQueue = {};
+
     // Идентификатор гостиницы у партнёра. Отдельного атрибута в разметке нет, зато он есть
     // в адресе карты (MapCardUrl строит /hotel/{id}?…) и в ссылке на страницу отеля.
     // Не нашли — значит ссылки ведут к партнёру, и панель обойдётся фотографиями карточки.
@@ -151,9 +155,29 @@
         return day.getFullYear() + '-' + month + '-' + date;
     }
 
-    function getJson(url) {
-        return fetch(url, { credentials: 'same-origin' })
-            .then(function (response) { return response.ok ? response.json() : null; });
+    // Запрос с таймаутом. Без него подвисший ответ партнёра держит соединения браузера,
+    // и страница выглядит заклинившей: очередь цен идёт по одному запросу и ждала бы
+    // каждый сколько угодно. Таймаут обрывает ожидание, и очередь идёт дальше.
+    function getJson(url, timeoutMs) {
+        var limit = timeoutMs || 12000;
+
+        var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+        var timer = setTimeout(function () {
+            if (controller) { controller.abort(); }
+        }, limit);
+
+        var options = { credentials: 'same-origin' };
+        if (controller) { options.signal = controller.signal; }
+
+        return fetch(url, options)
+            .then(function (response) {
+                clearTimeout(timer);
+                return response.ok ? response.json() : null;
+            })
+            .catch(function (error) {
+                clearTimeout(timer);
+                throw error;
+            });
     }
 
     // Идентификатор первого предложения в ответе. Структура ответа партнёра в документации
@@ -557,6 +581,7 @@
     function loadPrices(card) {
         var id = hotelIdOf(card);
         if (!id) { return; }
+        if (priceQueue[id]) { return; }
 
         var cache = priceCache[id] || (priceCache[id] = {});
         var pending = [];
@@ -566,6 +591,8 @@
         }
         if (!pending.length) { return; }
 
+        priceQueue[id] = true;
+
         var active = activeWindow(id);
         pending.sort(function (a, b) {
             if (a === active) { return -1; }
@@ -573,14 +600,20 @@
             return a - b;
         });
 
+        var failures = 0;
+
+        var finish = function () {
+            priceQueue[id] = false;
+        };
+
         var step = function () {
-            if (!pending.length) { return; }
-            if (!panel || currentCard !== card) { return; }
+            if (!pending.length) { finish(); return; }
+            if (!panel || currentCard !== card) { finish(); return; }
 
             var index = pending.shift();
             cache[index] = 'loading';
 
-            getJson(offerUrl(id, index))
+            getJson(offerUrl(id, index), 9000)
                 .then(function (data) {
                     cache[index] = minOfferPrice(data && data.rooms);
                     updatePriceNode(id, index);
@@ -589,6 +622,20 @@
                 .catch(function () {
                     cache[index] = null;
                     updatePriceNode(id, index);
+                    failures++;
+
+                    // Два провала подряд — партнёр или сеть лежат. Не держим страницу
+                    // оставшимися запросами: помечаем окна «нет мест» и выходим.
+                    if (failures >= 2) {
+                        while (pending.length) {
+                            var rest = pending.shift();
+                            cache[rest] = null;
+                            updatePriceNode(id, rest);
+                        }
+                        finish();
+                        return;
+                    }
+
                     step();
                 });
         };
