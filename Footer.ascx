@@ -337,13 +337,31 @@
         return out;
     }
 
+    // Пояснение над номерами, когда они показаны не на выбранные даты. Живёт отдельной
+    // функцией, потому что блок номеров собирается в двух местах: при открытии панели
+    // и при точечном обновлении, когда ответ пришёл.
+    function withFallbackNote(block, card) {
+        if (!block) { return block; }
+
+        var id = hotelIdOf(card);
+        if (!fallbackNote[id]) { return block; }
+
+        var line = make('p', 'h24d-rooms-note');
+        line.textContent = 'На ваши даты мест нет — показаны номера на ' +
+            windowRangeLabel(activeWindow(id));
+        block.insertBefore(line, block.firstChild);
+
+        return block;
+    }
+
     // Точечное обновление блока номеров: заменяем только его, не трогая остальную панель.
     // Полная перерисовка на телефоне сбрасывала прокрутку и пересоздавала все <img> ленты.
     function refreshRooms(card) {
         if (!panel || currentCard !== card) { return; }
 
         var id = hotelIdOf(card);
-        var fresh = buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'), card);
+        var fresh = withFallbackNote(
+            buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'), card), card);
         var existing = panel.querySelector('.h24d-rooms');
 
         if (existing) {
@@ -1581,13 +1599,7 @@
 
         // Номера показаны на другие даты (на выбранные мест нет) — говорим об этом прямо,
         // иначе непонятно, почему в блоке не те числа, что в карточке дат.
-        var roomsHotelId = hotelIdOf(card);
-        if (roomsBlock && fallbackNote[roomsHotelId]) {
-            var fallbackLine = make('p', 'h24d-rooms-note');
-            fallbackLine.textContent = 'На ваши даты мест нет — показаны номера на ' +
-                windowRangeLabel(activeWindow(roomsHotelId));
-            roomsBlock.insertBefore(fallbackLine, roomsBlock.firstChild);
-        }
+        withFallbackNote(roomsBlock, card);
 
         if (roomsBlock) { panel.appendChild(roomsBlock); }
 
