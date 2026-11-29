@@ -349,6 +349,7 @@
         viewer.setAttribute('aria-label', 'Просмотр фотографий');
         viewer.innerHTML =
             '<div class="h24d-viewer-bar">' +
+                '<span class="h24d-viewer-count"></span>' +
                 '<span class="h24d-viewer-title"></span>' +
                 '<div class="h24d-viewer-actions">' +
                     '<button type="button" class="h24d-viewer-btn" data-act="zoom" aria-label="Масштаб 1:1" title="Масштаб 1:1">' +
@@ -419,6 +420,8 @@
         photo.alt = 'Фото ' + (viewerIndex + 1) + ' из ' + viewerUrls.length;
 
         viewer.querySelector('.h24d-viewer-title').textContent = viewerTitle;
+        viewer.querySelector('.h24d-viewer-count').textContent =
+            (viewerIndex + 1) + ' / ' + viewerUrls.length;
 
         var dots = viewer.querySelector('.h24d-viewer-dots');
         dots.innerHTML = '';

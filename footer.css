@@ -4949,16 +4949,38 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     align-items: center;
     justify-content: center;
     min-height: 3.5rem;
-    padding: .5rem 6rem .5rem 1rem;
+    padding: .5rem 6.5rem;
     background: #f1f2f4;
 }
 
+/* Заголовок центрируем абсолютно: у бара справа стоят кнопки, и во flex он смещался
+   влево. Длинное название обрезается многоточием, а не ломает шапку. */
 .h24d-viewer-title {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: calc(100% - 12rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
     color: #111827;
+}
+
+/* Счётчик — слева: когда кадров больше двадцати, точки не рисуем, и номер кадра
+   иначе негде увидеть. */
+.h24d-viewer-count {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: .8125rem;
+    font-variant-numeric: tabular-nums;
+    color: #6b7280;
 }
 
 .h24d-viewer-actions {
@@ -4992,20 +5014,28 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 4rem;
+    min-height: 0;
+    padding: .75rem 4rem;
     overflow: auto;
 }
 
+/* Кадр растягиваем на всю сцену: max-width/max-height только ограничивали размер,
+   и небольшие фото оставались крошечными посреди пустого поля. object-fit: contain
+   увеличивает пропорционально, не обрезая. */
 .h24d-viewer-photo {
-    max-width: 100%;
-    max-height: 100%;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
+    object-position: center;
 }
 
 /* Масштаб 1:1 — фото в натуральную величину; если не влезает, сцена прокручивается. */
 .h24d-viewer.is-zoomed .h24d-viewer-photo {
+    width: auto;
+    height: auto;
     max-width: none;
     max-height: none;
+    object-fit: none;
 }
 
 .h24d-viewer-arrow {
@@ -5056,8 +5086,10 @@ html.h24d-viewer-lock,
 html.h24d-viewer-lock body { overflow: hidden; }
 
 @media (max-width: 640px) {
-    .h24d-viewer-bar { min-height: 3rem; padding: .5rem 5.5rem .5rem .75rem; }
-    .h24d-viewer-stage { padding: 0 2.75rem; }
+    .h24d-viewer-bar { min-height: 3rem; padding: .5rem 5.5rem; }
+    .h24d-viewer-title { max-width: calc(100% - 10rem); font-size: .9375rem; }
+    .h24d-viewer-count { font-size: .75rem; }
+    .h24d-viewer-stage { padding: .5rem 2.25rem; }
     .h24d-viewer-arrow { width: 2.25rem; height: 3.5rem; }
 }
 
