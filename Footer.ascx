@@ -742,6 +742,46 @@
     // Клик по фотографии (гостиницы или номера) ведёт к партнёру. Ссылка — та же, что у
     // кнопки «Открыть страницу отеля», а цель Метрики отправляем прямую — travel_yandex,
     // ровно как в landing.js при уходе к партнёру.
+    // ---- Карта Яндекса по требованию ---------------------------------------
+    // Тот же ключ, что на остальных страницах сайта (Chata.aspx, hotel-booking.js,
+    // PartCities.aspx и карты-фуллскрин). Скрипт подключается один раз и только когда
+    // вкладку «Карта» действительно открыли.
+    var YMAPS_KEY = 'f4c1980d-6b6d-4195-adb1-cadd74595273';
+    var ymapsLoading = false;
+    var ymapsWaiters = [];
+
+    function withYmaps(callback) {
+        if (window.ymaps && window.ymaps.Map) { callback(); return; }
+
+        ymapsWaiters.push(callback);
+        if (ymapsLoading) { return; }
+        ymapsLoading = true;
+
+        var script = document.createElement('script');
+        script.src = 'https://api-maps.yandex.ru/2.1/?coordorder=latlong&lang=ru-RU&csp=true&apikey=' + YMAPS_KEY;
+
+        script.onload = function () {
+            if (!window.ymaps || !window.ymaps.ready) { ymapsLoading = false; return; }
+
+            window.ymaps.ready(function () {
+                var waiters = ymapsWaiters.slice();
+                ymapsWaiters.length = 0;
+
+                for (var i = 0; i < waiters.length; i++) {
+                    try { waiters[i](); } catch (e) { }
+                }
+            });
+        };
+
+        script.onerror = function () {
+            // Сеть подвела — снимаем ожидание, вкладка останется пустой, но панель жива.
+            ymapsLoading = false;
+            ymapsWaiters.length = 0;
+        };
+
+        document.head.appendChild(script);
+    }
+
     function goToPartner(link, card) {
         if (!link) { return; }
 
@@ -1452,9 +1492,9 @@
 
         // ---- Вкладки левой сцены: фото и карта ----
         // Видны только на компьютере (на телефоне лента остаётся частью карточки, и полосу
-        // прячет CSS). Карта — виджет Яндекса в iframe: точка ставится по координатам
-        // гостиницы из API, отдельный ключ не нужен. Панорам, как в образце, у нас нет,
-        // поэтому вкладок две.
+        // прячет CSS). Карта — через API Яндекса с ключом сайта: точка ставится по
+        // координатам гостиницы из API. Панорам, как в образце, у нас нет, поэтому
+        // вкладок две.
         var tabsBar = make('div', 'h24d-tabs');
         var tabPhotos = make('button', 'h24d-tab is-active');
         tabPhotos.type = 'button';
@@ -1492,16 +1532,32 @@
             tabPhotos.className = isMap ? 'h24d-tab' : 'h24d-tab is-active';
             tabMap.className = isMap ? 'h24d-tab is-active' : 'h24d-tab';
 
-            // Карта создаётся при первом переключении: пока вкладку не открыли, iframe
-            // не грузится вовсе и не тянет сторонний скрипт.
+            // Карта создаётся при первом переключении: пока вкладку не открыли, API
+            // не грузится вовсе. Ключ — тот же, что на остальных страницах сайта.
             if (isMap && !mapBox.firstChild) {
-                var frame = make('iframe', 'h24d-map-frame');
-                var point = encodeURIComponent(longitude + ',' + latitude);
-                frame.src = 'https://yandex.ru/map-widget/v1/?ll=' + point + '&z=16&pt=' + point + ',pm2blm';
-                frame.title = 'Гостиница на карте';
-                frame.loading = 'lazy';
-                frame.setAttribute('allowfullscreen', 'true');
-                mapBox.appendChild(frame);
+                var mapNode = make('div', 'h24d-map');
+                mapNode.setAttribute('role', 'application');
+                mapNode.setAttribute('aria-label', 'Гостиница на карте');
+                mapBox.appendChild(mapNode);
+
+                withYmaps(function () {
+                    var map = new window.ymaps.Map(mapNode, {
+                        center: [latitude, longitude],
+                        zoom: 16,
+                        controls: ['zoomControl', 'trafficControl', 'fullscreenControl']
+                    });
+
+                    map.geoObjects.add(new window.ymaps.Placemark([latitude, longitude], {
+                        hintContent: name || 'Гостиница'
+                    }, {
+                        preset: 'islands#blueIcon'
+                    }));
+
+                    // Контейнер мог получить размеры уже после создания карты.
+                    setTimeout(function () {
+                        try { map.container.fitToViewport(); } catch (e) { }
+                    }, 80);
+                });
             }
         };
 
