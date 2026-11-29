@@ -330,6 +330,158 @@
         }
     }
 
+    // ---- Просмотрщик фото на весь экран ------------------------------------
+    // Клик по «развернуть» (и по превью номера) открывает кадр поверх страницы: название
+    // сверху, две кнопки справа, стрелки по бокам, точки внизу. Esc или клик по подложке —
+    // закрыть. Создаётся один раз и переиспользуется.
+    var viewer = null;
+    var viewerUrls = [];
+    var viewerIndex = 0;
+    var viewerTitle = '';
+
+    function buildViewer() {
+        if (viewer) { return viewer; }
+
+        viewer = document.createElement('div');
+        viewer.className = 'h24d-viewer';
+        viewer.setAttribute('role', 'dialog');
+        viewer.setAttribute('aria-modal', 'true');
+        viewer.setAttribute('aria-label', 'Просмотр фотографий');
+        viewer.innerHTML =
+            '<div class="h24d-viewer-bar">' +
+                '<span class="h24d-viewer-title"></span>' +
+                '<div class="h24d-viewer-actions">' +
+                    '<button type="button" class="h24d-viewer-btn" data-act="zoom" aria-label="Масштаб 1:1" title="Масштаб 1:1">' +
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 14.5 4 20M4 20v-5M4 20h5"/><path d="M14.5 9.5 20 4M20 4v5M20 4h-5"/></svg>' +
+                    '</button>' +
+                    '<button type="button" class="h24d-viewer-btn" data-act="full" aria-label="На весь экран" title="На весь экран">' +
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>' +
+                    '</button>' +
+                '</div>' +
+            '</div>' +
+            '<button type="button" class="h24d-viewer-arrow is-prev" aria-label="Предыдущее фото">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>' +
+            '</button>' +
+            '<div class="h24d-viewer-stage"><img class="h24d-viewer-photo" alt=""></div>' +
+            '<button type="button" class="h24d-viewer-arrow is-next" aria-label="Следующее фото">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>' +
+            '</button>' +
+            '<div class="h24d-viewer-dots"></div>';
+
+        viewer.addEventListener('click', function (event) {
+            var target = event.target;
+            if (target === viewer || (target.classList && target.classList.contains('h24d-viewer-stage'))) {
+                closeViewer();
+            }
+        });
+
+        viewer.querySelector('.is-prev').addEventListener('click', function () { viewerStep(-1); });
+        viewer.querySelector('.is-next').addEventListener('click', function () { viewerStep(1); });
+
+        viewer.querySelector('[data-act="zoom"]').addEventListener('click', function () {
+            viewer.classList.toggle('is-zoomed');
+        });
+
+        viewer.querySelector('[data-act="full"]').addEventListener('click', function () {
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+                return;
+            }
+            if (!viewer.requestFullscreen) { return; }
+
+            try {
+                var request = viewer.requestFullscreen();
+                if (request && request.catch) { request.catch(function () { }); }
+            } catch (e) { }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (!viewer || !viewer.classList.contains('is-open')) { return; }
+
+            if (event.key === 'Escape' || event.keyCode === 27) {
+                closeViewer();
+            } else if (event.key === 'ArrowLeft') {
+                viewerStep(-1);
+            } else if (event.key === 'ArrowRight') {
+                viewerStep(1);
+            }
+        });
+
+        document.body.appendChild(viewer);
+        return viewer;
+    }
+
+    function renderViewer() {
+        if (!viewer) { return; }
+
+        var photo = viewer.querySelector('.h24d-viewer-photo');
+        photo.src = viewerUrls[viewerIndex] || '';
+        photo.alt = 'Фото ' + (viewerIndex + 1) + ' из ' + viewerUrls.length;
+
+        viewer.querySelector('.h24d-viewer-title').textContent = viewerTitle;
+
+        var dots = viewer.querySelector('.h24d-viewer-dots');
+        dots.innerHTML = '';
+
+        // Точки — как в образце, но только когда кадров немного: на 60 фото это была бы
+        // полоса в ширину экрана.
+        if (viewerUrls.length > 1 && viewerUrls.length <= 20) {
+            for (var i = 0; i < viewerUrls.length; i++) {
+                var dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'h24d-viewer-dot' + (i === viewerIndex ? ' is-active' : '');
+                dot.setAttribute('aria-label', 'Фото ' + (i + 1));
+
+                (function (index) {
+                    dot.addEventListener('click', function () {
+                        viewerIndex = index;
+                        renderViewer();
+                    });
+                })(i);
+
+                dots.appendChild(dot);
+            }
+        }
+
+        var many = viewerUrls.length > 1;
+        viewer.querySelector('.is-prev').hidden = !many;
+        viewer.querySelector('.is-next').hidden = !many;
+    }
+
+    function openViewer(urls, index, title) {
+        if (!urls || !urls.length) { return; }
+
+        buildViewer();
+
+        viewerUrls = urls.slice();
+        viewerIndex = (typeof index === 'number' && index >= 0 && index < urls.length) ? index : 0;
+        viewerTitle = title || 'Фотографии';
+
+        viewer.classList.remove('is-zoomed');
+        renderViewer();
+
+        viewer.classList.add('is-open');
+        document.documentElement.classList.add('h24d-viewer-lock');
+
+        try { viewer.focus(); } catch (e) { }
+    }
+
+    function closeViewer() {
+        if (!viewer) { return; }
+
+        viewer.classList.remove('is-open', 'is-zoomed');
+        document.documentElement.classList.remove('h24d-viewer-lock');
+
+        if (document.fullscreenElement) { document.exitFullscreen(); }
+    }
+
+    function viewerStep(delta) {
+        if (!viewerUrls.length) { return; }
+
+        viewerIndex = (viewerIndex + delta + viewerUrls.length) % viewerUrls.length;
+        renderViewer();
+    }
+
     // ---- Цены на соседние даты ---------------------------------------------
     // Шесть окон по одной ночи: сегодня→завтра и пять следующих. Цены зависят от дат,
     // поэтому на каждое окно нужен свой запрос; карточки сначала показывают «…», а цена
@@ -617,10 +769,15 @@
                 var photoStrip = make('div', 'h24d-room-photos');
 
                 for (var rp = 0; rp < roomPhotos.length; rp++) {
-                    var photoLink = make('a', 'h24d-room-photo-link');
-                    photoLink.href = roomPhotos[rp];
-                    photoLink.target = '_blank';
-                    photoLink.rel = 'noopener nofollow';
+                    var photoLink = make('button', 'h24d-room-photo-link');
+                    photoLink.type = 'button';
+                    photoLink.setAttribute('aria-label', (room.name || 'Номер') + ' — фото ' + (rp + 1));
+
+                    (function (index) {
+                        photoLink.addEventListener('click', function () {
+                            openViewer(roomPhotos, index, room.name || 'Номер');
+                        });
+                    })(rp);
 
                     var photoThumb = make('img', 'h24d-room-photo');
                     photoThumb.src = roomPhotos[rp];
@@ -1070,9 +1227,9 @@
             panel.appendChild(gallery);
 
             // Кнопки полосы. Обработчики вешаем здесь, где лента уже собрана.
-            var currentPhotoUrl = function () {
+            var currentPhotoIndex = function () {
                 var photoNodes = gallery.querySelectorAll('.h24d-photo');
-                if (!photoNodes.length) { return ''; }
+                if (!photoNodes.length) { return 0; }
 
                 var stepPx = photoNodes.length > 1
                     ? (photoNodes[1].offsetLeft - photoNodes[0].offsetLeft)
@@ -1081,12 +1238,13 @@
                 if (photoIndex < 0) { photoIndex = 0; }
                 if (photoIndex > photoNodes.length - 1) { photoIndex = photoNodes.length - 1; }
 
-                return photoNodes[photoIndex].src || '';
+                return photoIndex;
             };
 
+            // «Развернуть» открывает полноэкранный просмотрщик поверх страницы — с той
+            // карточки, которая сейчас видна в ленте.
             expandBtn.addEventListener('click', function () {
-                var photoUrl = currentPhotoUrl();
-                if (photoUrl) { window.open(photoUrl, '_blank', 'noopener'); }
+                openViewer(photos, currentPhotoIndex(), name || 'Фотографии');
             });
 
             fullBtn.addEventListener('click', function () {
@@ -1463,6 +1621,9 @@
     }, false);
 
     document.addEventListener('keydown', function (event) {
+        // Пока открыт просмотрщик фото, Esc закрывает его, а не панель.
+        if (viewer && viewer.classList.contains('is-open')) { return; }
+
         if (event.key === 'Escape' || event.keyCode === 27) { close(); }
     }, false);
 })();
