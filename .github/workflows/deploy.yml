@@ -12,7 +12,10 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: [self-hosted, windows]
+    # hotel24-prod - метка раннера, установленного НА БОЕВОМ СЕРВЕРЕ. Без неё задание
+    # мог бы взять любой self-hosted раннер (например, на машине разработчика) и выложить
+    # сайт в локальную папку вместо боевой.
+    runs-on: [self-hosted, windows, hotel24-prod]
     timeout-minutes: 15
 
     steps:

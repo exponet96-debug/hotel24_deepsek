@@ -1,4 +1,4 @@
-﻿name: IIS log report
+name: IIS log report
 
 # Отчёт по логам IIS прямо на сервере. Раннер self-hosted и стоит на той же машине,
 # что и сайт (см. deploy.yml), поэтому логи читаются локально — выгружать наружу
@@ -42,7 +42,8 @@ concurrency:
 
 jobs:
   report:
-    runs-on: self-hosted
+    # Только раннер на боевом сервере: журналы IIS лежат на нём.
+    runs-on: [self-hosted, windows, hotel24-prod]
     steps:
       # ВАЖНО про русский текст в строках PowerShell: раннер пишет шаг в .ps1 в UTF-8 без
       # BOM, а powershell.exe читает его как cp1252 — кириллица в строковом литерале рвёт

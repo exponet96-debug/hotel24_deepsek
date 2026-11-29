@@ -1,4 +1,4 @@
-﻿name: Apply SQL
+name: Apply SQL
 
 # Накатывание скриптов базы — и только оно. Рабочую копию сайта этот workflow НЕ
 # трогает: ни git reset, ни git clean здесь нет, то есть выкладкой кода он не является.
@@ -39,7 +39,8 @@ concurrency:
 
 jobs:
   apply:
-    runs-on: self-hosted
+    # Только раннер на боевом сервере: скрипт читает web.config боевой копии.
+    runs-on: [self-hosted, windows, hotel24-prod]
     steps:
       - name: Apply scripts
         shell: powershell
