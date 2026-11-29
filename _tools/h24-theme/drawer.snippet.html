@@ -1107,30 +1107,12 @@
             bandTitle.textContent = 'Фотографии';
             band.appendChild(bandTitle);
 
-            // Правая группа: счётчик и две квадратные кнопки, как в образце.
-            var bandRight = make('div', 'h24d-band-right');
-
+            // Только счётчик: кнопки «развернуть» и «на весь экран» с полосы убраны —
+            // кадры открываются кликом по превью номера или по самой фотографии.
             var bandCount = make('span', 'h24d-count');
             bandCount.textContent = photos.length > 1 ? '1 / ' + photos.length : '';
-            bandRight.appendChild(bandCount);
+            band.appendChild(bandCount);
 
-            // Открыть текущий кадр отдельной вкладкой — в полном размере.
-            var expandBtn = make('button', 'h24d-band-btn');
-            expandBtn.type = 'button';
-            expandBtn.setAttribute('aria-label', 'Открыть фото в новой вкладке');
-            expandBtn.setAttribute('title', 'Открыть фото');
-            expandBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 14.5 4 20M4 20v-5M4 20h5"/><path d="M14.5 9.5 20 4M20 4v5M20 4h-5"/></svg>';
-            bandRight.appendChild(expandBtn);
-
-            // Панель на весь экран и обратно.
-            var fullBtn = make('button', 'h24d-band-btn');
-            fullBtn.type = 'button';
-            fullBtn.setAttribute('aria-label', 'На весь экран');
-            fullBtn.setAttribute('title', 'На весь экран');
-            fullBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-            bandRight.appendChild(fullBtn);
-
-            band.appendChild(bandRight);
             panel.appendChild(band);
 
             var gallery = make('div', 'h24d-gallery');
@@ -1145,43 +1127,14 @@
             }
             panel.appendChild(gallery);
 
-            // Кнопки полосы. Обработчики вешаем здесь, где лента уже собрана.
-            var currentPhotoIndex = function () {
-                var photoNodes = gallery.querySelectorAll('.h24d-photo');
-                if (!photoNodes.length) { return 0; }
+            // Кнопки с полосы убраны; крупный просмотр открывается кликом по самому кадру.
+            gallery.addEventListener('click', function (event) {
+                var target = event.target;
+                if (!target || !target.classList || !target.classList.contains('h24d-photo')) { return; }
 
-                var stepPx = photoNodes.length > 1
-                    ? (photoNodes[1].offsetLeft - photoNodes[0].offsetLeft)
-                    : gallery.clientWidth;
-                var photoIndex = Math.round(gallery.scrollLeft / Math.max(1, stepPx));
-                if (photoIndex < 0) { photoIndex = 0; }
-                if (photoIndex > photoNodes.length - 1) { photoIndex = photoNodes.length - 1; }
-
-                return photoIndex;
-            };
-
-            // «Развернуть» открывает полноэкранный просмотрщик поверх страницы — с той
-            // карточки, которая сейчас видна в ленте.
-            expandBtn.addEventListener('click', function () {
-                openViewer(photos, currentPhotoIndex(), name || 'Фотографии');
-            });
-
-            fullBtn.addEventListener('click', function () {
-                if (document.fullscreenElement) {
-                    document.exitFullscreen();
-                    return;
-                }
-
-                if (!panel.requestFullscreen) {
-                    // Браузер не умеет полноэкранный режим — кнопка просто не нужна.
-                    fullBtn.hidden = true;
-                    return;
-                }
-
-                try {
-                    var request = panel.requestFullscreen();
-                    if (request && request.catch) { request.catch(function () { }); }
-                } catch (e) { }
+                var nodes = gallery.querySelectorAll('.h24d-photo');
+                var clickedIndex = Array.prototype.indexOf.call(nodes, target);
+                openViewer(photos, clickedIndex < 0 ? 0 : clickedIndex, name || 'Фотографии');
             });
 
             if (photos.length > 1) {
