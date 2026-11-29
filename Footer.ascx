@@ -337,6 +337,11 @@
         return out;
     }
 
+    // Как начать фразу про отсутствие мест: «на сегодня» или «на выбранные даты».
+    function noRoomsLead(hotelId) {
+        return userWindowOf(hotelId) === 0 ? 'На сегодня мест нет' : 'На выбранные даты мест нет';
+    }
+
     // Пояснение над номерами, когда они показаны не на выбранные даты. Живёт отдельной
     // функцией, потому что блок номеров собирается в двух местах: при открытии панели
     // и при точечном обновлении, когда ответ пришёл.
@@ -347,9 +352,28 @@
         if (!fallbackNote[id]) { return block; }
 
         var line = make('p', 'h24d-rooms-note');
-        line.textContent = 'На ваши даты мест нет — показаны номера на ' +
-            windowRangeLabel(activeWindow(id));
+        line.textContent = noRoomsLead(id) + ' — показываем номера на ' +
+            windowRangeLabel(activeWindow(id)) + '. Возможно, подойдёт соседняя дата.';
         block.insertBefore(line, block.firstChild);
+
+        return block;
+    }
+
+    // Мест нет ни на выбранные даты, ни на соседние: вместо пустого места — спокойное
+    // пояснение, что делать дальше. Пустой блок выглядел как поломка.
+    function buildRoomsEmpty(card) {
+        var id = hotelIdOf(card);
+
+        var block = make('section', 'h24d-rooms h24d-rooms--empty');
+
+        var title = make('h3', 'h24d-rooms-title');
+        title.textContent = 'Номера и цены';
+        block.appendChild(title);
+
+        var line = make('p', 'h24d-rooms-empty-note');
+        line.textContent = noRoomsLead(id) +
+            '. Загляните на соседние даты — иногда свободные номера появляются ближе к заезду.';
+        block.appendChild(line);
 
         return block;
     }
@@ -362,6 +386,12 @@
         var id = hotelIdOf(card);
         var fresh = withFallbackNote(
             buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'), card), card);
+
+        // Номеров нет вовсе — показываем спокойное пояснение вместо пустоты.
+        if (!fresh && Array.isArray(roomsCache[id]) && !roomsCache[id].length) {
+            fresh = buildRoomsEmpty(card);
+        }
+
         var existing = panel.querySelector('.h24d-rooms');
 
         if (existing) {
@@ -1595,6 +1625,9 @@
         var roomsBlock = buildRooms(cachedRooms, link, card);
         if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
             roomsBlock = buildRoomsSkeleton();
+        } else if (!roomsBlock && Array.isArray(cachedRooms) && !cachedRooms.length) {
+            // Загрузились и оказались пустыми: вместо пустоты — вежливое пояснение.
+            roomsBlock = buildRoomsEmpty(card);
         }
 
         // Номера показаны на другие даты (на выбранные мест нет) — говорим об этом прямо,

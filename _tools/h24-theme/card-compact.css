@@ -1603,4 +1603,25 @@ html[data-theme='dark'] .h24d-rooms-note {
     color: #f5c99a;
 }
 
+/* Спокойное пояснение вместо пустого блока, когда мест нет ни на выбранные даты,
+   ни на соседние. Не предупреждение, а подсказка — поэтому нейтральные тона. */
+.h24d-rooms--empty { padding: 0 1rem 1rem; }
+
+.h24d-rooms-empty-note {
+    margin: 0;
+    padding: .875rem 1rem;
+    border: 1px dashed #d7dee7;
+    border-radius: .75rem;
+    background: #f8fafc;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.45;
+}
+
+html[data-theme='dark'] .h24d-rooms-empty-note {
+    border-color: #2f3b48;
+    background: #161d25;
+    color: #aebbca;
+}
+
 /* h24-card-compact — конец блока. */
