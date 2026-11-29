@@ -423,6 +423,10 @@
         viewer.querySelector('.h24d-viewer-count').textContent =
             (viewerIndex + 1) + ' / ' + viewerUrls.length;
 
+        // Счётчик нужен только когда точек нет — при точках номер кадра и так виден.
+        viewer.querySelector('.h24d-viewer-count').hidden =
+            (viewerUrls.length > 1 && viewerUrls.length <= 20);
+
         var dots = viewer.querySelector('.h24d-viewer-dots');
         dots.innerHTML = '';
 

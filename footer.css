@@ -4925,71 +4925,92 @@ html[data-theme='dark'] .h24d-rate-badge { background: #2b8fd8; color: #fff; }
 html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
 
 /* ---- Просмотрщик фото на весь экран ------------------------------------
-   Открывается кнопкой «развернуть» на полосе фотографий и превью номера. Как в образце:
-   название сверху по центру, две кнопки справа, стрелки по бокам на полупрозрачных
-   плашках, точки внизу. Overlay лежит в body, поэтому не зависит от transform панели. */
+   Открывается «развернуть» на полосе фотографий и превью номера. Управление лежит
+   ПОВЕРХ снимка, как в образце: название по центру сверху, две кнопки справа, стрелки
+   по бокам, точки внизу. Отдельных светлых полос нет — фото занимает весь экран,
+   а читаемость дают градиентные затемнения. */
 
 .h24d-viewer {
     position: fixed;
     inset: 0;
     z-index: 1000;
     display: none;
-    flex-direction: column;
-    background: #f1f2f4;
-    opacity: 0;
-    transition: opacity .18s ease;
+    background: #0d1117;
 }
+.h24d-viewer.is-open { display: block; }
 
-.h24d-viewer.is-open { display: flex; opacity: 1; }
-
-.h24d-viewer-bar {
-    position: relative;
-    flex: 0 0 auto;
+.h24d-viewer-stage {
+    position: absolute;
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 3.5rem;
-    padding: .5rem 6.5rem;
-    background: #f1f2f4;
+    overflow: auto;
 }
 
-/* Заголовок центрируем абсолютно: у бара справа стоят кнопки, и во flex он смещался
-   влево. Длинное название обрезается многоточием, а не ломает шапку. */
+.h24d-viewer-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+}
+
+.h24d-viewer.is-zoomed .h24d-viewer-photo {
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    object-fit: none;
+}
+
+/* Шапка — прозрачное затемнение поверх фото. */
+.h24d-viewer-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    min-height: 3.75rem;
+    padding: .75rem 1rem;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+    z-index: 2;
+    pointer-events: none;
+}
+
 .h24d-viewer-title {
     position: absolute;
     left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    top: 1.125rem;
+    transform: translateX(-50%);
     max-width: calc(100% - 12rem);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: .06em;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: .1em;
     text-transform: uppercase;
-    color: #111827;
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .65);
 }
 
-/* Счётчик — слева: когда кадров больше двадцати, точки не рисуем, и номер кадра
-   иначе негде увидеть. */
 .h24d-viewer-count {
     position: absolute;
     left: 1rem;
-    top: 50%;
-    transform: translateY(-50%);
+    top: 1.375rem;
     font-size: .8125rem;
     font-variant-numeric: tabular-nums;
-    color: #6b7280;
+    color: rgba(255, 255, 255, .85);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .65);
 }
+.h24d-viewer-count[hidden] { display: none; }
 
 .h24d-viewer-actions {
     position: absolute;
-    top: 50%;
-    right: .75rem;
-    transform: translateY(-50%);
+    top: .875rem;
+    right: .875rem;
     display: flex;
     gap: .5rem;
+    pointer-events: auto;
 }
 
 .h24d-viewer-btn {
@@ -4999,44 +5020,15 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     width: 2.5rem;
     height: 2.5rem;
     padding: 0;
-    border: 1px solid #9aa3af;
+    border: 1px solid rgba(255, 255, 255, .6);
     border-radius: .25rem;
-    background: transparent;
-    color: #4b5563;
+    background: rgba(17, 24, 39, .3);
+    color: #fff;
     cursor: pointer;
-    transition: background .18s ease, color .18s ease;
+    transition: background .18s ease, border-color .18s ease;
 }
 .h24d-viewer-btn svg { width: 1.25rem; height: 1.25rem; }
-.h24d-viewer-btn:hover { background: #e5e7eb; color: #111827; }
-
-.h24d-viewer-stage {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: .75rem 4rem;
-    overflow: auto;
-}
-
-/* Кадр растягиваем на всю сцену: max-width/max-height только ограничивали размер,
-   и небольшие фото оставались крошечными посреди пустого поля. object-fit: contain
-   увеличивает пропорционально, не обрезая. */
-.h24d-viewer-photo {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    object-position: center;
-}
-
-/* Масштаб 1:1 — фото в натуральную величину; если не влезает, сцена прокручивается. */
-.h24d-viewer.is-zoomed .h24d-viewer-photo {
-    width: auto;
-    height: auto;
-    max-width: none;
-    max-height: none;
-    object-fit: none;
-}
+.h24d-viewer-btn:hover { background: rgba(17, 24, 39, .6); border-color: #fff; }
 
 .h24d-viewer-arrow {
     position: absolute;
@@ -5049,57 +5041,52 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     height: 4.5rem;
     padding: 0;
     border: 0;
-    background: rgba(107, 114, 128, .35);
+    background: rgba(107, 114, 128, .45);
     color: #fff;
     cursor: pointer;
+    z-index: 2;
     transition: background .18s ease;
 }
 .h24d-viewer-arrow svg { width: 1.5rem; height: 1.5rem; }
-.h24d-viewer-arrow:hover { background: rgba(75, 85, 99, .6); }
+.h24d-viewer-arrow:hover { background: rgba(75, 85, 99, .7); }
 .h24d-viewer-arrow.is-prev { left: 0; }
 .h24d-viewer-arrow.is-next { right: 0; }
 .h24d-viewer-arrow[hidden] { display: none !important; }
 
+/* Точки — поверх нижней части фото, на мягком затемнении. */
 .h24d-viewer-dots {
-    flex: 0 0 auto;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: .375rem;
-    padding: .875rem 1rem 1.125rem;
-    background: #f1f2f4;
+    gap: .5rem;
+    padding: 2rem 1rem 1.25rem;
+    background: linear-gradient(0deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0));
+    z-index: 2;
 }
 
 .h24d-viewer-dot {
-    width: .5rem;
-    height: .5rem;
+    width: .625rem;
+    height: .625rem;
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: #c7ccd4;
+    background: rgba(255, 255, 255, .45);
     cursor: pointer;
+    transition: background .18s ease;
 }
-.h24d-viewer-dot.is-active { background: #111827; }
+.h24d-viewer-dot.is-active { background: #fff; }
 
-/* Пока просмотрщик открыт, страница под ним не прокручивается. */
 html.h24d-viewer-lock,
 html.h24d-viewer-lock body { overflow: hidden; }
 
 @media (max-width: 640px) {
-    .h24d-viewer-bar { min-height: 3rem; padding: .5rem 5.5rem; }
-    .h24d-viewer-title { max-width: calc(100% - 10rem); font-size: .9375rem; }
-    .h24d-viewer-count { font-size: .75rem; }
-    .h24d-viewer-stage { padding: .5rem 2.25rem; }
+    .h24d-viewer-title { top: 1rem; max-width: calc(100% - 10rem); font-size: .9375rem; }
+    .h24d-viewer-count { top: 1.125rem; font-size: .75rem; }
+    .h24d-viewer-btn { width: 2.25rem; height: 2.25rem; }
     .h24d-viewer-arrow { width: 2.25rem; height: 3.5rem; }
 }
-
-html[data-theme='dark'] .h24d-viewer,
-html[data-theme='dark'] .h24d-viewer-bar,
-html[data-theme='dark'] .h24d-viewer-dots { background: #10161d; }
-html[data-theme='dark'] .h24d-viewer-title { color: #eef2f6; }
-html[data-theme='dark'] .h24d-viewer-btn { border-color: #4a5768; color: #c2cedb; }
-html[data-theme='dark'] .h24d-viewer-btn:hover { background: #1e2733; color: #fff; }
-html[data-theme='dark'] .h24d-viewer-dot { background: #37424f; }
-html[data-theme='dark'] .h24d-viewer-dot.is-active { background: #e6eaef; }
-
 /* h24-card-compact — конец блока. */
