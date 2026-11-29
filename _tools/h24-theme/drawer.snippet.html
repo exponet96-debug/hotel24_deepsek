@@ -725,10 +725,21 @@
                         goToPartner(link, card);
                     });
 
-                    var photoThumb = make('img', 'h24d-room-photo');
+                    var photoThumb = make('img', 'h24d-room-photo is-loading');
                     photoThumb.src = roomPhotos[rp];
                     photoThumb.alt = (room.name || 'Номер') + ' — фото ' + (rp + 1);
                     photoThumb.loading = 'lazy';
+
+                    // Пока кадр не пришёл, на его месте переливается скелетон. Класс снимаем
+                    // через this, а не через переменную цикла: иначе все обработчики смотрели
+                    // бы на последнюю картинку.
+                    photoThumb.addEventListener('load', function () {
+                        this.classList.remove('is-loading');
+                    });
+                    photoThumb.addEventListener('error', function () {
+                        this.classList.remove('is-loading');
+                        this.classList.add('is-broken');
+                    });
 
                     photoLink.appendChild(photoThumb);
                     photoStrip.appendChild(photoLink);

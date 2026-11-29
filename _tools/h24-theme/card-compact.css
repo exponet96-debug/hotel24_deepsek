@@ -1175,6 +1175,26 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
 }
 .h24d-room-photo-link:hover .h24d-room-photo { transform: scale(1.04); }
 
+/* Пока кадр не загрузился, на его месте переливается скелетон — те же кадры h24-skel,
+   что у блока номеров. Класс is-loading снимается обработчиком load, чтобы анимация
+   не крутилась впустую под уже загруженными снимками. */
+.h24d-room-photo.is-loading {
+    background: linear-gradient(90deg, #e8eef5 25%, #f4f8fc 37%, #e8eef5 63%);
+    background-size: 400% 100%;
+    animation: h24-skel 1.4s ease infinite;
+}
+
+.h24d-room-photo.is-broken { opacity: .35; }
+
+html[data-theme='dark'] .h24d-room-photo.is-loading {
+    background: linear-gradient(90deg, #1c2531 25%, #243040 37%, #1c2531 63%);
+    background-size: 400% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .h24d-room-photo.is-loading { animation: none; }
+}
+
 html[data-theme='dark'] .h24d-room-photo { background: #1a222c; }
 
 /* ---- Скелетон блока номеров --------------------------------------------
