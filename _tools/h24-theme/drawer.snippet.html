@@ -192,6 +192,34 @@
         return out;
     }
 
+    // Точечное обновление блока номеров: заменяем только его, не трогая остальную панель.
+    // Полная перерисовка на телефоне сбрасывала прокрутку и пересоздавала все <img> ленты.
+    function refreshRooms(card) {
+        if (!panel || currentCard !== card) { return; }
+
+        var id = hotelIdOf(card);
+        var fresh = buildRooms(roomsCache[id]);
+        var existing = panel.querySelector('.h24d-rooms');
+
+        if (existing) {
+            if (fresh) {
+                existing.parentNode.replaceChild(fresh, existing);
+            } else {
+                existing.parentNode.removeChild(existing);
+            }
+            return;
+        }
+
+        if (!fresh) { return; }
+
+        var foot = panel.querySelector('.h24d-foot');
+        if (foot && foot.parentNode === panel) {
+            panel.insertBefore(fresh, foot);
+        } else {
+            panel.appendChild(fresh);
+        }
+    }
+
     // ---- Цены на соседние даты ---------------------------------------------
     // Шесть окон по одной ночи: сегодня→завтра и пять следующих. Цены зависят от дат,
     // поэтому на каждое окно нужен свой запрос; карточки сначала показывают «…», а цена
@@ -342,30 +370,49 @@
         return block;
     }
 
-    // Цены по окнам. Один запрос на окно; цены не зависят от выбранного окна, поэтому
-    // кэш по индексу окна, а не по гостинице целиком.
+    // Цены по окнам. Строго по одному запросу за раз, начиная с выбранного окна: шесть
+    // параллельных обращений к партнёру подвешивали прокрутку на телефоне. Цены не зависят
+    // от выбранного окна, поэтому кэш по индексу окна, а не по гостинице целиком.
     function loadPrices(card) {
         var id = hotelIdOf(card);
         if (!id) { return; }
 
         var cache = priceCache[id] || (priceCache[id] = {});
+        var pending = [];
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
-            if (cache[i] !== undefined) { continue; }
-            cache[i] = 'loading';
-
-            (function (index) {
-                getJson(offerUrl(id, index))
-                    .then(function (data) {
-                        cache[index] = minOfferPrice(data && data.rooms);
-                        updatePriceNode(id, index);
-                    })
-                    .catch(function () {
-                        cache[index] = null;
-                        updatePriceNode(id, index);
-                    });
-            })(i);
+            if (cache[i] === undefined) { pending.push(i); }
         }
+        if (!pending.length) { return; }
+
+        var active = activeWindow(id);
+        pending.sort(function (a, b) {
+            if (a === active) { return -1; }
+            if (b === active) { return 1; }
+            return a - b;
+        });
+
+        var step = function () {
+            if (!pending.length) { return; }
+            if (!panel || currentCard !== card) { return; }
+
+            var index = pending.shift();
+            cache[index] = 'loading';
+
+            getJson(offerUrl(id, index))
+                .then(function (data) {
+                    cache[index] = minOfferPrice(data && data.rooms);
+                    updatePriceNode(id, index);
+                    step();
+                })
+                .catch(function () {
+                    cache[index] = null;
+                    updatePriceNode(id, index);
+                    step();
+                });
+        };
+
+        step();
     }
 
     // Скелетон блока номеров: пока ответ партнёра не пришёл, показываем форму будущего
@@ -580,7 +627,10 @@
                 // ожидая данных, которых не будет.
                 roomsCache[id] = (data && data.rooms) ? data.rooms : [];
                 if (currentCard === card && panel && panel.classList.contains('is-open')) {
-                    open(card);
+                    // Не перерисовываем панель целиком: подменяем только блок номеров.
+                    // Полная перерисовка на телефоне сбрасывала прокрутку и дёргала ленту
+                    // на каждой порции данных.
+                    refreshRooms(card);
                 }
             })
             .catch(function () {
@@ -688,6 +738,10 @@
 
         currentCard = card;
         lastFocus = document.activeElement;
+
+        // Позицию прокрутки запоминаем: панель перерисовывается по мере прихода фото,
+        // номеров и цен, и без этого прокрутка каждый раз отскакивала наверх.
+        var keepScroll = panel.scrollTop;
         panel.innerHTML = '';
 
         var name = plainText(card.querySelector('.hotel-name'));
@@ -1234,8 +1288,11 @@
         // Без него панель остаётся с тем, что дала карточка.
         loadOffer(card);
 
-        // Цены на соседние даты — по запросу на окно, вписываются в свои карточки.
+        // Цены на соседние даты — по одному запросу на окно, вписываются в свои карточки.
         loadPrices(card);
+
+        // Возвращаем прокрутку на прежнее место (см. keepScroll выше).
+        panel.scrollTop = keepScroll;
     }
 
     // Панель добавляет свою запись в историю, чтобы «Назад» закрывал её, а не листал

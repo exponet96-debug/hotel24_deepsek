@@ -1301,9 +1301,14 @@ html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
     gap: .5rem;
     padding: 0 1rem .875rem;
     overflow-x: auto;
+
+    /* Без scroll-snap и без -webkit-overflow-scrolling: на телефоне вложенная лента
+       с прилипанием внутри вертикально прокручиваемой панели подвешивала прокрутку.
+       overscroll-behavior не даёт горизонтальному жесту «проваливаться» наружу,
+       contain изолирует перерисовку ленты. */
+    overscroll-behavior-x: contain;
+    contain: content;
     scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x proximity;
 }
 .h24d-rates-strip::-webkit-scrollbar { display: none; }
 
@@ -1322,7 +1327,6 @@ html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
     font-family: inherit;
     text-align: left;
     cursor: pointer;
-    scroll-snap-align: start;
     transition: background .18s ease, border-color .18s ease;
 }
 .h24d-rate-card:hover { background: #e9edf3; }
