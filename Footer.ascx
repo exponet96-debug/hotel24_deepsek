@@ -308,7 +308,7 @@
         if (!panel || currentCard !== card) { return; }
 
         var id = hotelIdOf(card);
-        var fresh = buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'));
+        var fresh = buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'), card);
         var existing = panel.querySelector('.h24d-rooms');
 
         if (existing) {
@@ -735,15 +735,34 @@
 
     // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
     // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
-    // Клик по фотографии (гостиницы или номера) ведёт к партнёру. Используем ту же ссылку,
-    // что и кнопка «Открыть страницу отеля», и жмём по самой ссылке карточки: у неё уже есть
-    // вся логика перехода (открытие в нужном окне, события, разметка для поисковиков).
-    function goToPartner(link) {
-        if (!link || !link.getAttribute('href')) { return; }
-        link.click();
+    // Клик по фотографии (гостиницы или номера) ведёт к партнёру. Ссылка — та же, что у
+    // кнопки «Открыть страницу отеля», а цель отправляем тем же вызовом, что и клик по
+    // карточке: reachPartnerOutboundGoal из footer.js (Метрика 9288445 + GA4 + свой хит).
+    function goToPartner(link, card) {
+        if (!link) { return; }
+
+        var href = link.getAttribute('href');
+        if (!href) { return; }
+
+        // Города с собственной страницей гостиницы: это переход внутри сайта, цель «ушёл
+        // к партнёру» на нём считаться не должна. Навигацию делает обычный клик по ссылке.
+        if (link.hasAttribute('data-no-ajax')) {
+            link.click();
+            return;
+        }
+
+        if (typeof reachPartnerOutboundGoal === 'function') {
+            reachPartnerOutboundGoal({ place: 'card', link: link, card: card });
+        }
+
+        if (link.getAttribute('target') === '_blank') {
+            window.open(href, '_blank', 'noopener');
+        } else {
+            window.location.href = href;
+        }
     }
 
-    function buildRooms(rooms, link) {
+    function buildRooms(rooms, link, card) {
         if (!rooms || !rooms.length) { return null; }
 
         var available = [];
@@ -812,7 +831,7 @@
                         (room.name || 'Номер') + ' — фото ' + (rp + 1) + ', открыть у партнёра');
 
                     photoLink.addEventListener('click', function () {
-                        goToPartner(link);
+                        goToPartner(link, card);
                     });
 
                     var photoThumb = make('img', 'h24d-room-photo');
@@ -1244,9 +1263,9 @@
             }
             panel.appendChild(gallery);
 
-            // Клик по кадру ведёт к партнёру — тому же адресу, что у кнопки внизу карточки.
+            // Клик по кадру ведёт к партнёру — с той же целью Метрики, что и клик по карточке.
             gallery.addEventListener('click', function () {
-                goToPartner(link);
+                goToPartner(link, card);
             });
 
             if (photos.length > 1) {
@@ -1368,7 +1387,7 @@
         if (ratesBlock) { panel.appendChild(ratesBlock); }
 
         var cachedRooms = roomsCache[hotelIdOf(card)];
-        var roomsBlock = buildRooms(cachedRooms, link);
+        var roomsBlock = buildRooms(cachedRooms, link, card);
         if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
             roomsBlock = buildRoomsSkeleton();
         }
