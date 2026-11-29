@@ -62,6 +62,11 @@
     // повторный клик по той же карточке не ходит к партнёру второй раз.
     var roomsCache = {};
 
+    // Выбранное окно дат для гостиницы (0 = сегодня→завтра) и минимальные цены по окнам —
+    // для полосы «Цены на соседние даты».
+    var windowIndex = {};
+    var priceCache = {};
+
     // Идентификатор гостиницы у партнёра. Отдельного атрибута в разметке нет, зато он есть
     // в адресе карты (MapCardUrl строит /hotel/{id}?…) и в ссылке на страницу отеля.
     // Не нашли — значит ссылки ведут к партнёру, и панель обойдётся фотографиями карточки.
@@ -187,8 +192,182 @@
         return out;
     }
 
-    // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
-    // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
+    // ---- Цены на соседние даты ---------------------------------------------
+    // Шесть окон по одной ночи: сегодня→завтра и пять следующих. Цены зависят от дат,
+    // поэтому на каждое окно нужен свой запрос; карточки сначала показывают «…», а цена
+    // вписывается в свою карточку по мере ответа, без перерисовки всей панели.
+    var RATE_WINDOWS = 6;
+
+    var MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн',
+                        'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+    var WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+    function activeWindow(hotelId) {
+        var stored = windowIndex[hotelId];
+        return typeof stored === 'number' ? stored : 0;
+    }
+
+    function windowDates(index) {
+        return { checkin: isoDay(index), checkout: isoDay(index + 1) };
+    }
+
+    function windowRangeLabel(index) {
+        var from = new Date();
+        from.setDate(from.getDate() + index);
+        var to = new Date();
+        to.setDate(to.getDate() + index + 1);
+
+        var head = String(from.getDate());
+        if (from.getMonth() !== to.getMonth() || from.getDate() > 25) {
+            head += ' ' + MONTHS_SHORT[from.getMonth()];
+        }
+
+        return head + ' — ' + to.getDate() + ' ' + MONTHS_SHORT[to.getMonth()];
+    }
+
+    function windowWeekdays(index) {
+        var from = new Date();
+        from.setDate(from.getDate() + index);
+        var to = new Date();
+        to.setDate(to.getDate() + index + 1);
+        return WEEKDAYS_SHORT[from.getDay()] + ' — ' + WEEKDAYS_SHORT[to.getDay()];
+    }
+
+    function offerUrl(hotelId, index) {
+        var dates = windowDates(index);
+        var query = 'hotel_id=' + encodeURIComponent(hotelId) +
+                    '&checkin_date=' + dates.checkin +
+                    '&checkout_date=' + dates.checkout +
+                    '&adults=1';
+
+        return '/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
+               '&query=' + encodeURIComponent(query);
+    }
+
+    // Самая низкая цена среди всех номеров и тарифов — «от N ₽» на карточке дат.
+    function minOfferPrice(rooms) {
+        var best = null;
+        if (!rooms) { return best; }
+
+        for (var i = 0; i < rooms.length; i++) {
+            var offers = (rooms[i] && rooms[i].offers) || [];
+            for (var j = 0; j < offers.length; j++) {
+                var price = offers[j] && offers[j].price;
+                if (!price) { continue; }
+
+                var value = Number(price.value);
+                if (!value) { continue; }
+                if (best === null || value < best.value) {
+                    best = { value: value, currency: price.currency };
+                }
+            }
+        }
+
+        return best;
+    }
+
+    function priceTextFor(hotelId, index) {
+        var cache = priceCache[hotelId];
+        if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
+        if (cache[index] === null) { return 'нет мест'; }
+        return 'от ' + formatMoney(cache[index]);
+    }
+
+    function updatePriceNode(hotelId, index) {
+        var strip = panel && panel.querySelector('.h24d-rates-strip');
+        if (!strip || !strip.children[index]) { return; }
+
+        var target = strip.children[index].querySelector('.h24d-rate-min');
+        if (target) { target.textContent = priceTextFor(hotelId, index); }
+    }
+
+    function buildRateStrip(card) {
+        var id = hotelIdOf(card);
+        if (!id) { return null; }
+
+        var block = make('section', 'h24d-rates');
+
+        var title = make('h3', 'h24d-rates-title');
+        title.textContent = 'Цены на соседние даты';
+        block.appendChild(title);
+
+        var strip = make('div', 'h24d-rates-strip');
+        block.appendChild(strip);
+
+        var current = activeWindow(id);
+
+        for (var i = 0; i < RATE_WINDOWS; i++) {
+            var isCurrent = (i === current);
+            var cardNode = make('button', 'h24d-rate-card' + (isCurrent ? ' is-current' : ''));
+            cardNode.type = 'button';
+            cardNode.setAttribute('aria-label',
+                'Даты ' + windowRangeLabel(i) + ', ' + priceTextFor(id, i));
+
+            if (isCurrent) {
+                var badge = make('span', 'h24d-rate-badge');
+                badge.textContent = 'Ваши даты';
+                cardNode.appendChild(badge);
+            }
+
+            var dates = make('span', 'h24d-rate-dates');
+            dates.textContent = windowRangeLabel(i);
+            cardNode.appendChild(dates);
+
+            var priceNode = make('span', 'h24d-rate-min');
+            priceNode.textContent = priceTextFor(id, i);
+            cardNode.appendChild(priceNode);
+
+            var days = make('span', 'h24d-rate-days');
+            days.textContent = windowWeekdays(i);
+            cardNode.appendChild(days);
+
+            (function (index) {
+                cardNode.addEventListener('click', function () {
+                    if (index === activeWindow(id)) { return; }
+
+                    windowIndex[id] = index;
+
+                    // Номера зависят от дат: сбрасываем их кэш, и open() запросит номера
+                    // уже на выбранное окно.
+                    roomsCache[id] = undefined;
+
+                    if (currentCard === card) { open(card); }
+                });
+            })(i);
+
+            strip.appendChild(cardNode);
+        }
+
+        return block;
+    }
+
+    // Цены по окнам. Один запрос на окно; цены не зависят от выбранного окна, поэтому
+    // кэш по индексу окна, а не по гостинице целиком.
+    function loadPrices(card) {
+        var id = hotelIdOf(card);
+        if (!id) { return; }
+
+        var cache = priceCache[id] || (priceCache[id] = {});
+
+        for (var i = 0; i < RATE_WINDOWS; i++) {
+            if (cache[i] !== undefined) { continue; }
+            cache[i] = 'loading';
+
+            (function (index) {
+                getJson(offerUrl(id, index))
+                    .then(function (data) {
+                        cache[index] = minOfferPrice(data && data.rooms);
+                        updatePriceNode(id, index);
+                    })
+                    .catch(function () {
+                        cache[index] = null;
+                        updatePriceNode(id, index);
+                    });
+            })(i);
+        }
+    }
+
     // Скелетон блока номеров: пока ответ партнёра не пришёл, показываем форму будущего
     // блока вместо пустоты. Иначе панель прыгала: сначала ничего, потом сразу готовый список.
     function buildRoomsSkeleton() {
@@ -216,6 +395,8 @@
         return block;
     }
 
+    // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
+    // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
     function buildRooms(rooms) {
         if (!rooms || !rooms.length) { return null; }
 
@@ -390,16 +571,10 @@
         if (!id || roomsCache[id] !== undefined) { return; }
         roomsCache[id] = null;
 
-        // Имена параметров — ровно как в документации партнёра и как их строит
-        // HotelsCommon ("checkin_date"/"checkout_date", не "checkin"/"checkout").
+        // Даты берутся из выбранного окна: по умолчанию сегодня→завтра, но клик по
+        // карточке «Цены на соседние даты» переключает окно и номера приходят уже на него.
         // affiliate_clid добавляет серверный прокси, здесь он не нужен.
-        var query = 'hotel_id=' + encodeURIComponent(id) +
-                    '&checkin_date=' + isoDay(0) +
-                    '&checkout_date=' + isoDay(1) +
-                    '&adults=1';
-
-        getJson('/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
-                '&query=' + encodeURIComponent(query))
+        getJson(offerUrl(id, activeWindow(id)))
             .then(function (data) {
                 // Пустой ответ тоже считается «загружено»: иначе скелетон висел бы вечно,
                 // ожидая данных, которых не будет.
@@ -867,12 +1042,25 @@
             cityNode.textContent = city;
             textBox.appendChild(cityNode);
         }
-        panel.appendChild(textBox);
+        // Название и адрес ставим сразу под шапкой, перед блоком фактов: это первое, что
+        // читают в панели, и искать его после фотографий приходилось прокруткой.
+        // На телефоне порядок по-прежнему задаёт CSS (order), там всё остаётся как было.
+        var factsBlock = panel.querySelector('.h24d-facts');
+        if (factsBlock && factsBlock.parentNode === panel) {
+            panel.insertBefore(textBox, factsBlock);
+        } else {
+            panel.appendChild(textBox);
+        }
 
         // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
         // и панель тогда перерисовывается.
         // Пока ответ партнёра в пути (undefined — ещё не спрашивали, null — запрос идёт),
         // показываем скелетон: иначе панель сначала пустая, а потом сразу список.
+        // Полоса «Цены на соседние даты» — над номерами: выбранные даты определяют,
+        // какие номера показываются ниже.
+        var ratesBlock = buildRateStrip(card);
+        if (ratesBlock) { panel.appendChild(ratesBlock); }
+
         var cachedRooms = roomsCache[hotelIdOf(card)];
         var roomsBlock = buildRooms(cachedRooms);
         if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
@@ -1042,9 +1230,12 @@
         // один-три снимка, а партнёр отдаёт все. Приедет — панель перерисуется.
         loadImages(card);
 
-        // Предложение на «сегодня → завтра, 1 взрослый»: два запроса, ответ тоже
-        // перерисовывает панель. Без него панель остаётся с тем, что дала карточка.
+        // Предложение на выбранные даты: ответ перерисовывает панель (номера и цены).
+        // Без него панель остаётся с тем, что дала карточка.
         loadOffer(card);
+
+        // Цены на соседние даты — по запросу на окно, вписываются в свои карточки.
+        loadPrices(card);
     }
 
     // Панель добавляет свою запись в историю, чтобы «Назад» закрывал её, а не листал
