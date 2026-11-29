@@ -641,8 +641,9 @@
             return;
         }
 
-        if (typeof reachPartnerOutboundGoal === 'function') {
-            reachPartnerOutboundGoal({ place: 'card', link: link, card: card });
+        // Цель Метрики — ровно как в landing.js при уходе к партнёру.
+        if (typeof ym === 'function') {
+            ym(9288445, 'reachGoal', 'travel_yandex');
         }
 
         if (link.getAttribute('target') === '_blank') {
