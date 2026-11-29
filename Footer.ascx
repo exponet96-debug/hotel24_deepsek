@@ -1055,13 +1055,11 @@
                     });
 
                     var photoThumb = make('img', 'h24d-room-photo is-loading');
-                    photoThumb.src = roomPhotos[rp];
                     photoThumb.alt = (room.name || 'Номер') + ' — фото ' + (rp + 1);
                     photoThumb.loading = 'lazy';
 
-                    // Пока кадр не пришёл, на его месте переливается скелетон. Класс снимаем
-                    // через this, а не через переменную цикла: иначе все обработчики смотрели
-                    // бы на последнюю картинку.
+                    // Обработчики до src (закэшированный кадр отдаёт load сразу) и через this:
+                    // иначе все они смотрели бы на последнюю картинку цикла.
                     photoThumb.addEventListener('load', function () {
                         this.classList.remove('is-loading');
                     });
@@ -1069,6 +1067,9 @@
                         this.classList.remove('is-loading');
                         this.classList.add('is-broken');
                     });
+
+                    photoThumb.src = roomPhotos[rp];
+                    if (photoThumb.complete) { photoThumb.classList.remove('is-loading'); }
 
                     photoLink.appendChild(photoThumb);
                     photoStrip.appendChild(photoLink);
@@ -1491,12 +1492,13 @@
             gallery.setAttribute('aria-label', 'Фотографии гостиницы');
             for (var p = 0; p < photos.length; p++) {
                 var img = make('img', 'h24d-photo is-loading');
-                img.src = photos[p];
                 img.alt = (name || 'Гостиница') + ' — фото ' + (p + 1);
                 img.loading = p === 0 ? 'eager' : 'lazy';
 
-                // Пока кадр не пришёл — скелетон на месте снимка. Через this, а не через
-                // переменную цикла: иначе обработчики смотрели бы на последнюю картинку.
+                // Обработчики вешаем ДО src: для закэшированного снимка load может прийти
+                // сразу, и обработчик, повешенный после, его бы пропустил.
+                // Через this, а не через переменную цикла: иначе все обработчики смотрели
+                // бы на последнюю картинку.
                 img.addEventListener('load', function () {
                     this.classList.remove('is-loading');
                 });
@@ -1504,6 +1506,14 @@
                     this.classList.remove('is-loading');
                     this.classList.add('is-broken');
                 });
+
+                img.src = photos[p];
+
+                // Кадр уже в кэше (первый снимок приходит из карточки списка) — снимаем
+                // заглушку сразу, не дожидаясь события: иначе при перерисовке панели он на
+                // один кадр показывался серым прямоугольником — то самое «флешит и
+                // уменьшается» при открытии.
+                if (img.complete) { img.classList.remove('is-loading'); }
 
                 gallery.appendChild(img);
             }
