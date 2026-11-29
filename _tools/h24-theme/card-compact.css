@@ -1299,7 +1299,10 @@ html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
 .h24d-rates-strip {
     display: flex;
     gap: .5rem;
-    padding: 0 1rem .875rem;
+
+    /* Верхний отступ нужен плашке «Ваши даты»: лента прокручивается по горизонтали
+       (overflow-x), а такой контейнер обрезает и вертикальный выступ плашки. */
+    padding: .75rem 1rem .875rem;
     overflow-x: auto;
 
     /* Без scroll-snap и без -webkit-overflow-scrolling: на телефоне вложенная лента
