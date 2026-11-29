@@ -1,0 +1,76 @@
+# SeopultContentAnalyzer — анализатор чужого SEO-сервиса. Посетителей не приносит,
+# в поиске нас не показывает, а страницы у нас недешёвые. Это просьба; отказом её
+# подкрепляет сам сайт — см. BlockedUserAgents в Global.asax.
+User-agent: SeopultContentAnalyzer
+Disallow: /
+
+User-agent: *
+Allow: /
+
+Disallow: /sitemaphotel_with
+
+Disallow: /search?*
+Disallow: /place?*
+Disallow: /online
+
+Disallow: /*css-test*
+Disallow: /css_item.aspx*
+
+Disallow: /*test/*
+Disallow: /*type_bed_id*s_super_dates*
+
+Disallow: /catalog/armenia/15/part/gerhakunik/2046
+Disallow: /catalog/united_kingdom/*
+Disallow: /chelyabinsk/29/bus-stations/hotels-near-bus-station/2462
+
+Disallow: /sitemaphotel_for
+Disallow: /sitemapregion/*
+
+Disallow: /sitemap_hotel/*
+Disallow: /sitemapbrand
+Disallow: /*/part_area/*
+
+Disallow: /*canteen-xyz/7080
+Disallow: /-1/-1
+
+Disallow: /*.html
+Disallow: /d_hotel_map_moscow.aspx
+Disallow: /help/*
+Disallow: /en$
+Disallow: /ru$
+
+Disallow: /kyzyl/139/hotel/*
+ 
+Disallow: /*.aspx*
+
+Disallow: /chat?*
+
+Allow: /streetguide.ashx*
+Disallow: /*.ashx*
+
+Clean-param: adults&sort&min&max&to&place&from&lat&lng&utm_source&utm_medium&page&type_hotel&myCountry&checkoutDate&checkinDate&max_price&min_price&stars&meal&amenities&childrenAges&ask&uid&s_stars&s_min_price&s_max_price&s_meal_type&s_amenities&s_type_hotel&letter&q&district
+
+Sitemap: https://www.hotel24.ru/sitemap_hotel_pages
+Sitemap: https://www.hotel24.ru/sitemap_weekend
+Sitemap: https://www.hotel24.ru/sitemap_business
+Sitemap: https://www.hotel24.ru/sitemap_hostels
+Sitemap: https://www.hotel24.ru/sitemapaero
+Sitemap: https://www.hotel24.ru/sitemapvokzal
+ 
+Sitemap: https://www.hotel24.ru/sitemapstadiums
+Sitemap: https://www.hotel24.ru/sitemaplawcourt
+
+Sitemap: https://www.hotel24.ru/sitemapnightclub
+Sitemap: https://www.hotel24.ru/sitemapembassy
+
+Sitemap: https://www.hotel24.ru/sitemapexpo
+
+Sitemap: https://www.hotel24.ru/sitemapmetro/1
+
+Sitemap: https://www.hotel24.ru/sitemaparea
+
+Sitemap: https://www.hotel24.ru/sitemap_cities_street_index/162
+ 
+Sitemap: https://www.hotel24.ru/sitemap_cities_street_index/82
+  
+Sitemap: https://www.hotel24.ru/sitemap_cities_street_index/23

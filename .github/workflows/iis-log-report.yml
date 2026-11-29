@@ -1,0 +1,155 @@
+﻿name: IIS log report
+
+# Отчёт по логам IIS прямо на сервере. Раннер self-hosted и стоит на той же машине,
+# что и сайт (см. deploy.yml), поэтому логи читаются локально — выгружать наружу
+# многомегабайтные файлы не нужно, и наружу из них ничего не уходит.
+#
+# Считает tools/iis_log_report.py из рабочей копии сайта: репозиторий и есть веб-корень
+# (C:\inetpub\wwwroot\hotel24_github), так что скрипт лежит там после обычного деплоя.
+# Отдельного checkout нет намеренно — он бы развернул копию репозитория в папку раннера,
+# а нам нужна именно та, что обслуживает сайт.
+#
+# Результат печатается в журнал задания: его видно во вкладке Actions и можно вычитать
+# через gh api.
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Day as YYYY-MM-DD (UTC). Empty = yesterday'
+        required: false
+        default: ''
+      days:
+        description: 'How many days back from that date, 1..31'
+        required: false
+        default: '1'
+      top:
+        description: 'Rows per section'
+        required: false
+        default: '20'
+      section:
+        description: 'One section only: days, pages, status, slow, bots, blocked, notfound, referers, ips. Empty = all'
+        required: false
+        default: ''
+      with_static:
+        description: 'Count css/js/images too'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: iis-log-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: self-hosted
+    steps:
+      # ВАЖНО про русский текст в строках PowerShell: раннер пишет шаг в .ps1 в UTF-8 без
+      # BOM, а powershell.exe читает его как cp1252 — кириллица в строковом литерале рвёт
+      # скрипт (подробный разбор в deploy.yml). Поэтому ниже все литералы латиницей, а
+      # по-русски только комментарии.
+      - name: Отчёт по логам IIS
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          # Скрипт печатает по-русски. Без этих двух строк журнал задания получит
+          # вопросительные знаки вместо букв.
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $env:PYTHONIOENCODING = "utf-8"
+
+          $site = "C:\inetpub\wwwroot\hotel24_github"
+          $script = Join-Path $site "tools\iis_log_report.py"
+          if (-not (Test-Path $script)) {
+            throw "iis_log_report.py not found in the site folder - run Deploy first"
+          }
+
+          # Python на сервере может называться по-разному, а может не стоять вовсе.
+          # Проверяем явно и говорим понятную причину вместо невнятного сбоя.
+          $python = $null
+          $pythonArgs = @()
+          foreach ($candidate in @("python", "python3", "py")) {
+            $found = Get-Command $candidate -ErrorAction SilentlyContinue
+            if ($found) {
+              $python = $found.Source
+              if ($candidate -eq "py") { $pythonArgs = @("-3") }
+              break
+            }
+          }
+          if (-not $python) {
+            throw "python is not installed on this server - install python3 or ask for a PowerShell version of the report"
+          }
+          Write-Host ("python: {0}" -f $python)
+
+          # День по умолчанию - вчерашний по UTC: именно в UTC IIS пишет время в логе,
+          # и файл суток называется по той же шкале.
+          $dayInput = "${{ github.event.inputs.date }}"
+          if ([string]::IsNullOrWhiteSpace($dayInput)) {
+            $lastDay = (Get-Date).ToUniversalTime().Date.AddDays(-1)
+          } else {
+            $lastDay = [datetime]::ParseExact($dayInput, "yyyy-MM-dd", $null)
+          }
+
+          $daysBack = 1
+          if (-not [string]::IsNullOrWhiteSpace("${{ github.event.inputs.days }}")) {
+            $daysBack = [int]"${{ github.event.inputs.days }}"
+          }
+          if ($daysBack -lt 1) { $daysBack = 1 }
+          if ($daysBack -gt 31) { $daysBack = 31 }
+
+          # Имя файла суток у IIS - u_exYYMMDD.log, год двумя цифрами.
+          $logRoot = "C:\inetpub\logs\LogFiles"
+          if (-not (Test-Path $logRoot)) {
+            throw ("log folder not found: {0}" -f $logRoot)
+          }
+
+          $files = @()
+          for ($i = 0; $i -lt $daysBack; $i++) {
+            $stamp = $lastDay.AddDays(-$i).ToString("yyMMdd")
+            # Схем именования у IIS несколько: u_exYYMMDD.log - ротация по UTC,
+            # exYYMMDD.log - по местному времени, u_exYYMMDDHH.log - почасовая. Поэтому
+            # две маски и звёздочка в конце, а не одно точное имя.
+            foreach ($mask in @(("u_ex" + $stamp + "*.log"), ("ex" + $stamp + "*.log"))) {
+              $found = Get-ChildItem -Path $logRoot -Recurse -Filter $mask -ErrorAction SilentlyContinue
+              foreach ($file in $found) {
+                if ($files -notcontains $file) { $files += $file }
+              }
+            }
+          }
+
+          if ($files.Count -eq 0) {
+            Write-Host "--- no log files found ---"
+            Write-Host ("looked under {0} for the last {1} day(s) ending {2}" -f $logRoot, $daysBack, $lastDay.ToString("yyyy-MM-dd"))
+            Write-Host "folders present:"
+            Get-ChildItem -Path $logRoot -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host ("  {0}" -f $_.Name) }
+            throw "nothing to report on"
+          }
+
+          Write-Host "--- log files ---"
+          foreach ($file in $files) {
+            Write-Host ("  {0}  {1:N1} MB" -f $file.FullName, ($file.Length / 1MB))
+          }
+          Write-Host ""
+
+          $arguments = @()
+          $arguments += $pythonArgs
+          $arguments += $script
+          foreach ($file in $files) { $arguments += $file.FullName }
+          $arguments += "--top"
+          $arguments += "${{ github.event.inputs.top }}"
+
+          $section = "${{ github.event.inputs.section }}"
+          if (-not [string]::IsNullOrWhiteSpace($section)) {
+            $arguments += "--only"
+            $arguments += $section
+          }
+
+          if ("${{ github.event.inputs.with_static }}" -eq "true") {
+            $arguments += "--with-static"
+          }
+
+          & $python $arguments
+          if ($LASTEXITCODE -ne 0) {
+            throw ("report script failed with code {0}" -f $LASTEXITCODE)
+          }

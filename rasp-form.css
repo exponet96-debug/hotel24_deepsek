@@ -1,0 +1,87 @@
+/*
+ * Форма поиска расписаний: полоса "Откуда — Куда — Когда", подсказки городов и чипы
+ * быстрого выбора. Общий файл для страницы /rasp и лендингов "ж/д билеты город — город"
+ * (форма у них одна и та же, RaspForm.ascx).
+ */
+
+/* Форма одной полосой: поля стыкуются встык, как в панели поиска билетов. На узком
+   экране полоса разворачивается в колонку — flex-wrap, без отдельной медиа-логики. */
+.rasp-bar {
+    display: flex; flex-wrap: wrap; align-items: stretch;
+    gap: 1px; padding: 1px;
+    background: #e2e8f0; border-radius: .875rem;
+}
+/* Скругление раньше делалось overflow: hidden на всей полосе, но оно же обрезало
+   выпадающий список подсказок — теперь углы скругляют крайние ячейки. */
+.rasp-bar > *:first-child { border-top-left-radius: .8125rem; border-bottom-left-radius: .8125rem; }
+.rasp-bar > *:last-child { border-top-right-radius: .8125rem; border-bottom-right-radius: .8125rem; }
+.rasp-field {
+    position: relative;
+    flex: 1 1 12rem; min-width: 0;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: .5rem .875rem; background: #fff;
+}
+.rasp-field label {
+    font-size: .6875rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .3px;
+}
+.rasp-field input {
+    border: none; padding: .125rem 0; width: 100%;
+    font-size: .9375rem; color: #0f172a; background: transparent;
+}
+.rasp-field input:focus { outline: none; }
+
+/* Кнопка "поменять местами" — узкая колонка между полями, как в образце. */
+.rasp-swap {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+    width: 3rem; background: #fff; color: #4f46e5;
+    font-size: 1.125rem; text-decoration: none;
+}
+.rasp-swap:hover { background: #f8fafc; }
+
+.rasp-submit {
+    flex: 0 0 auto; padding: 0 1.75rem; border: none;
+    background: #4f46e5; color: #fff; font-size: .9375rem; font-weight: 700; cursor: pointer;
+}
+.rasp-submit:hover { background: #4338ca; }
+
+/* Та же кнопка, но ссылкой: у <a> нет ни выравнивания текста по центру, ни высоты
+   по родителю, которые <button> даёт сам. */
+a.rasp-submit {
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none;
+}
+
+/* Подсказки под полосой стоят каждая под своим полем — те же пропорции, что у полей. */
+.rasp-suggest {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+    margin-top: .25rem; padding: .25rem 0; max-height: 18rem; overflow-y: auto;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
+}
+.rasp-suggest.is-open { display: block; }
+.rasp-suggest-item {
+    display: flex; align-items: baseline; gap: .5rem;
+    padding: .5rem .875rem; cursor: pointer;
+}
+.rasp-suggest-item.is-active { background: #eef2ff; }
+.rasp-suggest-name { font-size: .9375rem; color: #0f172a; }
+.rasp-suggest-region {
+    font-size: .8125rem; color: #94a3b8;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.rasp-quick-row { display: flex; flex-wrap: wrap; gap: 1px; margin-top: .5rem; }
+.rasp-quick-cell { flex: 1 1 12rem; min-width: 0; display: flex; flex-wrap: wrap; gap: .375rem; padding: 0 .875rem; }
+.rasp-quick-cell.is-swap { flex: 0 0 3rem; }
+.rasp-quick-cell.is-submit { flex: 0 0 auto; }
+
+.rasp-chip {
+    display: inline-block; padding: .25rem .625rem;
+    border: 1px solid #e2e8f0; border-radius: 999px;
+    font-size: .8125rem; color: #334155; text-decoration: none; background: #fff;
+}
+.rasp-chip:hover { border-color: #4f46e5; color: #3730a3; }
+.rasp-chip.is-active { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.rasp-chip-note { margin-left: .25rem; color: #94a3b8; font-size: .75rem; }
+
+.rasp-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }

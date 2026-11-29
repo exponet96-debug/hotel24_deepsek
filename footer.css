@@ -1,0 +1,4670 @@
+
+
+.site-footer { margin-top: 3rem; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.site-footer-inner {
+    max-width: 1400px; margin: 0 auto; padding: 1.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.site-footer-nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.site-footer-nav a { color: #475569; text-decoration: none; font-size: .875rem; }
+.site-footer-nav a:hover { color: #1e293b; text-decoration: underline; }
+.site-footer-copy { font-size: .8125rem; color: #64748b; margin: 0; }
+/* Промокод в подвале — строка на всю ширину под ссылками и копирайтом. Контейнер подвала
+   выкладывает детей в ряд (flex), поэтому строке задана вся ширина: иначе она встала бы
+   третьей колонкой и сжалась. Сам код выделен моноширинным шрифтом — его переписывают
+   руками, и спутать ноль с буквой O не должно быть возможности. */
+.site-footer-promo {
+    flex: 1 0 100%; order: 3; margin: 0; padding-top: .75rem;
+    border-top: 1px solid #e2e8f0; font-size: .8125rem; color: #64748b;
+}
+.site-footer-promo b {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #334155; white-space: nowrap; user-select: all;
+}
+
+.hotel-gallery-count {
+    position: absolute;
+    right: .5rem;
+    bottom: .5rem;
+    z-index: 10;
+    padding: .125rem .375rem;
+    border-radius: .25rem;
+    background: rgba(15, 23, 42, .65);
+    color: #fff;
+    font-size: .6875rem;
+    line-height: 1.4;
+    pointer-events: none;
+}
+
+.mobile-toolbar { display: none; }
+
+/* Открытая мобильная форма поиска перекрывает всю страницу (position: fixed, inset: 0),
+   но липкая панель "Сортировать / Фильтры / Карта" рисовалась поверх неё и закрывала поле
+   с датами. Панель прячем на время, пока форма открыта: пометку на body ставит
+   yaToggleSearchForm в search-form.js. Поднять z-index было бы ненадёжно — форма лежит
+   внутри .ya-search-wrap, а он на части страниц создаёт свой контекст наложения. */
+body.ya-search-open .mobile-toolbar { display: none !important; }
+
+.mobile-nav-bar { display: none; }
+.mobile-nav-drawer { display: none; }
+
+.btn-show-filters { display: none; }
+
+.filter-map-icon-btn {
+    display: flex; align-items: center; justify-content: center; gap: .5rem;
+    width: 100%; padding: .75rem .5rem; margin-bottom: .75rem;
+    border: none; border-radius: .875rem;
+    background: #4f46e5; color: #fff; font-weight: 600; font-size: .8125rem;
+    cursor: pointer; box-shadow: 0 4px 10px rgba(79, 70, 229, .25);
+}
+.filter-map-icon-btn:hover { background: #4338ca; }
+
+.hotel-list-header { flex-wrap: wrap; row-gap: .5rem; }
+.active-filters-bar { display: none; flex-wrap: wrap; gap: .5rem; }
+.active-filters-bar.has-chips { display: flex; }
+@media (min-width: 761px) {
+    .active-filters-bar-mobile { display: none !important; }
+}
+.active-filter-chip {
+    display: inline-flex; align-items: center; gap: .375rem;
+    background: #EEF2FF; color: #4338CA; border: none;
+    border-radius: 999px; padding: .375rem .75rem;
+    font-size: .8125rem; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+}
+.active-filter-chip:hover { background: #E0E7FF; }
+.active-filter-chip-x { font-size: 1rem; line-height: 1; }
+
+.amenity-icon[class*=" flaticon-"]:before { font-size: 1rem; margin-right: 0; }
+
+.hotel-card {
+    padding: 1rem;
+
+    position: relative;
+}
+
+/* Прозрачная ссылка на всю карточку (см. Landing.aspx.vb.HotelCardLink). Лежит поверх
+   содержимого, но ниже всего, по чему кликают отдельно: сердце избранного (z-index 2),
+   стрелки и точки галереи (z-index 10, заданы в site.css), кнопка "На карте" (ниже).
+   Настоящая ссылка вместо window.open из обработчика — тот режет блокировщик всплывающих
+   окон во встроенных браузерах, и переход уходил в текущую вкладку. */
+.hotel-card > .hotel-card-link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    /* Ссылка пустая: ни текста, ни рамки фокуса по умолчанию не видно. Обводку рисуем
+       сами на всю карточку, иначе с клавиатуры непонятно, что выбрано. */
+    outline-offset: -2px;
+}
+.hotel-card > .hotel-card-link:focus-visible {
+    outline: 2px solid #2563eb;
+}
+
+/* Кнопка "На карте" лежит в обычном потоке, поэтому одного z-index мало — нужен
+   position, иначе она остаётся под ссылкой и перестаёт нажиматься. Стрелки и точки
+   галереи уже absolute, им хватает своего z-index. */
+.hotel-card .map-pin-btn,
+.hotel-card .btn-availability,
+.hotel-card .wishlist-remove {
+    position: relative;
+    z-index: 2;
+}
+
+.wishlist-heart {
+    position: absolute;
+    top: .75rem;
+    right: .75rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Кнопка лежит поверх фото, поэтому размер намеренно скромный: 1.75rem по кругу —
+       это всё ещё 28px, ниже которых в палец не попасть. Меньше делать некуда. */
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: .9375rem;
+    line-height: 1;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .25);
+    color: #64748b;
+    cursor: pointer;
+}
+.wishlist-heart:hover { color: #ef4444; }
+.wishlist-heart.is-active { color: #ef4444; }
+
+.rating-pill {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: #22c55e;
+    color: #fff;
+    font-weight: 700;
+    font-size: .8125rem;
+}
+.rating-pill.na { display: none; }
+
+.hotel-type-row { display: flex; align-items: center; gap: .5rem; margin-top: .375rem; }
+.hotel-type-row .hotel-type { margin-top: 0; }
+.hotel-type-row .stars { color: #dc2626; }
+
+/* Жильё без категории: вместо звёзд — присланный значок «без звёзд». Сам рисунок лежит
+   здесь, а не в разметке: на странице до 50 карточек, и инлайном он весил бы под сотню
+   килобайт HTML, а в стилях встречается один раз. Через mask, а не background-image,
+   чтобы значок брал тот же цвет, что и звёзды (currentColor из правила выше).
+   11px — это 8pt, размер из самого файла. */
+.stars .stars-none {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    vertical-align: -1px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg height='8pt' width='8pt' version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' x='0px' y='0px' viewBox='0 0 64 64' enable-background='new 0 0 64 64' xml:space='preserve'> <path d='M64,38.5c0-1.6-0.5-3.2-1.5-4.5c1.3-1.7,1.8-3.8,1.4-5.9C63.2,24.6,60,22,56.3,22h-14c0.3-2,0.7-4.6,0.7-7.1 c0-6.1-1.9-10.2-6-12.7c-4.1-2.5-8.8-0.2-9-0.1l-1.2,0.6L28,14.5L20,29.6c-0.6-0.3-1.3-0.6-2-0.6H4c-2.2,0-4,1.8-4,4v26 c0,2.2,1.8,4,4,4h14c1.5,0,2.9-0.9,3.5-2.2c1.3,0.8,2.9,1.2,4.5,1.2h24.3c3.9,0,7.1-2.8,7.6-6.5c0.1-0.8,0.1-1.6,0-2.4 c2.5-1.3,4.1-3.8,4.1-6.7c0-0.9-0.1-1.7-0.4-2.5C63.1,42.6,64,40.6,64,38.5z M18,59H4V33h14L18,59z M58.1,41.6l-2,1l1.3,1.9 c0.4,0.6,0.6,1.3,0.6,2c0,1.7-1.3,3.2-3,3.5l-2.8,0.4l1.3,2.5c0.3,0.7,0.5,1.4,0.4,2.1c-0.2,1.7-1.8,3-3.7,3H26c-1.9,0-4-1.1-4-3 V34.4l9.6-18.3c0.3-0.5,0.4-1.1,0.3-1.7l-0.8-9.2c1-0.3,2.6-0.4,3.8,0.3c2.8,1.7,4,4.7,4,9.3c0,2.4-0.4,4.9-0.7,6.8 c-0.1,0.9-0.2,1.6-0.3,2.1L37.8,26h18.5c1.8,0,3.3,1.2,3.6,2.8c0.3,1.4-0.3,2.7-1.4,3.5L56.2,34l2.3,1.6c0.9,0.7,1.5,1.7,1.5,2.9 C60,39.8,59.3,41,58.1,41.6z'></path> </svg>") no-repeat center / contain;
+    mask: url("data:image/svg+xml;utf8,<svg height='8pt' width='8pt' version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' x='0px' y='0px' viewBox='0 0 64 64' enable-background='new 0 0 64 64' xml:space='preserve'> <path d='M64,38.5c0-1.6-0.5-3.2-1.5-4.5c1.3-1.7,1.8-3.8,1.4-5.9C63.2,24.6,60,22,56.3,22h-14c0.3-2,0.7-4.6,0.7-7.1 c0-6.1-1.9-10.2-6-12.7c-4.1-2.5-8.8-0.2-9-0.1l-1.2,0.6L28,14.5L20,29.6c-0.6-0.3-1.3-0.6-2-0.6H4c-2.2,0-4,1.8-4,4v26 c0,2.2,1.8,4,4,4h14c1.5,0,2.9-0.9,3.5-2.2c1.3,0.8,2.9,1.2,4.5,1.2h24.3c3.9,0,7.1-2.8,7.6-6.5c0.1-0.8,0.1-1.6,0-2.4 c2.5-1.3,4.1-3.8,4.1-6.7c0-0.9-0.1-1.7-0.4-2.5C63.1,42.6,64,40.6,64,38.5z M18,59H4V33h14L18,59z M58.1,41.6l-2,1l1.3,1.9 c0.4,0.6,0.6,1.3,0.6,2c0,1.7-1.3,3.2-3,3.5l-2.8,0.4l1.3,2.5c0.3,0.7,0.5,1.4,0.4,2.1c-0.2,1.7-1.8,3-3.7,3H26c-1.9,0-4-1.1-4-3 V34.4l9.6-18.3c0.3-0.5,0.4-1.1,0.3-1.7l-0.8-9.2c1-0.3,2.6-0.4,3.8,0.3c2.8,1.7,4,4.7,4,9.3c0,2.4-0.4,4.9-0.7,6.8 c-0.1,0.9-0.2,1.6-0.3,2.1L37.8,26h18.5c1.8,0,3.3,1.2,3.6,2.8c0.3,1.4-0.3,2.7-1.4,3.5L56.2,34l2.3,1.6c0.9,0.7,1.5,1.7,1.5,2.9 C60,39.8,59.3,41,58.1,41.6z'></path> </svg>") no-repeat center / contain;
+}
+
+/* Спиннер в нажатой кнопке, пока грузится следующая страница. Класс навешивает footer.js
+   (submit формы и переходы по ссылкам-кнопкам), он же заранее кладёт в --btn-spinner цвет
+   текста кнопки: сам текст мы гасим прозрачностью, а не display: none, чтобы кнопка не
+   меняла размер — но тогда и currentColor стал бы прозрачным. */
+.btn-loading {
+    position: relative;
+    color: transparent !important;
+    text-shadow: none !important;
+    /* Второй клик по кнопке уже ничего не даст — перехода это не отменяет (класс
+       появляется после submit), зато не отправит форму дважды. */
+    pointer-events: none;
+    cursor: default;
+}
+.btn-loading > * { opacity: 0 !important; }
+.btn-loading::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1em;
+    height: 1em;
+    margin: -.5em 0 0 -.5em;
+    border: 2px solid var(--btn-spinner, #334155);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: btn-spin .6s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+/* Пользователю, который просил меньше анимации, крутим медленно, но показываем: это не
+   украшение, а единственный признак, что клик принят. */
+@media (prefers-reduced-motion: reduce) {
+    .btn-loading::after { animation-duration: 2s; }
+}
+
+.wishlist-count {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 1.125rem; height: 1.125rem; margin-left: .25rem; padding: 0 .3rem;
+    border-radius: 999px; background: #ef4444; color: #fff;
+    font-size: .6875rem; font-weight: 700; line-height: 1;
+}
+.wishlist-count:empty { display: none; }
+
+.site-header-inner { justify-content: space-between; }
+
+/* ИИ-помощник в шапке. margin-left: auto прижимает его и всё, что правее, к краю:
+   у .site-header-inner стоит justify-content: space-between, и без этого значок
+   повис бы посреди шапки, а на страницах с выбором валюты их растащило бы на три
+   стороны. */
+.site-header-ai {
+    margin-left: auto;
+    display: flex; align-items: center; gap: .375rem;
+    height: 2.25rem; padding: 0 .75rem;
+    border-radius: 999px;
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: .8125rem; font-weight: 600; line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.site-header-ai:hover { background: #e0e7ff; border-color: #818cf8; }
+.site-header-ai svg { width: 1.125rem; height: 1.125rem; display: block; flex: none; }
+
+/* Узкая шапка — оставляем один значок: подпись рядом с избранным и валютой
+   переносила бы строку. Сама шапка при ширине до 760px скрыта (site.css), так что
+   это про промежуток между 760 и 900. */
+@media (max-width: 900px) {
+    .site-header-ai-text { display: none; }
+    .site-header-ai { padding: 0; width: 2.25rem; justify-content: center; }
+}
+
+/* В мобильной панели (Footer.ascx) места нет совсем: только значок, без рамки и
+   заливки — рядом стоят сердечко и бургер, и три разные кнопки спорили бы. */
+.mobile-nav-actions .site-header-ai {
+    margin-left: 0;
+    border: 0; background: none; padding: 0;
+    width: 2.5rem; height: 2.5rem; justify-content: center;
+    color: #4338ca;
+}
+.mobile-nav-actions .site-header-ai svg { width: 1.375rem; height: 1.375rem; }
+
+.site-header-wishlist {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    width: 2.5rem; height: 2.5rem; font-size: 1.25rem; line-height: 1;
+    border-radius: 999px;
+    color: #475569;
+    text-decoration: none;
+}
+.site-header-wishlist:hover { background: #f1f5f9; color: #ef4444; }
+.site-header-wishlist .wishlist-count {
+    position: absolute; top: .1rem; right: .1rem; margin-left: 0;
+}
+
+:root { --black-color: #000; }
+
+.hotel-card .hotel-name {
+    font-size: 1rem;
+    color: var(--black-color);
+    font-weight: 600;
+}
+
+.hotel-card .price {
+    font-size: 19px;
+    font-weight: 700;
+    color: #0B8457;
+    letter-spacing: -0.3px;
+}
+
+/* Строка "расстояние + кнопка «На карте»". Раньше здесь жила только скрытая .badge-way,
+   а кнопку скрипт карты ставил в строку с типом и звёздами; теперь расстояние и кнопка
+   стоят вместе — они про одно и то же. Выравнивание по левому краю, а кнопку к правому
+   прижимает margin-left:auto (стиль задаёт map-fullscreen-claude.js): при space-between
+   два текста расстояния разъехались бы по краям карточки. */
+.hotel-distance-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: .5rem;
+    margin-top: .25rem;
+}
+/* Расстояние и кнопка — всегда в одном блоке (nowrap выше). Кнопка при этом не
+   сжимается — у неё flex:none в стилях скрипта карты, поэтому свободное место в строке
+   достаётся плашке расстояния.
+
+   Текст держится в одну строку и обрезается многоточием: длинные названия вроде
+   "1-й Верхний Михайловский проезд" иначе разгоняли плашку на четыре строки и делали
+   карточку вдвое выше.
+
+   Обрезка сделана через nowrap + overflow + text-overflow, а НЕ через line-clamp.
+   line-clamp требует display:-webkit-box, а у такого блока ширина считается по самому
+   длинному слову — плашка сжималась до "5 мин. пешк. до 1-й…" и съедала название улицы
+   целиком (так и было в прошлый раз). Обычный блок с nowrap ведёт себя правильно:
+   короткий текст плашка обтягивает, длинный — занимает всё свободное место в строке и
+   обрезается ровно по её краю. */
+.hotel-distance-row .center-distance,
+.hotel-distance-row .hotel-distance-line {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    /* Плашке задан align-self: flex-start для колонки карточки — в этой строке он прижал бы
+       её к верху, мимо кнопки. Внутри строки выравниваем по центру, как и всё остальное. */
+    align-self: center;
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+/* Плашка расстояния внутри строки свой отступ сверху уже не отрабатывает — им теперь
+   управляет сама строка (margin-top выше), иначе кнопка и плашка стояли бы на разной высоте. */
+.hotel-distance-row .center-distance { margin-top: 0; }
+.hotel-distance-row .hotel-distance-line { margin-top: 0; }
+.hotel-distance-row .map-pin-row { width: auto; }
+
+.skeleton-card { pointer-events: none; }
+.skeleton-block {
+    border-radius: .5rem;
+    background: linear-gradient(90deg, #e2e8f0 25%, #eef2f7 37%, #e2e8f0 63%);
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.4s ease infinite;
+}
+/* Заглушка фото — это .hotel-photo настоящей карточки, поэтому размеры и поля берёт
+   оттуда же и меняется вместе с ней. Свой фон у .hotel-photo есть, но переливание
+   .skeleton-block должно его перекрыть — отсюда background: none. */
+.skeleton-card .hotel-photo { background-image: none; }
+.skeleton-card .hotel-photo.skeleton-block {
+    background: linear-gradient(90deg, #e2e8f0 25%, #eef2f7 37%, #e2e8f0 63%);
+    background-size: 400% 100%;
+}
+.skeleton-card .hotel-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.skeleton-line { height: 1rem; margin-bottom: .5rem; }
+.skeleton-line.skeleton-title { width: 70%; height: 1.125rem; }
+.skeleton-line.skeleton-sub { width: 45%; }
+.skeleton-line.skeleton-price { width: 30%; height: 1.25rem; margin-top: .5rem; margin-bottom: 0; }
+
+/* Фото карточки, пока оно не загрузилось, — тот же скелетон, что у списка.
+
+   Без JS: коробка фото переливается сама, а пришедшая картинка просто закрывает её
+   собой (она непрозрачная, растянута на всю коробку и лежит выше по потоку). То есть
+   переливание видно ровно до того кадра, в котором появилось фото, и ни строчки кода
+   на то, чтобы это отследить, не нужно — а отслеживать пришлось бы в двух местах: на
+   лендинге картинки подставляет наш скрипт, на странице поиска — сам браузер
+   (loading="lazy").
+
+   Повторов восемь, а не бесконечность: под уже загруженной картинкой анимацию не
+   видно, но она продолжала бы занимать процессор на каждой карточке выдачи. Одиннадцати
+   секунд хватает любой разумной загрузке, после чего остаётся ровный фон.
+
+   Заглушка "фото нет" (.hotel-photo-placeholder) исключена: там переливаться нечему, и
+   вечное мерцание читалось бы как вечная загрузка. Карточки-скелетоны тоже: у них своё
+   переливание, бесконечное — они и есть ожидание. */
+.hotel-card .hotel-photo:not(.hotel-photo-placeholder):not(.skeleton-block) {
+    background-color: #e2e8f0;
+    background-image: linear-gradient(90deg, #e2e8f0 25%, #eef2f7 37%, #e2e8f0 63%);
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.4s ease 8;
+}
+
+/* Фото приехало — переливаться больше незачем: класс ставит hotelPhotoLoadNow в landing.js
+   по событию load самой картинки. Фон тоже убираем, иначе он просвечивал бы сквозь
+   прозрачные края снимка. */
+.hotel-card .hotel-photo.photo-ready {
+    animation: none;
+    background-image: none;
+}
+
+/* Кому важна неподвижность на экране — тем просто ровный фон. */
+@media (prefers-reduced-motion: reduce) {
+    .hotel-card .hotel-photo:not(.hotel-photo-placeholder):not(.skeleton-block) {
+        animation: none;
+    }
+}
+@keyframes skeleton-shimmer {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+}
+
+.hotel-card .hotel-photo {
+    margin: -1rem -1rem 0;
+    width: calc(100% + 2rem);
+    border-radius: 1rem 1rem 0 0;
+}
+
+/* Высоту фото задаёт карточка, а не файл картинки. И трек галереи, и одиночная картинка
+   выведены из потока: их height: 100% (site.css) упирался в height: auto у .hotel-photo
+   (высоту ей даёт align-self: stretch), процент не резолвился, и браузер до загрузки
+   брал натуральную высоту файла — фото в карточках оказывались разной высоты и
+   подскакивали, когда картинка догружалась. У абсолютно позиционированного элемента
+   процент всегда считается от коробки .hotel-photo (она position: relative), поэтому
+   место под фото известно с первого кадра, а картинка просто вписывается в него
+   (object-fit: cover из site.css). Заодно картинка больше не может растянуть карточку
+   по своей высоте. */
+.hotel-card .hotel-photo > img,
+.hotel-card .hotel-photo > .hotel-gallery-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+}
+.hotel-card .hotel-photo > img { width: 100%; }
+/* Слайды — во всю высоту трека, ширину каждому задаёт инлайн-стиль (100/N %), см.
+   HotelsCommon.RenderImageGallery и hotelGalleryBuild в landing.js. */
+.hotel-card .hotel-gallery-img { height: 100%; }
+
+/* Фото, которому ещё не подставили src (в разметке у него только data-src, см.
+   hotelPhotoLazyInit в landing.js): без src браузер рисует иконку битой картинки и alt-текст
+   поверх карточки. visibility, а не display: место под фото должно остаться занятым, иначе
+   карточки поедут, когда фото придёт. Под скрытой картинкой виден собственный фон
+   .hotel-photo — он и работает заглушкой. */
+.hotel-card .hotel-gallery-img[data-src] { visibility: hidden; }
+
+/* Выбор места в фильтрах поиска: район, метро, пляж. Список, а не чекбоксы — значения
+   взаимоисключающие, и выбор переносит точку поиска, а не сужает выдачу.
+   Ограничение по высоте со прокруткой: станций метро в крупном городе под сотню, и без
+   него список выдавил бы остальные фильтры далеко вниз. */
+.location-list {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    max-height: 13rem;
+    overflow-y: auto;
+}
+.location-item {
+    display: block;
+    padding: .375rem .5rem;
+    border-radius: .5rem;
+    font-size: .8125rem;
+    color: #334155;
+    text-decoration: none;
+}
+.location-item:hover { background: #eef2ff; color: #3730a3; }
+.location-item.is-active { background: #4f46e5; color: #fff; }
+
+.location-selected {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+.location-selected-name {
+    font-size: .875rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+.location-clear {
+    font-size: .75rem;
+    color: #64748b;
+    text-decoration: underline;
+}
+.location-clear:hover { color: #1e293b; }
+
+/* "1 ночь, 2 взрослых" — в одной строке с ценой: .hotel-stats уже выкладывает детей в
+   строку по базовой линии, поэтому отдельного контейнера не нужно. Мелко и серо: это
+   уточнение к цене, а не самостоятельный показатель. */
+.stay-terms,
+.hotel-stay-info {
+    font-size: .75rem;
+    line-height: 1.3;
+    color: #64748b;
+}
+/* Цена и подпись к ней стояли вплотную: в site.css у .hotel-stat зазор .25rem (4px), и
+   при крупной цене его не видно. Задаём только column-gap — вертикальные отступы в этих
+   блоках не нужны, там всё в одну строку.
+   Два правила, потому что на двух страницах подпись лежит на разном уровне: в поиске
+   она внутри .hotel-stat рядом с ценой, на лендинге — соседом .hotel-stat в .hotel-stats. */
+.hotel-card .hotel-stat { column-gap: .625rem; }
+.hotel-card .hotel-stats { column-gap: .625rem; }
+
+/* Расстояние до центра — строкой под адресом, на жёлтой плашке. inline-flex, чтобы
+   подложка обтягивала текст, а не тянулась во всю ширину карточки. */
+.center-distance {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: .125rem;
+    padding: .0625rem .375rem;
+    border-radius: .375rem;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: .75rem;
+    line-height: 1.3;
+}
+/* Координат у отеля нет — подпись пустая, и плашка не должна рисоваться вовсе. */
+.center-distance:empty { display: none; }
+/* На странице поиска плашка — это asp:panel, то есть div: без этого она растянулась бы
+   во всю ширину карточки, а не обтянула текст. */
+div.center-distance { width: -moz-fit-content; width: fit-content; }
+
+.hotel-card .hotel-type {
+    display: inline-flex;
+    align-items: center;
+    background: #EEF2FF;
+    color: #4338CA;
+    font-weight: 600;
+    font-size: .8125rem;
+    padding: .15rem .625rem;
+    border-radius: 999px;
+    margin-top: .375rem;
+}
+
+.meal-type {
+    font-weight: 700;
+    color: #16a34a;
+}
+
+.amenity-count {
+    font-weight: 400;
+    color: #94a3b8;
+}
+
+/* Адрес — ровно одна строка с многоточием. В узкой карточке сетки длинный адрес
+   переносился на вторую-третью строку и раздвигал карточку, из-за чего соседние в ряду
+   расходились по высоте. min-width: 0 обязателен: без него flex-элемент не даёт себя
+   сузить ниже длины текста, и обрезка не срабатывает. */
+.hotel-city {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.hotel-card .map-pin-row {
+    margin-top: .5rem;
+}
+
+.hotel-card .btn-availability {
+    display: inline-block;
+    margin-top: .75rem;
+    padding: .5rem 1rem;
+    background: #4f46e5;
+    color: #fff;
+    font-weight: 600;
+    font-size: .875rem;
+    line-height: 1.25rem;
+    border-radius: .75rem;
+    text-decoration: none;
+}
+.hotel-card .btn-availability:hover {
+    background: #4338ca;
+    text-decoration: none;
+}
+
+/* Кнопка «Наличие мест» в строке с ценой — к правому краю карточки. margin-left: auto
+   вместо justify-content на всей .hotel-stats: там по левому краю стоят цена и подпись
+   «1 ночь, 2 взрослых», и раздвигать их между собой незачем — вправо уезжает только
+   кнопка.
+
+   margin-top: 0 гасит .75rem из правила выше: там отступ нужен кнопке, стоящей под
+   текстом (так её рисует wishlist.js), а здесь она в одной строке с ценой.
+
+   align-self: center — у .hotel-stats выравнивание по базовой линии, и без этого кнопка
+   висела бы на ней своим текстом, то есть заметно ниже цены.
+
+   Наведение на карточку красит кнопку так же, как наведение на саму кнопку: карточка
+   нажимается целиком, и кнопка не должна выглядеть отдельной от неё. */
+.hotel-card .hotel-stats .btn-availability {
+    margin-top: 0;
+    margin-left: auto;
+    align-self: center;
+}
+.hotel-card:hover .hotel-stats .btn-availability { background: #4338ca; }
+
+.hotel-card:hover {
+    /* Рамка сделана первой тенью, а не border: настоящая рамка появлялась бы только
+       при наведении и раздвигала карточку на 2px, а тень повторяет скругление
+       и ничего не смещает. */
+    box-shadow: 0 0 0 2px #4f46e5, 0 14px 32px rgba(15, 23, 42, .2);
+    transform: translateY(-4px);
+    border-radius: 1rem;
+}
+/* В site.css увеличение 1.04 — на белой подложке карточки оно почти не читалось. */
+.hotel-card:hover .hotel-photo img { transform: scale(1.07); }
+
+.hotel-city, .stars, .rating, .distance {
+    font-size: .8125rem;
+}
+.hotel-card .price {
+    font-size: 1.25rem;
+}
+.mobile-topbar-title {
+    font-size: 1rem;
+}
+/* Бокс цены: число слева, крестик сброса справа. Подложку и отступы держит обёртка, а
+   сам <input> внутри прозрачный — иначе поле рисовало бы свой фон поверх обёртки.
+   min-width: 0 обязателен и там, и там: без него input не даёт flex-элементу сжиматься
+   ниже своей ширины по умолчанию, и пара боксов вылезает за сайдбар. */
+.price-box-wrap {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    border-radius: .5rem;
+    background: #f1f5f9;
+    padding: .5rem .625rem;
+}
+.price-box-wrap:focus-within {
+    outline: 2px solid #818cf8;
+    outline-offset: -2px;
+}
+.price-box {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    font-family: inherit;
+    font-size: .9375rem;
+    color: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.price-box:focus {
+    outline: none;
+}
+.price-box::placeholder {
+    color: #94a3b8;
+}
+.price-box-clear {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.price-box-clear:hover { color: #1e293b; }
+.price-box-clear[hidden] { display: none; }
+.ya-field-text label {
+    font-size: .75rem;
+}
+
+@media (max-width: 520px) {
+    .site-footer-inner { padding: 1.25rem 1.5rem; flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 760px) {
+    .filter-map-icon-btn { display: none; }
+
+    .filter-actions {
+        position: sticky; bottom: -6rem; z-index: 5;
+        margin: 1rem -1.25rem -6rem; padding: .75rem 1.25rem 1.25rem;
+        background: #fff; border-top: 1px solid #e2e8f0;
+    }
+    .btn-show-filters {
+        display: block; width: 100%;
+        padding: .75rem 1rem; border: none; border-radius: .75rem;
+        background: #4f46e5; color: #fff; font-weight: 600; font-size: .9375rem;
+        cursor: pointer;
+    }
+    .btn-show-filters:hover { background: #4338ca; }
+
+    .mobile-nav-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        height: 3.25rem; padding: 0 1rem;
+        background: #fff; border-bottom: 1px solid #e2e8f0;
+    }
+    .mobile-nav-logo img { display: block; height: 1.75rem; width: auto; }
+    .mobile-nav-actions { display: flex; align-items: center; gap: .5rem; }
+    /* Кнопка валюты в мобильной панели — ростом с кнопку меню рядом, иначе маленькая
+       пилюля висела бы посреди строки. Вид (цвета, скругление) общий с кнопкой в шапке. */
+    .mobile-nav-actions .header-currency-btn {
+        height: 2.5rem; padding: 0 .75rem;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .05);
+    }
+    .mobile-nav-burger {
+        display: flex; align-items: center; justify-content: center; flex: none;
+        height: 2.5rem; width: 2.5rem; font-size: 1.125rem; line-height: 1;
+        border: 1px solid #e2e8f0; border-radius: 999px;
+        background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05);
+        color: #334155; cursor: pointer;
+    }
+
+    .mobile-nav-drawer {
+        display: block;
+        position: fixed; inset: auto 0 0 0; z-index: 60;
+        background: #fff; border-radius: 1rem 1rem 0 0;
+        padding: 1.25rem 1.25rem 1.5rem;
+        transform: translateY(100%);
+        transition: transform .3s ease;
+        visibility: hidden;
+    }
+    .mobile-nav-drawer.open { transform: translateY(0); visibility: visible; }
+    .mobile-nav-drawer-header {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-bottom: .5rem; font-weight: 600; font-size: 1rem;
+    }
+    .mobile-nav-drawer-links { display: flex; flex-direction: column; }
+    .mobile-nav-drawer-links a {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: .875rem .25rem; font-size: .9375rem; color: #334155; text-decoration: none;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .mobile-nav-drawer-links a:last-child { border-bottom: none; }
+
+    .ya-search-btn {
+        width: auto;
+        min-width: 55%;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .sidebar {
+        display: block;
+        transform: translateY(100%);
+        transition: transform .3s ease;
+        visibility: hidden;
+    }
+    .sidebar.open {
+        transform: translateY(0);
+        visibility: visible;
+    }
+    .modal-backdrop {
+        display: block;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .3s ease;
+    }
+    .modal-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    /* Поиск прокручивается вместе со страницей; липкой остаётся только эта панель. */
+    .mobile-toolbar {
+
+        display: flex; position: sticky; top: 0; z-index: 20;
+        background: #fff; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+        border-radius: 0; box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+
+        width: 100vw;
+        margin-left: calc(50% - 50vw);
+        margin-right: calc(50% - 50vw);
+
+        transition: transform .22s ease;
+        will-change: transform;
+    }
+    /* Дополнительные четыре точки уводят за верхнюю кромку и тень панели. */
+    .mobile-toolbar.is-tucked {
+        transform: translateY(calc(-100% - 4px));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mobile-toolbar { transition: none; }
+    }
+    /* Кнопки панели — заметные таблетки, а не три надписи через разделитель (просил
+       владелец). Плоский текст на белом читался как подпись под поиском: панель прилипшая,
+       и человек проезжал её, не поняв, что по ней нажимают.
+
+       Заливка светло-сиреневая, а не сплошная: панель стоит сразу под белой строкой
+       поиска, и три сплошные кнопки во всю ширину спорили бы с ней за внимание. Цвет тот
+       же, что у контролов в самих фильтрах. */
+    /* Полоса залита цветом, кнопки на ней белые (просил сделать заметнее). Отдельными
+       таблетками кнопки не сделать: три штуки с рамками и промежутками не умещаются в
+       строку на телефоне — «Сортировать» обрезалось уже на 414 px, проверено в браузере.
+       Заливка самой полосы добавляет заметности, не отнимая ширины: ни рамок, ни
+       промежутков, кнопки по-прежнему делят всю строку поровну. */
+    .mobile-toolbar {
+        background: #4f46e5;
+        border-top-color: #4338ca; border-bottom-color: #4338ca;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, .35);
+    }
+
+    /* min-width тут НЕ сбрасываем: кнопки делят строку по своему содержимому
+       («Сортировать» шире «Карты»), и при min-width: 0 все три получали поровну, а
+       «Сортировать» обрезалось — проверено в браузере на 320–414 px. */
+    .mobile-toolbar-btn {
+        flex: 1 1 0%;
+        display: flex; align-items: center; justify-content: center; gap: .375rem;
+        background: none; border: none; padding: .75rem .5rem; cursor: pointer;
+        color: #fff; font-size: .8125rem; font-weight: 700; font-family: inherit;
+    }
+    .mobile-toolbar-btn:hover { background: rgba(255, 255, 255, .14); }
+    /* Разделитель светлый: прежний серый на залитой полосе не виден. */
+    .mobile-toolbar-btn:not(:last-child) { border-right: 1px solid rgba(255, 255, 255, .35); }
+    .mobile-toolbar-btn-icon { font-size: 1.125rem; line-height: 1; }
+
+    .active-filters-bar-mobile.has-chips { margin: .75rem 0 0; }
+
+    .sort-panel-list { display: flex; flex-direction: column; }
+    .sort-panel-list a.sort-link {
+        display: block; padding: .875rem .25rem; font-size: .9375rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+}
+
+@media (min-width: 761px) {
+    #sortPanel { display: none; }
+
+    .sort-dropdown { position: relative; flex: none; }
+    .sort-dropdown-btn {
+        display: inline-flex; align-items: center; gap: .5rem;
+        padding: .625rem 1.125rem; border: 1px solid #cbd5e1; border-radius: 999px;
+        background: #fff; cursor: pointer; font-size: .875rem; font-weight: 600;
+        color: #1e293b; font-family: inherit; white-space: nowrap;
+    }
+    .sort-dropdown-btn:hover { border-color: #94a3b8; }
+    .sort-dropdown-icon { font-size: 1rem; line-height: 1; }
+    .sort-dropdown-chevron { font-size: .625rem; line-height: 1; color: #64748b; }
+    .sort-dropdown-list {
+        display: none; position: absolute; top: calc(100% + .5rem); left: 0; z-index: 30;
+        min-width: 260px; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .12); padding: .5rem; flex-direction: column;
+    }
+    .sort-dropdown.open .sort-dropdown-list { display: flex; }
+    .sort-dropdown-list a.sort-link {
+        display: block; padding: .625rem .75rem; border-radius: .625rem; font-size: .875rem;
+        color: #1e293b;
+    }
+    .sort-dropdown-list a.sort-link:hover { background: #f1f5f9; }
+    .sort-dropdown-list a.sort-link.active { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+
+    .location-picker-btn {
+        display: inline-flex; align-items: center; gap: .5rem;
+        padding: .625rem 1.125rem; border: 1px solid #cbd5e1; border-radius: 999px;
+        background: #fff; cursor: pointer; font-size: .875rem; font-weight: 600;
+        color: #1e293b; font-family: inherit; white-space: nowrap;
+    }
+    .location-picker-btn:hover { border-color: #94a3b8; }
+
+    .card-view-toggle {
+        display: inline-flex; flex: none; border: 1px solid #cbd5e1; border-radius: 999px;
+        overflow: hidden;
+    }
+    .card-view-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 2.5rem; height: 2.5rem; border: none; background: #fff; cursor: pointer;
+        font-size: 1.0625rem; line-height: 1; color: #64748b; font-family: inherit;
+    }
+    .card-view-btn + .card-view-btn { border-left: 1px solid #cbd5e1; }
+    .card-view-btn:hover { background: #f8fafc; color: #1e293b; }
+    .card-view-btn.active { background: #eef2ff; color: #4f46e5; }
+}
+
+.hotel-card-body, .hotel-card-body * { min-width: 0; }
+
+@media (min-width: 761px) {
+    .hotel-list.view-list { grid-template-columns: 1fr; }
+    .hotel-list.view-list .hotel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 1.25rem;
+
+        min-width: 0;
+
+        /* Фото тянется по высоте карточки, поэтому рост карточкам задаём здесь — иначе
+           у карточки с коротким текстом фото вышло бы приплюснутым. */
+        min-height: 165px;
+    }
+    .hotel-list.view-list .hotel-card .hotel-photo {
+        flex: none;
+        width: 220px;
+
+        /* Во всю высоту карточки: height: auto оставляет в силе align-items: stretch
+           родителя. Одинаковый рост карточкам задаёт их min-height выше. */
+        height: auto;
+        align-self: stretch;
+
+        aspect-ratio: auto;
+
+        margin: 0;
+    }
+    .hotel-list.view-list .hotel-card .hotel-card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .hotel-list.view-list .hotel-card .hotel-main { margin-top: 0; }
+
+    .hotel-list.view-list .hotel-card .wishlist-heart { left: 1.75rem; top: 1.75rem; right: auto; }
+}
+
+/* Обычный режим ("плитка") на десктопе — те же горизонтальные карточки, что и в списке
+   выше, но по две в ряд. :not(.view-list) обязателен: у .hotel-list.view-list
+   специфичность такая же, а правила идут выше по файлу, так что без этого режим
+   "список" перебился бы двумя колонками. */
+@media (min-width: 761px) {
+    .hotel-list:not(.view-list) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        /* Было 1.25rem по горизонтали и 1.75rem по вертикали (site.css) — с белой
+           подложкой у карточек такие промежутки выглядят слишком разреженно. */
+        column-gap: .75rem;
+        row-gap: .75rem;
+    }
+    .hotel-list:not(.view-list) .hotel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: 1rem;
+
+        min-width: 0;
+
+        /* Рост карточки. Фото под ней тянется по высоте карточки (align-self: stretch),
+           поэтому одинаковыми галереи делает именно это значение: без него карточка с
+           коротким названием была бы низкой, а её фото — приплюснутым. */
+        min-height: 165px;
+
+        /* Парный к отрицательным полям фото ниже — менять только вместе с ними. */
+        padding: .75rem;
+
+        background: #fff;
+        border-radius: 1rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+    }
+
+    /* Ховер-рамка карточки описана выше одним классом (.hotel-card:hover), а правило
+       раскладки прямо над этим — тремя (.hotel-list, :not(.view-list), .hotel-card),
+       и его box-shadow перебивал рамку: при наведении в сетке ничего не появлялось.
+       Поэтому повторяем ховер здесь, с тем же весом, что и у раскладки. Значения — те
+       же, что в .hotel-card:hover, менять их надо вместе. */
+    .hotel-list:not(.view-list) .hotel-card:hover,
+    .hotel-list.view-list .hotel-card:hover {
+        box-shadow: 0 0 0 2px #4f46e5, 0 14px 32px rgba(15, 23, 42, .2);
+        transform: translateY(-4px);
+    }
+
+    /* Ширина в процентах, а не фикс 220px как у списка: колонка тут вдвое уже, и на
+       узком десктопе фиксированные 220px съели бы почти всё место под текст. */
+    .hotel-list:not(.view-list) .hotel-card .hotel-photo {
+        flex: none;
+        width: 38%;
+
+        /* Фото во всю высоту карточки: align-self: stretch задаёт высоту по карточке, а
+           одинаковыми карточки делает её min-height (165px, см. правило выше) — так фото
+           и заполняет карточку целиком, и не пляшет от длины названия.
+
+           Отрицательные поля гасят padding карточки сверху, снизу и слева, чтобы фото
+           упиралось в края, а не висело с зазором; значение обязано совпадать с padding
+           карточки (.75rem). */
+        height: auto;
+        align-self: stretch;
+
+        aspect-ratio: auto;
+
+        margin: -.75rem 0 -.75rem -.75rem;
+        border-radius: 1rem 0 0 1rem;
+    }
+    .hotel-list:not(.view-list) .hotel-card .hotel-card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .hotel-list:not(.view-list) .hotel-card .hotel-main { margin-top: 0; }
+
+    /* Отступы внутри карточки — примерно вдвое меньше исходных (padding карточки — выше).
+       Правила намеренно ограничены этим блоком: в мобильной вёрстке и в режиме "Список"
+       фото привязано к padding карточки своими правилами, и менять отступы глобально
+       значило бы разъехаться с ними. */
+    /* Размеры шрифта карточки. Сначала были подняты под присланный макет (20/24/15px),
+       затем уменьшены на 20% по просьбе — оценка масштаба по скриншоту оказалась
+       завышенной. Всё собрано здесь, правится одним местом.
+       Только десктоп — на мобильных карточка идёт узкой строкой с превью 30vw. */
+    .hotel-list:not(.view-list) .hotel-card .hotel-name { font-size: 1rem; }
+    .hotel-list:not(.view-list) .hotel-card .price { font-size: 1.2rem; margin-top: 0; }
+    .hotel-list:not(.view-list) .hotel-card .hotel-city,
+    .hotel-list:not(.view-list) .hotel-card .stars,
+    .hotel-list:not(.view-list) .hotel-card .hotel-type,
+    .hotel-list:not(.view-list) .hotel-card .hotel-offer-info,
+    .hotel-list:not(.view-list) .hotel-card .hotel-distance-line { font-size: .75rem; }
+
+    .hotel-list:not(.view-list) .hotel-card .hotel-city { margin-top: 0; }
+    .hotel-list:not(.view-list) .hotel-card .hotel-type-row { margin-top: .25rem; }
+    .hotel-list:not(.view-list) .hotel-card .hotel-distance-line { margin-top: .25rem; }
+    .hotel-list:not(.view-list) .hotel-card .hotel-stats { margin-top: .25rem; }
+
+    /* Фото теперь слева, поэтому сердечко к правому краю карточки больше не крепим —
+       оно оказалось бы поверх текста (тот же приём, что в списке и в мобильной вёрстке).
+       Отступ .75rem, а не 1.75rem: фото упирается в край карточки, гасить её padding
+       поправкой в координате сердечка больше не нужно. */
+    .hotel-list:not(.view-list) .hotel-card .wishlist-heart { left: .75rem; top: .75rem; right: auto; }
+}
+
+/* Сайдбар фильтров на десктопе — меньше пустого места вокруг блоков.
+   Было padding: 1.25rem (site.css): при ширине сайдбара 280px это 40px из них
+   уходило в пустые поля по бокам, и блоки фильтров заметно не доставали до края.
+   Мобильную вёрстку не трогаем: там сайдбар разворачивается на весь экран, и у
+   .filter-actions отрицательные поля завязаны ровно на эти 1.25rem. */
+@media (min-width: 761px) {
+    /* Было 280px (site.css) — минус 15%. Освободившаяся ширина уходит основному
+       контенту сама: .content в .page-layout стоит на flex: 1 1 0.
+       Рамка убрана, боковых отступов нет — блоки фильтров идут во всю ширину столбца.
+       Вертикальные оставлены, иначе верхний и нижний блоки липли бы к краю. */
+    .sidebar {
+        width: 262px;
+        padding: .75rem 0;
+        border: none;
+    }
+
+    .filter-group { margin-bottom: .875rem; }
+    .amenity-group { margin-top: .5rem; }
+
+    /* Рамка вокруг списка убрана, боковых отступов нет ни у списка, ни у строк — строки
+       идут во всю ширину столбца и встают ровно под заголовком группы ("Тип размещения"
+       и т.д.), а не с отступом от него. Вертикальные отступы у списка сохранены, чтобы
+       крайние строки не липли к соседним блокам. */
+    .amenity-list {
+        padding: .25rem 0;
+        border: none;
+    }
+
+    /* Размер шрифта — в одной шкале с карточкой (см. блок выше). */
+    .amenity-checkbox { padding: .375rem 0; font-size: .75rem; }
+
+    /* Подсветка при наведении. В site.css это #f8fafc — на белом фоне почти не видно.
+       Берём ту же индиговую гамму, что уже у акцентов интерфейса (.hotel-type,
+       .card-view-btn.active). Только десктоп: на тач-экранах :hover залипает после
+       тапа, и яркая подсветка осталась бы висеть на нажатом фильтре. */
+    .amenity-checkbox:hover { background: #eef2ff; color: #1e293b; }
+    .location-filter-open-btn:hover { border-color: #818cf8; background: #eef2ff; color: #4338ca; }
+    /* Поля цены снова в ряд — под них расширен столбец (262px). Всё вокруг числа при этом
+       поджато: промежуток между боксами, боковые поля обёртки, её внутренний зазор и сам
+       крестик. Так под число остаётся около 100px при длине суммы в 45-50px — запас вдвое,
+       чтобы текст не обрезался при наборе, как это было в столбце 238px. */
+    .price-range-display {
+        flex-direction: row;
+        gap: .375rem;
+        margin-bottom: .625rem;
+    }
+    .price-box-wrap { padding: .5rem .375rem; gap: .125rem; }
+    .price-box { font-size: .8125rem; white-space: nowrap; }
+    .price-box-clear { width: .875rem; height: .875rem; font-size: .875rem; }
+    .filter-divider { margin-top: .875rem; margin-bottom: .875rem; }
+}
+
+@media (max-width: 760px) {
+    .hotel-list {
+        grid-template-columns: 1fr;
+        margin-left: -1rem;
+        margin-right: -1rem;
+    }
+    .hotel-list .hotel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        gap: .5rem;
+        padding: .625rem;
+
+        min-width: 0;
+    }
+    .hotel-list .hotel-card .hotel-photo {
+        flex: none;
+        width: 30vw;
+        height: auto;
+        aspect-ratio: auto;
+
+        /* Пол по высоте. На десктопе его держит min-height самой карточки (165px), а
+           здесь у карточки его нет: с коротким названием фото выходило узкой полоской.
+           30vw — это ширина фото, то есть минимум квадрат. Значение фиксированное, не
+           зависит от картинки, поэтому высота карточки известна до загрузки фото. */
+        min-height: 30vw;
+
+        margin: 0;
+        border-radius: 0;
+    }
+    .hotel-list .hotel-card .hotel-card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .hotel-list .hotel-card .hotel-gallery-arrow,
+    .hotel-list .hotel-card .hotel-gallery-dots {
+        display: none;
+    }
+    .hotel-list:not(.mobile-gallery) .hotel-card .hotel-gallery-track { transform: none !important; }
+    .hotel-list:not(.mobile-gallery) .hotel-card .hotel-gallery-img:not(:first-child) { display: none; }
+    .hotel-list .hotel-card .hotel-main { margin-top: 0; }
+    .hotel-list .hotel-card .wishlist-heart {
+
+        left: 1rem; right: auto; top: 1rem;
+        width: 1.625rem; height: 1.625rem; font-size: .875rem;
+    }
+
+    .hotel-list .hotel-card .btn-availability { display: none; }
+
+    /* Базовый мобильный вариант лендинга сохраняет основную информацию. */
+    #landingLayout .hotel-list .hotel-card {
+        gap: .625rem;
+        padding: .75rem;
+        border-radius: .75rem;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .1);
+    }
+    #landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .5rem; }
+    #landingLayout .hotel-card .hotel-name-row {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+    }
+    #landingLayout .hotel-card .hotel-name {
+        display: -webkit-box;
+        white-space: normal;
+        line-height: 1.3;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+    #landingLayout .hotel-card .rating-pill { flex: 0 0 auto; }
+    #landingLayout .hotel-card .hotel-city {
+        display: -webkit-box;
+        white-space: normal;
+        line-height: 1.35;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+    #landingLayout .hotel-card .hotel-distance-row {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: .375rem;
+    }
+    #landingLayout .hotel-card .hotel-distance-row .center-distance,
+    #landingLayout .hotel-card .hotel-distance-row .hotel-distance-line {
+        flex: 1 1 8rem;
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        overflow-wrap: break-word;
+        line-height: 1.35;
+    }
+    #landingLayout .hotel-card .hotel-stats {
+        align-items: center;
+        margin-top: .5rem;
+        row-gap: .375rem;
+    }
+    #landingLayout .hotel-card .hotel-stats .price { width: auto; margin-top: 0; }
+    #landingLayout .hotel-card .stay-terms { flex: 1 1 8rem; }
+    #landingLayout .hotel-list.mobile-gallery .hotel-card {
+        flex-direction: column;
+        gap: 0;
+        padding: 0;
+        overflow: hidden;
+        border-radius: 1rem;
+    }
+    #landingLayout .hotel-list.mobile-gallery .hotel-card .hotel-photo {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 4 / 3;
+        margin: 0;
+        border-radius: 0;
+        touch-action: pan-y;
+    }
+    /* Касание попадает в ссылку поверх карточки, а не в .hotel-photo. Разрешаем только
+       вертикальную прокрутку и здесь: иначе браузер забирает горизонтальный жест до JS. */
+    .hotel-list.mobile-gallery .hotel-card > .hotel-card-link { touch-action: pan-y; }
+    .hotel-list.mobile-gallery .hotel-card .hotel-card-body { padding: 1rem; }
+    .hotel-list.mobile-gallery .hotel-card .hotel-gallery-dots { display: flex; }
+}
+
+.location-filter-open-btn { width: 100%; }
+
+/* Следующая серверная страница подгружается при приближении к концу списка.
+   «Показать ещё» остаётся ссылкой для ручной загрузки: средний щелчок и «открыть
+   в новой вкладке» работают как обычно, а без JavaScript доступен прямой переход.
+
+   is-loading — пока порция едет: ссылку прячем, чтобы по ней не нажали второй раз, но
+   место под неё держим (visibility, а не display), иначе список дёргался бы вверх-вниз
+   на каждой порции. Вместо неё в этот момент внизу стоят скелетоны. */
+.hotel-more { margin-top: 1.5rem; display: flex; justify-content: center; }
+.hotel-more.is-loading { visibility: hidden; }
+.hotel-more-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: .75rem 2rem;
+    border: 1px solid #2563eb; border-radius: .875rem;
+    background: #2563eb; color: #fff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, .24);
+    font-size: 1rem; font-weight: 700; line-height: 1.5rem; text-decoration: none;
+    transition: background-color .15s ease, box-shadow .15s ease;
+}
+.hotel-more-btn:hover {
+    background: #1d4ed8; border-color: #1d4ed8; color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, .3); text-decoration: none;
+}
+.hotel-more-btn:focus-visible { outline: 3px solid rgba(37, 99, 235, .35); outline-offset: 3px; }
+
+@media (max-width: 640px) {
+    .hotel-more-btn { width: 100%; max-width: 22rem; }
+}
+
+.location-modal {
+    display: none;
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    z-index: 60; width: min(720px, calc(100vw - 2rem)); max-height: min(80vh, 600px);
+    background: #fff; border-radius: 1rem; box-shadow: 0 20px 60px rgba(15, 23, 42, .25);
+    padding: 1.25rem; flex-direction: column; gap: .75rem;
+}
+.location-modal.open { display: flex; }
+.location-modal-header {
+    display: flex; align-items: center; justify-content: space-between; flex: none;
+    font-size: 1.125rem; font-weight: 700; color: #0f172a;
+}
+
+.location-modal-tabs {
+    display: flex; gap: .25rem; flex: none; border-bottom: 1px solid #e2e8f0; margin: -.25rem 0 0;
+}
+.location-modal-tab {
+    border: none; background: none; cursor: pointer; font-family: inherit;
+    padding: .5rem .25rem; margin-bottom: -1px; border-bottom: 2px solid transparent;
+    font-size: .875rem; font-weight: 600; color: #64748b;
+}
+.location-modal-tab:hover { color: #1e293b; }
+.location-modal-tab.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+.location-modal-search {
+    flex: none; width: 100%; border: 1px solid #cbd5e1; border-radius: .625rem;
+    padding: .625rem .75rem; font-size: .875rem; font-family: inherit; color: #1e293b;
+}
+.location-modal-search:focus { outline: none; border-color: #6366f1; }
+.location-modal-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.location-modal-panel[hidden] { display: none; }
+.location-modal-list {
+    flex: 1 1 auto; min-height: 0; align-content: start;
+    overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .125rem .75rem;
+}
+.location-modal-option {
+    display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left;
+    border: none; background: none; padding: .5rem .625rem; border-radius: .5rem;
+    font-size: .875rem; color: #1e293b; cursor: pointer; font-family: inherit;
+}
+.location-modal-option:hover { background: #f1f5f9; }
+/* В выдаче поиска варианты — ссылки (выбор уводит на адрес с новым местом), а не
+   кнопки, как на лендинге: подчёркивание им ни к чему. */
+a.location-modal-option { text-decoration: none; }
+.location-modal-option.active { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+.location-modal-option[hidden] { display: none; }
+
+.location-modal-option-text {
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Модал "Отель по названию" (см. openHotelModal в landing.js). Список в один столбец, а не
+   в два, как у станций: название гостиницы длиннее названия станции и в половину ширины не
+   помещается. */
+#hotelModalList { grid-template-columns: 1fr; }
+
+/* Строка результата — две строки одна под другой: название и город под ним. Базовая
+   .location-modal-option выкладывает содержимое в строку, поэтому направление переопределяем. */
+#hotelModalList .location-modal-option {
+    flex-direction: column; align-items: flex-start; gap: .125rem;
+}
+.hotel-modal-name {
+    width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Город — подпись, а не второе название: мельче и бледнее, чтобы взгляд цеплялся за
+   название гостиницы. Нужен, когда одноимённые гостиницы есть в разных городах, и особенно
+   когда в текущем городе ничего не нашлось и обработчик отдал результаты по всей базе. */
+.hotel-modal-city {
+    width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .75rem; color: #64748b;
+}
+
+.metro-line-dot {
+    flex: none; width: .625rem; height: .625rem; border-radius: 999px; background: #cbd5e1;
+}
+/* Строка-пояснение под заголовком модала: короткая подпись о том, что произойдёт при
+   выборе. Используется модалом валюты — у лендинга выбор уводит в поиск, и сказать об
+   этом надо до нажатия, а не после. */
+.location-modal-hint {
+    flex: none; margin: -.25rem 0 0; font-size: .8125rem; line-height: 1.35; color: #64748b;
+}
+
+.location-modal-loading {
+    grid-column: 1 / -1; padding: 1rem .625rem; font-size: .875rem; color: #64748b; text-align: center;
+}
+.location-modal-loading[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    .location-modal-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+    .location-modal-list { grid-template-columns: 1fr; }
+}
+
+/* На телефоне списки мест и гостиниц открываются во весь экран (просил владелец).
+   Коробка посреди экрана там работала плохо: список станций длинный, в 80% высоты
+   помещалось десятка полтора строк, а под коробкой просвечивала панель фильтров с
+   кнопкой «Показать», в которую легко попасть мимо списка.
+
+   Модал валюты (#currencyModal) нарочно остаётся коробкой: в нём три строки, и
+   разворачивать его на весь экран не за чем. */
+@media (max-width: 760px) {
+    #locationModal, #hotelModal {
+        top: 0; left: 0; transform: none;
+        width: 100%; max-width: none; height: 100%; max-height: none;
+        border-radius: 0; padding: 1rem;
+    }
+}
+
+/* Плавающие кнопки помощника, пока открыта панель или модал. Обе стоят поверх страницы
+   (position: fixed, z-index 60) и ложились на кнопку «Показать» в фильтрах — владелец
+   прислал снимок. Пометку на body ставит setOverlayOpen (landing.js, на выдаче — свой
+   такой же в Search_yandex.aspx). */
+body.overlay-open .chat-fab,
+body.overlay-open .as-button { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Стили лендинга города. Жили отдельным файлом landing.css, но 600 байт стоили
+   отдельного запроса и ~100 мс в критическом пути — при трёх блокирующих
+   стилях это заметная доля. Перенесены сюда: footer.css и так грузится на всех
+   страницах, где есть лендинг.
+   --------------------------------------------------------------------------- */
+
+.sidebar-mobile-header {
+    position: sticky;
+    top: -1.25rem;
+    z-index: 5;
+    margin: -1.25rem -1.25rem .75rem;
+    padding: 1.25rem 1.25rem .75rem;
+    background: #fff;
+}
+
+.hero-snippet {
+    margin: -.25rem 0 .75rem;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: #334155;
+}
+
+/* Ссылка на гид «Чем заняться в выходные» — последней фразой сниппета под заголовком
+   городского лендинга (см. WeekendInviteHtml в Landing.aspx.vb). Вид обычный ссылочный:
+   ведёт на нашу же страницу, в той же вкладке. Своё правило нужно потому, что site.css —
+   сборка Tailwind, а её preflight снимает у ссылок и цвет, и подчёркивание: без этого
+   фраза читалась бы как обычный текст, и по ней никто бы не щёлкнул. */
+.hero-weekend-link { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+.hero-weekend-link:hover { color: #1d4ed8; }
+
+.landing-hero .hero-snippet { margin-bottom: .375rem; }
+.landing-hero .landing-results-count {
+    margin: 0;
+    color: #4f46e5;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+@media (min-width: 761px) {
+    #landingLayout { display: flex; flex-direction: column; gap: 1rem; }
+
+    #landingLayout > .ya-search-wrap { order: 1; margin-bottom: 0; }
+    #landingLayout > .breadcrumbs { order: 2; margin-bottom: 0; }
+    #landingLayout > .page-layout { order: 3; margin-top: 0; }
+    /* order обязателен: у прямых детей #landingLayout без него он равен 0, и блок уехал
+       бы наверх страницы, выше поиска. 4 — значит после выдачи и крошек, как и в разметке. */
+    #landingLayout > .catalog-sections { order: 4; }
+}
+
+/* Отступ сверху у строки расстояния задаёт сама .hotel-distance-row — у её содержимого
+   он должен быть нулевой, иначе текст и кнопка "На карте" встают на разной высоте.
+   Правило в конце файла и с четырьмя классами: в десктопной плитке выше у
+   .hotel-distance-line свой margin-top, и перебить его иначе нечем. */
+.hotel-list .hotel-card .hotel-distance-row .hotel-distance-line,
+.hotel-list .hotel-card .hotel-distance-row .center-distance { margin-top: 0; }
+
+/* Заголовок страницы подстраивается под ширину экрана.
+
+   В site.css у h1 жёстко задано font-size: 1.5rem — одинаково и на мониторе, и на
+   телефоне. Заголовки у нас длинные ("Гостиницы в Сетуньском первом проезде в Москве:
+   у метро Алексеевская"), и на узком экране такой размер разгонял их на четыре-пять
+   строк, вытесняя содержимое страницы за первый экран.
+
+   clamp подобран так, чтобы десктоп не менялся: на ширине 560px и больше размер тот же
+   1.5rem, что и был, а на телефонах плавно уменьшается до 17px на самых узких.
+   Нижняя граница не ниже 1.0625rem — мельче заголовок перестаёт читаться как заголовок.
+
+   overflow-wrap нужен отдельно: длинное название улицы или станции без пробелов иначе
+   вылезает за край экрана и растягивает страницу по горизонтали. */
+h1 {
+    font-size: clamp(1.0625rem, 2.92vw + 0.48rem, 1.5rem);
+    line-height: 1.25;
+    overflow-wrap: break-word;
+}
+
+/* Описание улицы или станции метро под h1 (см. LandingSeoParagraphs в Landing.aspx.vb). */
+.landing-seo-text {
+    margin: -.25rem 0 .75rem;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.55;
+}
+.landing-seo-text p { margin: 0 0 .5rem; }
+.landing-seo-text p:last-child { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+    .landing-seo-text { font-size: .8125rem; }
+}
+
+/* Ссылки на разделы каталога города (метро, районы, пляжи, вокзалы, аэропорты) внизу
+   лендинга — см. CatalogSectionLinks в Landing.aspx.vb. Это перелинковка, а не главная
+   навигация страницы, поэтому строкой и спокойными цветами, без плиток.
+
+   Значок перед подписью рисует CatalogSectionIcon там же: контур в currentColor, так что
+   цвет он берёт у самого чипа и сам меняется при наведении. Приглушён до .7 — подпись
+   должна читаться первой, значок только помогает узнать раздел боковым зрением. */
+.catalog-sections {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .375rem .625rem;
+    margin: 0 0 1rem;
+    font-size: .875rem;
+}
+.catalog-sections-title { color: #64748b; }
+.catalog-sections-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    color: #334155;
+    text-decoration: none;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: .3125rem .6875rem;
+    background: #fff;
+}
+.catalog-sections-link svg {
+    /* flex: none — иначе длинная подпись сжала бы значок в полоску. */
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    opacity: .7;
+}
+.catalog-sections-link:hover svg { opacity: 1; }
+.catalog-sections-link:hover { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+
+@media (max-width: 640px) {
+    .catalog-sections { font-size: .8125rem; }
+}
+
+/* Кнопка выбора валюты — только у выдачи Островка (см. OstrovokCurrencyOptions в
+   Search_yandex.aspx.vb). Кнопок две и выглядят они одинаково: одна в шапке, другая в
+   мобильной панели (Footer.ascx) — на телефоне шапки нет совсем, site.css скрывает
+   .site-header при ширине до 760px. Сам выбор обе открывают в модале (#currencyModal,
+   оформление общее с модалом метро), поэтому никакого выпадающего списка здесь нет. */
+.header-currency {
+    /* Логотип остаётся слева, валюта и избранное уходят вправо вместе: у шапки
+       justify-content: space-between, и без этого три элемента разъехались бы по углам. */
+    margin-left: auto;
+    margin-right: .5rem;
+}
+
+.header-currency-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .375rem .625rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #1e293b;
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.header-currency-btn:hover { border-color: #94a3b8; }
+
+.header-currency-sign { font-size: .9375rem; }
+.header-currency-chevron { font-size: .625rem; color: #64748b; }
+
+/* Варианты валюты в модале на лендинге лежат внутри формы: там выбор не меняет адрес
+   текущей страницы, а отправляется в поиск методом POST (страница поиска принимает
+   параметры только со своей подписью, см. BuildSignedSearchUrl). Форма разрывала бы сетку
+   списка — все кнопки оказались бы в одной ячейке, — поэтому сеткой становится она сама.
+   Колонки наследуются от .location-modal-list: их число меняется media-запросами, и
+   повторять их здесь значило бы завести второй список правил, который разойдётся. */
+#currencyModal .location-modal-list form {
+    /* Во всю ширину списка: сама форма — тоже элемент его сетки, и без этого она встала бы
+       в первую колонку, то есть в треть ширины модала. */
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: inherit;
+    gap: .125rem .75rem;
+    margin: 0;
+}
+
+/* Цвет иконок в фильтрах (чекбоксы удобств и типов размещения на Landing.aspx и
+   Search_yandex.aspx — класс .amenity-icon). Раньше все иконки наследовали цвет текста и
+   выглядели одинаковой серой массой; теперь у каждой свой, по смыслу самой иконки: вода —
+   синяя, еда — оранжевая, растения и транспорт — зелёные, запрет — красный.
+
+   Цвет ставится на сам элемент, а не на :before: глиф берёт цвет по наследству, а правило
+   остаётся читаемым и не спорит по весу с правилом размера шрифта выше.
+
+   Все оттенки взяты насыщенные (уровень 600 у привычных палитр) — иконка всего 1rem, и на
+   белом фоне светлые тона на таком размере сливаются в кашу.
+
+   Правится здесь, а не в site.css: тот собирается сборщиком Tailwind, исходника в
+   репозитории нет, и правка в нём пропадёт при следующей сборке. */
+.amenity-icon { color: #64748B; }
+
+/* Вода и воздух */
+.amenity-icon.flaticon-swim { color: #0891B2; }
+.amenity-icon.flaticon-bathtub { color: #0EA5E9; }
+.amenity-icon.flaticon-air-conditioner { color: #38BDF8; }
+.amenity-icon.flaticon-washing-machine { color: #2563EB; }
+.amenity-icon.flaticon-wifi { color: #4F46E5; }
+
+/* Еда и напитки */
+.amenity-icon.flaticon-fork { color: #EA580C; }
+.amenity-icon.flaticon-coffee-cup { color: #92400E; }
+.amenity-icon.flaticon-cocktail { color: #DB2777; }
+.amenity-icon.flaticon-kitchen { color: #D97706; }
+.amenity-icon.flaticon-room-service { color: #B45309; }
+
+/* Транспорт */
+.amenity-icon.flaticon-car-parking { color: #0F766E; }
+.amenity-icon.flaticon-bus { color: #16A34A; }
+.amenity-icon.flaticon-airplane-flight { color: #0284C7; }
+
+/* Отдых и здоровье */
+.amenity-icon.flaticon-spa { color: #059669; }
+.amenity-icon.flaticon-weightlifting { color: #7C3AED; }
+.amenity-icon.flaticon-pet { color: #A16207; }
+.amenity-icon.flaticon-terrace { color: #0D9488; }
+.amenity-icon.flaticon-sunset { color: #F59E0B; }
+
+/* Техника и работа */
+.amenity-icon.flaticon-television { color: #475569; }
+.amenity-icon.flaticon-speaker { color: #8B5CF6; }
+.amenity-icon.flaticon-portfolio { color: #4338CA; }
+.amenity-icon.flaticon-suit { color: #334155; }
+
+/* Запрет — единственный красный во всём наборе, чтобы он читался как запрет */
+.amenity-icon.flaticon-no-smoking-sign { color: #DC2626; }
+
+/* Типы размещения (AccommTypeIconClass) */
+.amenity-icon.flaticon-hotel { color: #4F46E5; }
+.amenity-icon.flaticon-hotel-1 { color: #7C3AED; }
+.amenity-icon.flaticon-bed { color: #0891B2; }
+.amenity-icon.flaticon-building { color: #0369A1; }
+.amenity-icon.flaticon-cow { color: #65A30D; }
+
+/* Блок "Ближайшие города, где есть гостиницы" под пустой выдачей (Landing.aspx, список
+   собирает HotelsDb.GetNearestCitiesWithHotels). Карточки-ссылки, а не сплошной текст:
+   человек на такой странице уже в тупике, и ему нужна следующая кнопка, а не абзац.
+
+   Сетка auto-fill от 11rem: на телефоне встаёт в одну колонку, на десктопе — в три-четыре,
+   без отдельных медиазапросов. */
+.nearby-cities { margin: 1.5rem 0; }
+.nearby-cities-title {
+    font-size: .9375rem; font-weight: 700; color: #0F172A; margin-bottom: .75rem;
+}
+.nearby-cities-list {
+    display: grid; gap: .5rem;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+.nearby-city {
+    display: flex; flex-direction: column; gap: .125rem;
+    padding: .625rem .75rem;
+    border: 1px solid #E2E8F0; border-radius: .625rem;
+    background: #fff; text-decoration: none;
+}
+.nearby-city:hover { border-color: #C7D2FE; background: #F8FAFF; }
+.nearby-city-name { font-size: .9375rem; font-weight: 600; color: #4338CA; }
+.nearby-city-meta { font-size: .8125rem; color: #64748B; }
+
+/* Кнопка "Искать рядом со мной" под пустой выдачей (Landing.aspx, searchNearMe в
+   landing.js). Главное действие на такой странице, поэтому заливкой, а не обводкой: всё
+   остальное на экране — ссылки и подсказки. */
+.near-me-row { margin: 1rem 0 0; text-align: center; }
+.near-me-btn {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .75rem 1.25rem;
+    border: none; border-radius: 999px;
+    background: #4F46E5; color: #fff;
+    font-family: inherit; font-size: .9375rem; font-weight: 600;
+    cursor: pointer;
+}
+.near-me-btn:hover { background: #4338CA; }
+.near-me-btn[disabled] { background: #A5B4FC; cursor: default; }
+
+/* Ссылка "Сбросить фильтры" внутри жёлтой плашки пустой выдачи (/online). Плашка .ya-error
+   описана в site.css — его править нельзя (сборка Tailwind без исходника в репозитории),
+   поэтому стиль только для самой ссылки, рядом с текстом. */
+.ya-error-reset {
+    display: inline-block; margin-left: .5rem;
+    font-weight: 600; color: #4F46E5;
+    text-decoration: underline;
+}
+.ya-error-reset:hover { color: #4338CA; }
+
+/* Иконка удобства в карточке гостиницы (/hotel/{id}): чипы .hotel-page-amenity описаны в
+   site.css, его править нельзя, поэтому здесь только отступ у иконки. Цвета берутся из
+   общего набора .amenity-icon выше — те же, что у фильтра "Удобства" на лендинге. */
+.hotel-page-amenity .amenity-icon { margin-right: .375rem; }
+
+/* ===== Страница гостиницы /hotel/{id} =====================================================
+
+   У блоков hotel-page-* не было ни одного правила: ни в site.css (сборка Tailwind), ни
+   здесь. Разметка размечена классами, а стилей к ним никто не написал, поэтому страница
+   рисовалась браузерными умолчаниями внутри .container и по полям не совпадала с
+   остальным сайтом.
+
+   Поля от краёв берутся у .container (margin: auto; max-width: 1400px; padding: 1.5rem) —
+   того же, что и на главной, он у страниц общий. Ломала их галерея: её правила в этом
+   файле заданы как ".hotel-card .hotel-photo", то есть работают только внутри карточки
+   выдачи, а на странице гостиницы галерея лежит сама по себе и разъезжалась во всю ширину.
+
+   Ниже только отступы и ширина — ни цветов, ни шрифтов: это выравнивание по сетке сайта,
+   а не оформление страницы. */
+
+.hotel-page-head,
+.hotel-page-address,
+.hotel-page-gallery,
+.hotel-page-facts,
+.hotel-page-teaser,
+.hotel-page-features,
+.hotel-page-nearby,
+.hotel-page-amenity-group,
+.hotel-page-section-title {
+    max-width: 100%;
+}
+
+/* Обёртка галереи полей и скруглений не задаёт — их держит сама мозаика (.hp-gallery
+   ниже). Ширина и display прописаны явно: если обёртка когда-нибудь окажется во
+   flex-контексте, она не должна сжиматься под содержимое.
+
+   Второе правило — только для случая "фото нет": там внутри лежит
+   .hotel-photo-placeholder, и ему нужна высота, иначе он схлопнется в полоску. */
+.hotel-page-gallery { display: block; width: 100%; }
+
+/* «Нет фото» — ровно той же высоты, что и мозаика с фотографиями (4/1), а не 16/9:
+   отношение 16/9 на всю ширину колонки давало полэкрана пустого серого поля, и страница
+   гостиницы без снимков открывалась этой пустотой. Пусто должно занимать столько же,
+   сколько заняло бы непусто, — не больше. */
+.hotel-page-gallery .hotel-photo-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 1;
+    margin: 1rem 0 1.5rem;
+    border-radius: 1rem;
+}
+
+/* Вертикального ритма здесь нет намеренно: отступы блоков страницы заданы блоком <style>
+   внутри HotelPage.aspx, он идёт после <link> на этот файл и перебивает его. Дублировать
+   правила, которые всё равно не действуют, — значит врать о том, что работает. Нужно
+   поменять отступ — он правится там же, в разметке страницы. */
+
+@media (max-width: 760px) {
+    /* На телефоне — как у ленты фотографий (8/3), по той же причине. */
+    .hotel-page-gallery .hotel-photo-placeholder { aspect-ratio: 8 / 3; margin: .75rem 0 1rem; }
+}
+
+/* Ширина колонки на десктопе. .container у страниц общий и тянется до 1400px — для выдачи
+   и каталогов это правильно (там сетка карточек), а страница одной гостиницы при такой
+   ширине превращается в строку текста через весь монитор. Поэтому своя, более узкая.
+
+   Правило только от 761px: ниже .container и так упирается в ширину экрана, и ограничивать
+   там нечего. Брейкпоинт тот же, что у остальных правил этого файла.
+
+   Класс стоит на обоих контейнерах страницы — и на основном, и на том, где хлебные крошки:
+   иначе крошки оказались бы шире самой страницы. */
+@media (min-width: 761px) {
+    .hotel-page-container { max-width: 960px; }
+}
+
+/* ===== Фотогалерея страницы гостиницы ====================================================
+   Мозаика: крупный снимок слева на две строки, четыре плиткой справа. На последней плитке
+   счётчик "N фото" — он открывает сетку со всеми, клик по самой плитке сразу просмотрщик.
+   Разметку рисует HotelsFormat.RenderHotelPageGallery, поведение — hotel-gallery.js. */
+
+.hp-gallery {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: .5rem;
+    margin: 1rem 0 1.5rem;
+    /* Вдвое ниже прежнего: было 2/1, стало 4/1. Ширину задаёт колонка, высота считается от
+       неё — поэтому "в два раза ниже" это именно удвоенное отношение сторон, а не half у
+       height: фиксированная высота разъехалась бы на другой ширине экрана. */
+    aspect-ratio: 4 / 1;
+    /* Ширина явно во всю колонку. Без неё сетка вставала уже контейнера: высоту задавал
+       aspect-ratio, и браузер подбирал ширину под получившуюся высоту, вместо того чтобы
+       сначала растянуться по месту. Теперь порядок обратный — ширина от контейнера,
+       высота считается от неё. */
+    width: 100%;
+}
+.hp-gallery-cell {
+    position: relative;
+    overflow: hidden;
+    /* Картинка внутри не должна задавать размер дорожки сетки: без этого минимальный
+       размер элемента считается по содержимому. */
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    border-radius: .5rem;
+    background: #E2E8F0;
+    cursor: pointer;
+}
+.hp-gallery-main {
+    grid-row: 1 / 3;
+    border-radius: 1rem;
+}
+.hp-gallery-cell img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .25s ease-out;
+}
+.hp-gallery-cell:hover img { transform: scale(1.04); }
+
+.hp-gallery-count {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, .55);
+    color: #fff;
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+.hp-gallery-count:hover { background: rgba(15, 23, 42, .68); }
+
+/* Кадры, дорисованные лентой телефона (hotel-gallery.js), широкому экрану не нужны:
+   мозаика рассчитана ровно на пять плиток, и лишние растянули бы сетку лишними рядами.
+   Телефон поворачивают, и окно становится широким без перезагрузки, поэтому правило
+   нужно именно здесь, а не в разметке. */
+@media (min-width: 761px) {
+    .hp-gallery-extra { display: none; }
+}
+
+@media (max-width: 760px) {
+    /* На телефоне мозаика не читается — вместо неё лента со свайпом: кадр во всю ширину,
+       следующий пролистывается пальцем. Так просил владелец, и так же устроены галереи у
+       партнёров.
+
+       Прокрутка своя, без скрипта: flex-лента в контейнере с overflow-x и scroll-snap.
+       Браузер сам доводит кадр до края, инерция и резинка остаются родными — ни один
+       скрипт их не повторит, а на слабом телефоне самодельный свайп ещё и дёргается.
+
+       Скрипт (hotel-gallery.js) делает здесь только две вещи, которые CSS не умеет:
+       дорисовывает остальные кадры (сервер отдаёт пять) и считает «3 / 24». */
+    .hp-gallery {
+        display: flex;
+        aspect-ratio: 8 / 3;
+        gap: .5rem;
+        margin: .75rem 0 1rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        /* Полоса прокрутки под фотографиями не нужна: лента и так листается пальцем. */
+        scrollbar-width: none;
+    }
+    .hp-gallery::-webkit-scrollbar { display: none; }
+    .hp-gallery-cell {
+        display: block;
+        flex: 0 0 100%;
+        scroll-snap-align: center;
+        border-radius: .75rem;
+    }
+    .hp-gallery-main { grid-row: auto; }
+    /* Увеличение по наведению — приём мыши; на тапе оно выглядит как дёрганье кадра. */
+    .hp-gallery-cell:hover img { transform: none; }
+    /* «N фото» лежало на последней плитке мозаики. В ленте последний кадр ничем не
+       особенный, а сколько всего снимков, говорит счётчик положения. */
+    .hp-gallery.is-slider .hp-gallery-count { display: none; }
+
+    /* Счётчик положения «3 / 24». Лежит в обёртке, а не в самой ленте: внутри он ехал бы
+       вместе с кадрами. Отступ снизу — нижнее поле ленты (1rem) плюс пол-отступа до края
+       кадра. */
+    .hotel-page-gallery { position: relative; }
+    .hp-gallery-pos {
+        position: absolute; right: .75rem; bottom: 1.5rem;
+        padding: .125rem .5rem; border-radius: 999px;
+        background: rgba(15, 23, 42, .6); color: #fff;
+        font-size: .75rem; font-weight: 600; line-height: 1.4;
+        pointer-events: none;
+    }
+}
+
+/* ---- общее для обеих модалок ---- */
+.hp-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: none;
+    background: rgba(15, 23, 42, .92);
+}
+.hp-modal.is-open { display: flex; flex-direction: column; }
+.hp-modal-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 2;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .15);
+    color: #fff;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.hp-modal-close:hover { background: rgba(255, 255, 255, .28); }
+
+/* ---- сетка всех фото ---- */
+.hp-modal-grid { background: #fff; overflow-y: auto; }
+.hp-modal-grid .hp-modal-close { background: #F1F5F9; color: #0F172A; }
+.hp-modal-grid .hp-modal-close:hover { background: #E2E8F0; }
+.hp-modal-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 1.25rem 1.5rem;
+    background: #fff;
+}
+.hp-modal-title { font-size: 1.25rem; font-weight: 700; padding-right: 3rem; }
+.hp-modal-grid-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: .75rem;
+    padding: 0 1.5rem 2rem;
+}
+.hp-modal-cell {
+    padding: 0;
+    border: none;
+    border-radius: .75rem;
+    overflow: hidden;
+    background: #E2E8F0;
+    aspect-ratio: 4 / 3;
+    cursor: pointer;
+}
+.hp-modal-cell img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---- просмотрщик ---- */
+.hp-viewer { z-index: 1001; }
+.hp-viewer-stage {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 3.5rem 1rem 1rem;
+}
+.hp-viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: .5rem; }
+.hp-viewer-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3rem;
+    height: 3rem;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .15);
+    color: #fff;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.hp-viewer-arrow:hover { background: rgba(255, 255, 255, .28); }
+.hp-viewer-prev { left: 1rem; }
+.hp-viewer-next { right: 1rem; }
+
+.hp-viewer-strip {
+    flex: 0 0 auto;
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    padding: .75rem 1rem 1rem;
+}
+.hp-viewer-thumb {
+    flex: 0 0 auto;
+    width: 6.5rem;
+    height: 4.5rem;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: .5rem;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .1);
+    cursor: pointer;
+    opacity: .55;
+}
+.hp-viewer-thumb.is-active { border-color: #fff; opacity: 1; }
+.hp-viewer-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 760px) {
+    .hp-viewer-arrow { width: 2.25rem; height: 2.25rem; font-size: 1.5rem; }
+    .hp-viewer-thumb { width: 4.5rem; height: 3.25rem; }
+    .hp-modal-grid-items { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); padding: 0 1rem 1.5rem; }
+    .hp-modal-head { padding: 1rem; }
+}
+
+/* Отправка показанной подборки на почту — блок внизу лендинга и живого поиска.
+   Здесь, а не в site.css: тот собирается сборщиком, исходника которого в репозитории
+   нет. И не в разметке каждой страницы: один и тот же блок на двух страницах, а две
+   копии стилей рано или поздно разъехались бы. */
+.mailto {
+    margin: 1.5rem 0 0;
+    padding: 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    background: #f8fafc;
+}
+
+.mailto-title { font-weight: 700; margin-bottom: .625rem; }
+
+.mailto-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+.mailto-input {
+    flex: 1 1 14rem;
+    min-width: 0;
+    padding: .5rem .75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: #fff;
+    font-size: .9375rem;
+    font-family: inherit;
+    color: #0f172a;
+}
+
+.mailto-input:focus { outline: 2px solid #93c5fd; outline-offset: 1px; }
+
+/* Кнопка берёт вид у btn/btn-primary из site.css, здесь только размер: рядом с полем
+   она должна быть той же высоты, а не выше. */
+.mailto-btn { flex: 0 0 auto; padding: .5rem 1.125rem; }
+
+.mailto-hint { margin-top: .5rem; color: #64748b; font-size: .8125rem; }
+
+.mailto-notice {
+    margin-top: .625rem;
+    padding: .5rem .75rem;
+    border-radius: .5rem;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: .875rem;
+}
+
+.mailto-notice.ok { background: #ecfdf5; color: #047857; }
+
+@media (max-width: 480px) {
+    .mailto-btn { flex: 1 1 100%; }
+}
+
+/* Промокод партнёра — общий блок лендинга, живого поиска и страницы гостиницы.
+   Здесь по той же причине, что и .mailto выше: один блок на нескольких страницах, а
+   site.css собирается сборщиком, исходника которого в репозитории нет.
+
+   Владелец попросил «веселее и ярче», поэтому блок тёплый и заметный: оранжевый градиент,
+   пунктир вокруг кода и оранжевая кнопка. Синий остался только у строки про оплату —
+   это не украшение, а указание, и теряться в оранжевом ему незачем. */
+.promo {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+    padding: 1rem 1.125rem;
+    border: 2px solid #fdba74;
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 55%, #fef3c7 100%);
+    box-shadow: 0 2px 12px rgba(249, 115, 22, .14);
+}
+
+/* Подпись и сам код — одним столбиком: без слова «промокод» набор
+   букв через дефис ни о чём не говорит. */
+.promo-box { flex: 0 0 auto; }
+
+.promo-label {
+    margin-bottom: .25rem;
+    color: #c2410c;
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+/* Пунктир вокруг кода — он тут главное, его переписывают или копируют. */
+.promo-code {
+    display: block;
+    padding: .5rem .875rem;
+    border: 2px dashed #f97316;
+    border-radius: .625rem;
+    background: #fff;
+    color: #c2410c;
+    font-weight: 700;
+    font-size: 1.0625rem;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    /* Выделяется двойным щелчком целиком, без соседних слов. */
+    user-select: all;
+    -webkit-user-select: all;
+}
+
+/* Кнопка «Скопировать» под плашкой с кодом. Обработчик — в footer.js; без JavaScript
+   кнопка просто ничего не делает, и код по-прежнему выделяется двойным щелчком.
+   Ширина по плашке (block + width: 100%), чтобы столбик «подпись — код — кнопка» стоял
+   ровной колонкой. */
+.promo-copy {
+    display: block;
+    width: 100%;
+    margin-top: .375rem;
+    padding: .3125rem .5rem;
+    border: 1px solid #f97316;
+    border-radius: .5rem;
+    background: #f97316;
+    color: #fff;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.promo-copy:hover { background: #ea580c; border-color: #ea580c; }
+
+/* Подтверждение — зелёным, как и остальные «получилось» на сайте. Возврат к прежней
+   подписи делает скрипт через две секунды. */
+.promo-copy.is-copied { background: #16a34a; border-color: #16a34a; color: #fff; }
+
+.promo-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+    color: #7c2d12;
+    font-size: .9375rem;
+    line-height: 1.45;
+}
+
+/* Сама скидка — крупно и цветом: ради неё блок и стоит. */
+.promo-text b {
+    color: #c2410c;
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+/* Где вводить код — отдельной строкой и синим: это указание, а не шутка и не мелкий
+   шрифт. Не курсивом: em взят ради смысла («выделено»), а наклонный шрифт в такой
+   строке читается хуже. */
+.promo-text em {
+    display: block;
+    margin-top: .1875rem;
+    color: #1d4ed8;
+    font-style: normal;
+    font-weight: 600;
+}
+
+/* Срок проживания — мелким и спокойным: это сноска, а не обещание. */
+.promo-text span {
+    display: block;
+    margin-top: .125rem;
+    color: #a16207;
+    font-size: .8125rem;
+}
+
+@media (max-width: 480px) {
+    .promo { gap: .625rem; padding: .875rem; border-radius: .875rem; }
+    .promo-code { font-size: .9375rem; }
+}
+
+/* Кнопка перехода в ИИ-помощника — плавающая, в правом нижнем углу лендинга и живого
+   поиска. Стили здесь по той же причине, что у .promo и .mailto выше: один блок на двух
+   страницах, а site.css собирается сборщиком, исходника которого в репозитории нет.
+
+   Высота отсчитывается от нижнего края: если на странице есть кнопка помощника по
+   подбору (.as-button, right/bottom 1rem), встаём над ней (--stacked), иначе — на её
+   место. */
+.chat-fab {
+    position: fixed;
+    right: 1rem;
+    /* --ticket-bar-h осталась от убранной билетной панели и всегда равна нулю
+       (см. конец файла). */
+    bottom: calc(1rem + var(--ticket-bar-h, 0px));
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    /* Кнопку рисуем сами, поэтому сбрасываем всё, что браузер даёт ссылке. */
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.chat-fab--stacked { bottom: calc(5rem + var(--ticket-bar-h, 0px)); }
+
+.chat-fab-bubble {
+    /* Вне потока намеренно. В потоке пузырь задавал высоту всей кнопки, а кружок при
+       align-items: center вставал по её середине — то есть положение кружка зависело от
+       длины подсказки. Пока подсказка висела вечно, это было незаметно; стоило ей
+       начать исчезать, как кружок на глазах переезжал по вертикали (проверено
+       отрисовкой: 513 -> 528 пикселей). Теперь высота кнопки — это высота кружка, и
+       никакая подсказка на неё не влияет.
+
+       Этим же снимается вторая беда: погасший, но «живой» пузырь оставался куском
+       ССЫЛКИ на /chat шириной в треть экрана, и нажатие по карточке под ним уводило
+       человека в чат (elementFromPoint в середине погасшего пузыря возвращал
+       .chat-fab). Вне потока прятать его достаточно по visibility — нажатий скрытый
+       так элемент не получает, а места он уже не занимает. */
+    position: absolute;
+    /* Ширина кружка (3.5rem) плюс прежний зазор между ними (gap: .625rem) — чтобы
+       подсказка встала ровно туда же, где стояла раньше. */
+    right: 4.125rem;
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: 12.5rem;
+    /* Текст короткий, но строки переносятся по словам, и без этого пузырь у длинных
+       названий мог бы разъехаться на всю ширину окна. */
+    width: max-content;
+    padding: .5rem .75rem;
+    border-radius: .75rem .75rem .125rem .75rem;
+    background: #334155;
+    color: #fff;
+    font-size: .8125rem;
+    line-height: 1.35;
+    box-shadow: 0 .5rem 1.25rem rgba(15, 23, 42, .25);
+    /* Подсказка уходит сама: она нужна один раз, объяснить кружок, и дальше только
+       закрывает собой страницу. Семь секунд — чтобы успеть прочитать две строки.
+
+       Убирается анимацией с forwards, а не скриптом: кнопка стоит на двух разных
+       страницах (лендинг и поиск), и правилу здесь не нужен ни один из них. */
+    animation: chat-fab-bubble-out .6s ease-in 7s forwards;
+}
+
+@keyframes chat-fab-bubble-out {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+/* Навели на кнопку — подсказка возвращается: текст не должен пропадать навсегда,
+   иначе тот, кто не успел прочитать, прочитать его больше нигде не сможет. Снятая
+   анимация заодно и обнуляет отсчёт: увели курсор — семь секунд пойдут заново. */
+.chat-fab:hover .chat-fab-bubble,
+.chat-fab:focus-visible .chat-fab-bubble {
+    animation: none;
+}
+
+/* Кому движение мешает — тому пузырь просто исчезает в тот же момент, без плавного
+   растворения. Само исчезновение остаётся: это не украшение, а то, ради чего правило
+   и написано. */
+@media (prefers-reduced-motion: reduce) {
+    .chat-fab-bubble { animation-duration: .01s; }
+}
+
+.chat-fab-circle {
+    position: relative;
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 30%, #3b82f6, #1d4ed8 70%);
+    color: #fff;
+    box-shadow: 0 0 0 .25rem rgba(37, 99, 235, .25),
+                0 .5rem 1.5rem rgba(29, 78, 216, .45);
+}
+
+.chat-fab-circle svg { width: 1.75rem; height: 1.75rem; display: block; }
+
+.chat-fab-label {
+    position: absolute;
+    left: 50%;
+    bottom: -.375rem;
+    transform: translateX(-50%);
+    padding: .0625rem .375rem;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #fff;
+    font-size: .5625rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    white-space: nowrap;
+}
+
+.chat-fab:hover .chat-fab-circle { background: radial-gradient(circle at 50% 30%, #2563eb, #1e40af 70%); }
+
+/* Подсказка рядом с кнопкой — только там, где для неё есть место. На узком экране
+   остаётся один кружок: текст рядом с ним занял бы половину ширины страницы. */
+@media (max-width: 560px) {
+    /* Отступ снизу и здесь считается от билетной панели — иначе на узком экране кружок
+       помощника лёг бы прямо на кнопки билетов. */
+    .chat-fab { right: .75rem; bottom: calc(.75rem + var(--ticket-bar-h, 0px)); }
+    .chat-fab--stacked { bottom: calc(4.5rem + var(--ticket-bar-h, 0px)); }
+    .chat-fab-bubble { display: none; }
+}
+
+/* Кому анимация мешает — тому её и не показываем. */
+@media (prefers-reduced-motion: no-preference) {
+    .chat-fab-circle::after {
+        content: "";
+        position: absolute;
+        inset: -.25rem;
+        border-radius: 999px;
+        border: .125rem solid rgba(59, 130, 246, .55);
+        animation: chat-fab-pulse 2.4s ease-out infinite;
+    }
+
+    @keyframes chat-fab-pulse {
+        0%   { transform: scale(1);    opacity: .8; }
+        70%  { transform: scale(1.35); opacity: 0; }
+        100% { transform: scale(1.35); opacity: 0; }
+    }
+}
+    
+
+/* Блоки для ИИ-поисковиков (GEO) на городском лендинге: короткие факты под заголовком и
+   вопросы-ответы перед формой отправки. Вид нарочно спокойный — это текст, который
+   читают, а не кнопки, на которые нажимают. */
+.geo-facts {
+    margin: 0 0 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    background: #f8fafc;
+}
+
+.geo-facts h2 { margin: 0 0 .5rem; font-size: 1rem; }
+
+/* list-style и display прописаны явно: site.css снимает у ul и li всё подряд
+   (list-style: none, нулевые отступы, display: flex у пункта), и без этих строк
+   маркеров не было бы вовсе, а пункты встали бы в строку. */
+.geo-facts ul { display: block; list-style: disc outside; margin: 0; padding: 0 0 0 1.125rem; }
+.geo-facts li {
+    display: list-item;
+    align-items: initial;
+    margin: 0 0 .25rem;
+    font-size: .875rem;
+    color: #1e293b;
+}
+.geo-facts li::marker { color: #94a3b8; }
+.geo-facts li:last-child { margin-bottom: 0; }
+
+.geo-faq { margin: 1.5rem 0 0; }
+.geo-faq h2 { margin: 0 0 .75rem; font-size: 1.125rem; }
+.geo-faq-item { margin: 0 0 .875rem; }
+.geo-faq-item h3 { margin: 0 0 .25rem; font-size: .9375rem; }
+.geo-faq-item p { margin: 0; font-size: .875rem; color: #475569; line-height: 1.5; }
+
+/* ---- Рассказ об улице внизу лендинга (см. App_Code/StreetGuide.vb) ----
+
+   Блок подгружается отдельным запросом и появляется уже с текстом, поэтому рамка у
+   него спокойная: это дополнение к странице, а не её главное содержание.
+
+   Маркеры и отступы списка прописаны явно: site.css сбрасывает ul/li на всём сайте
+   (list-style:none, li{display:flex}), и без этих трёх строк пункты рассказа
+   слиплись бы в сплошной текст — ровно это уже случилось с ответами чата и с
+   блоком фактов. */
+.street-guide {
+    margin: 1.25rem 0 0;
+    padding: 1rem 1.125rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+}
+.street-guide h2 { margin: 0 0 .5rem; font-size: 1.0625rem; color: #0f172a; }
+.street-guide h3 { margin: .875rem 0 .375rem; font-size: .9375rem; color: #0f172a; }
+.street-guide p { margin: 0 0 .625rem; font-size: .9375rem; line-height: 1.55; color: #334155; }
+.street-guide ul { margin: 0 0 .625rem; padding-left: 1.25rem; list-style: disc; }
+.street-guide li {
+    display: list-item;
+    margin: 0 0 .3125rem;
+    font-size: .9375rem;
+    line-height: 1.55;
+    color: #334155;
+}
+.street-guide b { color: #0f172a; }
+.street-guide-wait { color: #64748b; font-style: italic; }
+
+/* Заготовка на время загрузки рассказа: мерцающие полоски.
+
+   Анимируется background-position, а не размеры и не прозрачность всего блока:
+   браузер делает это на композиторе, без пересчёта разметки на каждый кадр, и на
+   слабом телефоне это не стоит ничего.
+
+   Кому движение мешает (prefers-reduced-motion) — полоски остаются, но не мерцают:
+   они и статичные говорят "здесь готовится текст". */
+.street-guide-skeleton { margin: .25rem 0 0; }
+.street-guide-skeleton span {
+    display: block;
+    height: .75rem;
+    margin: 0 0 .5rem;
+    border-radius: .375rem;
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 37%, #e2e8f0 63%);
+    background-size: 400% 100%;
+    animation: street-guide-shimmer 1.4s ease-in-out infinite;
+}
+.street-guide-skeleton span.w90 { width: 90%; }
+.street-guide-skeleton span.w75 { width: 75%; }
+.street-guide-skeleton span.w95 { width: 95%; }
+.street-guide-skeleton span.w60 { width: 60%; margin-bottom: 0; }
+
+@keyframes street-guide-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .street-guide-skeleton span { animation: none; }
+}
+
+/* Ссылки на гостиницы внутри рассказа. Подчёркнуты пунктиром, а не сплошной линией:
+   это подсказка в тексте, а не кнопка, и спорить за внимание с карточками выше ей
+   незачем. Цвет — тот же, что у ссылок на сайте. */
+.street-guide-link {
+    color: #2563eb;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
+}
+.street-guide-link:hover { text-decoration-style: solid; }
+
+/* Ссылки на районы внутри рассказа — свои, а не партнёрские: ведут на наши же
+   страницы района, открываются в той же вкладке и без nofollow. Поэтому и вид у них
+   обычный ссылочный, в отличие от пунктирных партнёрских. */
+.street-guide-place { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+.street-guide-place:hover { color: #1d4ed8; }
+
+/* ======================================================================
+   Учётная запись: /register, /login, /account
+   ======================================================================
+   Стили общие на три страницы и лежат здесь, а не в самих страницах: site.css —
+   сборка Tailwind, исходника от неё в репозитории нет, и править её нельзя, а
+   держать один и тот же набор правил в трёх файлах значит однажды их разойтись.
+
+   Про список .auth-facts. site.css сбрасывает списку маркеры (ul{list-style:none})
+   и делает элементы гибкими (li{display:flex}) — поэтому "почта слева, значение
+   справа" получается само, но полагаться на чужой сброс нельзя: оба свойства
+   выставлены здесь явно. */
+.auth-page { max-width: 420px; margin: 0 auto; padding: 1.5rem 0 2.5rem; }
+.auth-title { font-size: 1.375rem; margin: 0 0 .5rem; color: #0f172a; }
+.auth-lead { font-size: .9375rem; line-height: 1.5; color: #475569; margin: 0 0 1.25rem; }
+
+.auth-form { display: block; margin: 0; }
+.auth-form-inline { margin: .25rem 0 1rem; }
+
+.auth-label {
+    display: block;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #334155;
+    margin: 0 0 .25rem;
+}
+
+.auth-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1rem;
+    padding: .625rem .75rem;
+    margin: 0 0 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: #fff;
+    color: #0f172a;
+}
+.auth-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+
+/* Поле пароля с глазком. Обёртку и кнопку создаёт auth-password.js — в разметке форм
+   их нет, потому что без скрипта кнопка всё равно ничего не переключала бы.
+
+   Нижний отступ переезжает с поля на обёртку: иначе кнопка, растянутая по высоте
+   обёртки, захватывала бы и отступ и висела бы ниже самого поля. */
+.auth-pass { position: relative; margin: 0 0 1rem; }
+.auth-pass .auth-input { margin-bottom: 0; padding-right: 2.75rem; }
+.auth-pass-eye {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: 2.75rem; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; background: none; color: #94a3b8; cursor: pointer;
+}
+.auth-pass-eye:hover { color: #475569; }
+/* Пароль показан — значок темнее: это состояние, о котором лучше помнить. */
+.auth-pass-eye[aria-pressed="true"] { color: #2563eb; }
+.auth-pass-eye svg { width: 1.25rem; height: 1.25rem; display: block; }
+
+/* Подсказка под полем. Её место — сразу под полем, к которому она относится,
+   поэтому отрицательный отступ сверху: сам отступ поля уже отделил его от
+   следующей подписи. */
+.auth-hint { font-size: .8125rem; color: #64748b; margin: -.75rem 0 1rem; line-height: 1.45; }
+
+.auth-submit {
+    display: block;
+    width: 100%;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: .6875rem 1rem;
+    border: 0;
+    border-radius: .5rem;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
+}
+.auth-submit:hover { background: #1d4ed8; }
+.auth-submit[disabled] { background: #94a3b8; cursor: not-allowed; }
+
+/* Второстепенное действие (например "отправить письмо ещё раз") — та же кнопка,
+   но без заливки: главное действие на странице кабинета не она. */
+.auth-submit-quiet { background: #fff; color: #2563eb; border: 1px solid #cbd5e1; }
+.auth-submit-quiet:hover { background: #f1f5f9; color: #1d4ed8; }
+
+.auth-problem {
+    font-size: .9375rem;
+    line-height: 1.45;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: .5rem;
+    padding: .625rem .75rem;
+    margin: 0 0 1rem;
+}
+
+.auth-notice {
+    font-size: .9375rem;
+    line-height: 1.45;
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: .5rem;
+    padding: .625rem .75rem;
+    margin: 0 0 1rem;
+}
+
+.auth-captcha { margin: 0 0 1rem; }
+/* Подсказка под виджетом капчи — обычным отступом: общий отрицательный margin-top у
+   .auth-hint подтягивает её к полю ввода, а здесь выше стоит сам виджет. */
+.auth-captcha .auth-hint { margin-top: .5rem; }
+
+.auth-facts { list-style: none; padding: 0; margin: 0 0 1.25rem; }
+.auth-facts li {
+    display: flex;
+    justify-content: space-between;
+    gap: .75rem;
+    font-size: .9375rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+.auth-facts li span { color: #64748b; }
+.auth-facts li b { color: #0f172a; font-weight: 600; word-break: break-all; }
+
+.auth-switch { font-size: .9375rem; color: #475569; margin: 1rem 0 0; }
+.auth-switch a { color: #2563eb; text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
+
+.auth-note { font-size: .8125rem; color: #64748b; line-height: 1.45; margin: 1rem 0 0; }
+.auth-note a { color: #2563eb; text-decoration: none; }
+.auth-note a:hover { text-decoration: underline; }
+
+/* Разбор для владельца (/register?diag=1): что видно про таблицу AspNetUsers.
+   Посетителю он не показывается никогда. */
+.auth-diag {
+    margin: 1.5rem 0 0;
+    padding: .75rem;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: .5rem;
+}
+
+/* Вход через Яндекс — кнопка над формой на /register и /login. Это ссылка, а не
+   кнопка формы: переход к Яндексу и обратно делает одна страница /yandex-login.
+   Знак "Я" — красный квадрат, как у Яндекса; сама кнопка белая, чтобы не спорить с
+   синей кнопкой самой формы: главное действие на странице всё-таки она. */
+.auth-yandex {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: .625rem 1rem;
+    margin: 0 0 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: #fff;
+    color: #0f172a;
+    text-decoration: none;
+}
+.auth-yandex:hover { background: #f8fafc; border-color: #94a3b8; }
+
+.auth-yandex-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: #fc3f1d;
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Разделитель "или" между входом через Яндекс и обычной формой: черта по всей
+   ширине, слово на белом поверх неё. */
+.auth-or {
+    position: relative;
+    text-align: center;
+    font-size: .8125rem;
+    color: #94a3b8;
+    margin: 0 0 1rem;
+}
+.auth-or::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid #e2e8f0;
+}
+.auth-or span { position: relative; background: #fff; padding: 0 .625rem; }
+
+/* Разделы кабинета: «вы недавно смотрели» и форма пароля. */
+.auth-subtitle {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 1.75rem 0 .75rem;
+}
+
+.auth-facts li b a { color: #2563eb; text-decoration: none; }
+.auth-facts li b a:hover { text-decoration: underline; }
+
+.auth-viewed { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.auth-viewed li {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+.auth-viewed li a { font-size: .9375rem; color: #2563eb; text-decoration: none; }
+.auth-viewed li a:hover { text-decoration: underline; }
+.auth-viewed-meta { font-size: .8125rem; color: #64748b; }
+.auth-viewed-meta i { font-style: normal; color: #94a3b8; }
+.auth-viewed-meta i::before { content: "· "; }
+
+/* Необратимое действие (удаление учётной записи). Красная не заливкой, а краем и
+   текстом: кнопка не должна притягивать нажатие, она должна предупреждать. */
+.auth-submit-danger { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+.auth-submit-danger:hover { background: #fef2f2; border-color: #fca5a5; }
+
+/* Строка без ссылки в списках кабинета (заявка на письмо: вести по ней некуда). */
+.auth-viewed-name { font-size: .9375rem; color: #0f172a; }
+
+/* Запросы к помощнику: вопрос ссылкой, под ним короткий ответ и подпись. */
+.auth-asked { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.auth-asked li {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+.auth-asked li a { font-size: .9375rem; color: #2563eb; text-decoration: none; }
+.auth-asked li a:hover { text-decoration: underline; }
+.auth-asked-reply { font-size: .8125rem; color: #475569; line-height: 1.45; }
+
+/* Сохранённые поиски: запрос, цена «было/стало» и две кнопки. */
+.auth-searches { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.auth-searches li {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+.auth-searches li a { font-size: .9375rem; color: #2563eb; text-decoration: none; }
+.auth-searches li a:hover { text-decoration: underline; }
+.auth-search-price { color: #334155; }
+.auth-search-actions { display: flex; gap: .75rem; margin-top: .25rem; }
+.auth-search-actions button {
+    font-size: .8125rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #2563eb;
+    cursor: pointer;
+}
+.auth-search-actions button:hover { text-decoration: underline; }
+.auth-search-actions button[disabled] { color: #94a3b8; cursor: default; text-decoration: none; }
+.auth-search-drop { color: #b91c1c !important; }
+
+/* Кнопка «Следить за ценой» на странице поиска. */
+.watch-price { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.watch-price-btn {
+    font-size: .875rem;
+    font-weight: 600;
+    padding: .4375rem .875rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .5rem;
+    background: #fff;
+    color: #2563eb;
+    cursor: pointer;
+}
+.watch-price-btn:hover { background: #f1f5f9; }
+.watch-price-btn[disabled] { color: #64748b; cursor: default; }
+.watch-price-note { font-size: .8125rem; color: #64748b; }
+
+/* ======================================================================
+   Кабинет: меню слева и разделы справа
+   ======================================================================
+   Страница кабинета шире остальных страниц учётной записи (/login, /register
+   остаются узкой колонкой в 420px): здесь два столбца. Сами формы внутри
+   по-прежнему не растягиваются — поле ввода во всю ширину экрана неудобно
+   заполнять, и глазу не за что зацепиться.
+
+   Меню прилипает к верху окна (sticky), пока человек листает разделы. На узком
+   экране столбцы схлопываются в один, а меню превращается в ленту над
+   содержимым: держать его сбоку при ширине в 360px негде. */
+.account-page { max-width: 880px; }
+
+.account-layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+.account-nav {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+.account-nav a {
+    font-size: .875rem;
+    line-height: 1.3;
+    color: #475569;
+    text-decoration: none;
+    padding: .4375rem .625rem;
+    border-radius: .375rem;
+}
+.account-nav a:hover { background: #f1f5f9; color: #0f172a; }
+
+/* Текущий раздел. Класс ставит скрипт на странице; без скрипта меню остаётся
+   обычным списком ссылок и работает так же, просто без подсветки. */
+.account-nav a.is-active { background: #eff6ff; color: #2563eb; font-weight: 600; }
+
+/* Выход — последний пункт меню, но не раздел, а действие: отделён чертой сверху и
+   написан приглушённее остальных. Краснеет только на наведении: постоянно красный
+   пункт в меню читается как предупреждение об ошибке. */
+.account-nav .account-nav-out {
+    margin-top: .375rem;
+    padding-top: .625rem;
+    border-top: 1px solid #e2e8f0;
+    border-radius: 0;
+    color: #64748b;
+}
+.account-nav .account-nav-out:hover { background: #fef2f2; color: #b91c1c; }
+
+/* Отступ сверху при переходе по якорю: без него заголовок раздела упирается в
+   самый край окна и выглядит обрезанным. */
+.account-section { scroll-margin-top: 1rem; }
+.account-section + .account-section {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #e2e8f0;
+}
+.account-section > .auth-subtitle:first-child { margin-top: 0; }
+
+.account-main .auth-form,
+.account-main .auth-facts { max-width: 420px; }
+
+@media (max-width: 760px) {
+    .account-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .account-nav {
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: .25rem;
+        padding-bottom: .5rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .account-nav a { padding: .375rem .5rem; }
+    /* В строку черта сверху не нужна — она разрезала бы ряд пунктов пополам. */
+    .account-nav .account-nav-out { margin-top: 0; padding-top: .375rem; border-top: none; }
+}
+
+/* Слова помощника на странице плана: это цитата, а не наш текст, — поэтому
+   светлее и с отбивкой слева. Переводы строк сохраняем: помощник пишет абзацами. */
+.auth-trip-reply {
+    white-space: pre-wrap;
+    font-size: .9375rem;
+    line-height: 1.5;
+    color: #334155;
+    border-left: 3px solid #e2e8f0;
+    padding-left: .75rem;
+    margin: 0 0 1rem;
+}
+
+/* ======================================================================
+   Значок посетителя в шапке
+   ======================================================================
+   Размер и форма — как у сердечка избранного рядом: два круглых значка в ряд
+   должны выглядеть парой, а не случайным соседством. Вошедшему показывается
+   буква его почты, остальным — человечек. */
+.site-header-user {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #475569;
+    font-size: .9375rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+}
+.site-header-user:hover { border-color: #94a3b8; color: #0f172a; }
+.site-header-user svg { width: 1.125rem; height: 1.125rem; }
+
+/* Вошёл — кружок заливается: это самый быстрый ответ на вопрос «я вошёл или нет»,
+   и его видно боковым зрением, не вчитываясь в букву. */
+.site-header-user.is-signed {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #2563eb;
+}
+.site-header-user.is-signed:hover { background: #dbeafe; }
+
+/* Значки в меню кабинета. Наследуют цвет пункта, поэтому активный пункт синеет
+   целиком — и подпись, и значок. */
+.account-nav a { display: flex; align-items: center; gap: .5rem; }
+.account-nav-icon { width: 1.0625rem; height: 1.0625rem; flex: 0 0 auto; }
+
+/* Юридические страницы (политика персональных данных и подобные): длинный текст,
+   который читают сверху вниз, а не разглядывают. Поэтому колонка узкая, строки
+   просторные, списки обычные — с точками, а не бесточечные, как остальные списки
+   сайта (site.css снимает маркеры у всех ul разом). */
+.legal-page { max-width: 760px; }
+.legal-page h2 {
+    font-size: 1.0625rem;
+    margin: 2rem 0 .625rem;
+    color: #0f172a;
+}
+.legal-page p { line-height: 1.65; }
+.legal-meta { font-size: .875rem; color: #64748b; margin: 0 0 1.5rem; }
+
+.legal-list {
+    list-style: disc;
+    padding-left: 1.25rem;
+    margin: 0 0 1rem;
+}
+.legal-list li {
+    display: list-item;
+    font-size: .9375rem;
+    line-height: 1.6;
+    color: #334155;
+    margin-bottom: .375rem;
+}
+.legal-list a { color: #2563eb; }
+.legal-page code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .875rem;
+    background: #f1f5f9;
+    border-radius: .25rem;
+    padding: .0625rem .25rem;
+}
+
+/* ---- Общий масштаб лендинга ---- */
+
+/* Лендинг рисуется на 10% мельче остального сайта. Меняется не какой-то один размер, а
+   весь размерный ряд разом: и у Tailwind, и в наших стилях почти всё задано в rem, а rem
+   считается от размера шрифта корня.
+
+   Откуда 17.1. Базовый размер задан в site.css правилом html{font-size:19px}; 19 × 0.9 =
+   17.1. Написать "90%" нельзя: проценты и em на КОРНЕ отсчитываются от значения,
+   унаследованного от браузера (обычно 16px), а не от тех самых 19px, — вышло бы не 10%
+   мельче, а почти четверть.
+
+   Правило живёт здесь, а не в site.css: та собрана Tailwind и правится только пересборкой.
+   Специфичность html.landing-scale (0,1,1) выше, чем у html (0,0,1), поэтому порядок
+   подключения значения не имеет — хотя footer.css и так идёт после site.css.
+
+   Класс ставит только Landing.aspx, поэтому на главной, в поиске и в чате размер прежний.
+
+   Что НЕ уменьшится: то, что задано в пикселях (рамки толщиной в пиксель — и хорошо, им
+   мельчать незачем) и точки переключения вёрстки — они у Tailwind в px, то есть колонки
+   перестраиваются на тех же ширинах окна, что и раньше. */
+html.landing-scale { font-size: 17.1px; }
+
+/* Кнопка "Показать на карте" на страницах каталогов. Вид тот же, что у кнопки
+   каталога городов региона (там он остался своим блоком в самой странице, рядом
+   с остальными её стилями карты региона), но повторять его в тридцати трёх страницах
+   незачем — общие стили живут здесь. site.css не трогаем: он собирается Tailwind. */
+.show-map-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    margin-bottom: 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .5rem;
+    padding: .5rem .875rem;
+    background: #fff;
+    font-size: .875rem;
+    color: #334155;
+    cursor: pointer;
+}
+.show-map-btn:hover { border-color: #94a3b8; background: #f8fafc; }
+
+/* Ссылка «Промокоды» в шапке. Стоит между ИИ-помощником и избранным, то есть в правой
+   группе: у .site-header-ai выше margin-left: auto, и всё, что после него, прижато к
+   краю вместе с ним.
+
+   Вид — такая же таблетка, что у ИИ-помощника, но тёплым цветом: две одинаковые синие
+   кнопки рядом спорили бы, а промокод — про выгоду, и оранжевый тут читается сам.
+
+   До 900 px ссылка скрыта совсем. Это тот же промежуток, в котором у ИИ-помощника
+   прячется подпись: рядом стоят избранное и значок посетителя, и четвёртая подпись
+   переносила бы строку. Текстовая ссылка на телефоне никуда не делась — она в меню
+   (Footer.ascx). */
+.site-header-promo {
+    display: flex; align-items: center;
+    height: 2.25rem; padding: 0 .75rem;
+    border-radius: 999px;
+    border: 1px solid #fed7aa;
+    background: #fff7ed;
+    color: #c2410c;
+    font-size: .8125rem; font-weight: 600; line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.site-header-promo:hover { background: #ffedd5; border-color: #fdba74; }
+
+@media (max-width: 900px) {
+    .site-header-promo { display: none; }
+}
+
+
+/* ---- Билетная панель убрана (просил владелец) ----
+
+   Разметки .ticket-bar в Footer.ascx больше нет. Переменная --ticket-bar-h оставлена и
+   всегда равна нулю: от неё через calc() считают нижние отступы плавающие кнопки
+   помощника (.chat-fab здесь и .as-button в assistant.css), и удалять её — значит
+   править все эти места разом. */
+:root { --ticket-bar-h: 0px; }
+
+@media (max-width: 760px) {
+    /* Чат доступен в липкой строке поиска и мобильном меню — дублирующий кружок не нужен. */
+    .landing-page .chat-fab { display: none; }
+    .landing-page .as-button {
+        position: static;
+        right: auto;
+        bottom: auto;
+        margin: 1rem auto;
+    }
+}
+
+
+/* ---- Контролы в панели фильтров: ярче (просил владелец) ----------------------------
+
+   Всё, чем в фильтрах пользуются — галочки, поля цены, ползунок и кнопки выбора места —
+   было нарисовано серым по светло-серому: на телефоне, где панель занимает весь экран,
+   они читались как подписи, а не как то, что можно нажать. Цвет берём тот же, что у
+   кнопки «Показать» (#4f46e5), чтобы панель осталась одного тона.
+
+   Правила стоят после site.css (порядок подключения см. в Landing.aspx) и только внутри
+   #filtersPanel: те же классы встречаются в выдаче и на других страницах, и там вид
+   менять не просили. Выдача (Search_yandex.aspx) свою панель зовёт так же — ей правила
+   достаются заодно, панель там та же самая. */
+
+/* Галочки: рамка не бледно-серая, а сиреневая, и сама галочка крупнее. */
+#filtersPanel .amenity-checkbox input[type="checkbox"] {
+    height: 20px; width: 20px;
+    border-color: #a5b4fc;
+    background-color: #fff;
+}
+#filtersPanel .amenity-checkbox input[type="checkbox"]:checked {
+    border-color: #4f46e5; background-color: #4f46e5;
+}
+#filtersPanel .amenity-checkbox input[type="checkbox"]:checked:after { left: 5px; }
+#filtersPanel .amenity-checkbox:hover { background-color: #eef2ff; }
+
+/* Число гостиниц рядом с вариантом: было почти невидимым серым. */
+#filtersPanel .amenity-count { color: #4f46e5; }
+
+/* Поля цены: белые с цветной рамкой вместо серой заливки, число крупнее и темнее,
+   подсказка «от»/«до» читаемая. */
+#filtersPanel .price-box-wrap {
+    background: #fff;
+    border: 1px solid #a5b4fc;
+    box-shadow: 0 1px 2px rgba(79, 70, 229, .12);
+}
+#filtersPanel .price-box-wrap:focus-within {
+    border-color: #4f46e5;
+    outline: 2px solid #c7d2fe;
+    outline-offset: -3px;
+}
+#filtersPanel .price-box { color: #1e1b4b; font-weight: 600; }
+#filtersPanel .price-box::placeholder { color: #6366f1; font-weight: 500; }
+
+/* Ползунок: полоса толще и цветная, выбранный отрезок залит, бегунки с цветной рамкой
+   и мягким ореолом — на тёмной тонкой линии их было видно хуже, чем сами поля. */
+#filtersPanel .price-slider-track:before {
+    height: .25rem; border-radius: 999px; background-color: #e0e7ff;
+}
+#filtersPanel .price-slider-fill {
+    height: .25rem; border-radius: 999px; background-color: #4f46e5;
+}
+#filtersPanel .price-range-input::-webkit-slider-thumb {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 .25rem rgba(79, 70, 229, .18), 0 1px 3px rgba(15, 23, 42, .25);
+}
+#filtersPanel .price-range-input::-moz-range-thumb {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 .25rem rgba(79, 70, 229, .18), 0 1px 3px rgba(15, 23, 42, .25);
+}
+
+/* Кнопки выбора места («Выбрать станцию», «Найти по названию») и «Сбросить фильтры»:
+   рамка цветная, текст цветной — раньше они были белыми с серой рамкой и терялись
+   рядом с «Показать». */
+#filtersPanel .btn.btn-secondary {
+    border-color: #a5b4fc; color: #4338ca; background-color: #fff; font-weight: 600;
+}
+#filtersPanel .btn.btn-secondary:hover {
+    border-color: #6366f1; background-color: #eef2ff; color: #3730a3;
+}
+
+/* Заголовок группы удобств: был светло-серым поверх серых подписей. */
+#filtersPanel .amenity-group-title { color: #334155; }
+
+
+/* Узкие телефоны (до 380 px): три кнопки панели «Сортировать / Фильтры / Карта» не
+   умещались в строку и вылезали за край — страница разъезжалась вбок. Это было и до
+   заливки полосы (проверено на прежних стилях: содержимому нужно 380 px при ширине окна
+   360), поэтому здесь просто ужимаем отступы и значок, а надписи оставляем целыми:
+   обрезанное «Сортирова…» было бы хуже тесноты. */
+@media (max-width: 380px) {
+    .mobile-toolbar-btn { padding: .75rem .25rem; gap: .25rem; }
+    .mobile-toolbar-btn-icon { font-size: 1rem; }
+}
+
+/* Самые узкие экраны (320 px, старые телефоны): одних отступов не хватает, поэтому ещё
+   и буквы мельче. Надписи по-прежнему целые. */
+@media (max-width: 340px) {
+    .mobile-toolbar-btn { padding: .75rem .125rem; gap: .125rem; font-size: .75rem; }
+}
+
+/* h24-theme-toggle — начало блока. По этой строке установщик находит уже
+   установленный блок и заменяет его целиком при повторном запуске. */
+
+/* ============================================================================
+   Переключатель темы «дарк / лайт» — кнопка и тёмная палитра.
+
+   Почему палитра здесь, а не в отдельном theme.css. footer.css подключён в <head>
+   всех страниц сайта, поэтому перекраска приходит раньше первой отрисовки. Отдельный
+   <link> пришлось бы вписывать в шесть десятков .aspx — ровно то, чего в проекте
+   избегают: правую часть шапки собирает одна функция (Accounts.HeaderAvatar), а не
+   страницы.
+
+   Включается атрибутом data-theme='dark' на <html>. Его ставит скрипт из
+   HotelsApp.ThemeToggle.BootScript() — он отдаётся вместе с кнопкой в шапке, то есть
+   в начале <body>, до содержимого страницы. Поэтому белого мигания при переходе нет.
+
+   Блок целиком заменяется при повторном запуске install.ps1: правки палитры делаются
+   здесь, а не руками на сервере.
+   ============================================================================ */
+
+/* ---- Кнопка -------------------------------------------------------------- */
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #475569;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.theme-toggle:hover { border-color: #94a3b8; color: #0f172a; }
+
+.theme-toggle:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 2px;
+}
+
+.theme-toggle svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    display: block;
+    flex: none;
+}
+
+/* Показываем иконку ДЕЙСТВИЯ: в светлой теме — луну («сделай тёмной»), в тёмной —
+   солнце. Обе иконки есть в разметке всегда, переключает их только этот атрибут,
+   поэтому кнопка не мигает при загрузке и работает даже без скрипта.
+
+   Селекторы нарочно длиннее правила выше (.theme-toggle svg с display:block):
+   одиночный класс .theme-toggle-sun проиграл бы ему по весу, и обе иконки
+   показывались бы разом. */
+.theme-toggle .theme-toggle-moon { display: block; }
+.theme-toggle .theme-toggle-sun { display: none; }
+
+html[data-theme='dark'] .theme-toggle .theme-toggle-moon { display: none; }
+html[data-theme='dark'] .theme-toggle .theme-toggle-sun { display: block; }
+
+/* В мобильной панели слева от бургера рамку и заливку убираем — так же, как у значка
+   ИИ-помощника (.mobile-nav-actions .site-header-ai): три кнопки с рамками спорили бы. */
+.mobile-nav-actions .theme-toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    background: none;
+    color: #475569;
+}
+
+.mobile-nav-actions .theme-toggle svg {
+    width: 1.375rem;
+    height: 1.375rem;
+}
+
+html[data-theme='dark'] .mobile-nav-actions .theme-toggle { color: #b6c2d0; }
+
+/* Кнопка темы в самой шапке: базовая разметка задаёт ей белый фон и серую иконку —
+   в светлой шапке это правильно, в тёмной белый кружок выглядел бы чужим. */
+html[data-theme='dark'] .theme-toggle {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .theme-toggle:hover {
+    background: #22304a;
+    border-color: #4a5a6d;
+    color: #eef2f6;
+}
+
+/* ---- Страховка от невидимого текста -------------------------------------
+   Классы страниц часто задают цвет явно (color: #0f172a и подобные). Когда такой
+   блок перекрашивается в тёмный, текст остаётся тёмным на тёмном. Поэтому каждый
+   блок, который мы перекрасили, обязан сам отдавать светлый цвет потомкам: те, кому
+   цвет назначен классом, его сохранят, а наследованный — станет читаемым. */
+
+html[data-theme='dark'] #filtersPanel,
+html[data-theme='dark'] .sidebar,
+html[data-theme='dark'] .amenity-list,
+html[data-theme='dark'] .ya-search-bar,
+html[data-theme='dark'] .ya-search-wrap,
+html[data-theme='dark'] .sort-dropdown-list,
+html[data-theme='dark'] .mobile-nav-drawer,
+html[data-theme='dark'] .hotel-card { color: #e6eaef; }
+
+/* Нативные списки выбора рисует сама система: без этого пункты <select> остаются
+   светлыми с белым текстом, и выбранное значение не читается. */
+html[data-theme='dark'] option {
+    background-color: #1b2430;
+    color: #e6eaef;
+}
+
+/* Почти чёрный текст из утилит, которые не попали в список выше. */
+html[data-theme='dark'] .text-black,
+html[data-theme='dark'] .text-neutral-900,
+html[data-theme='dark'] .text-zinc-900 { color: #e9edf2; }
+
+html[data-theme='dark'] strong,
+html[data-theme='dark'] b { color: #f1f4f8; }
+
+/* ---- Тёмная палитра ------------------------------------------------------ */
+
+html[data-theme='dark'] {
+    color-scheme: dark;
+
+    --h24-bg: #0f1216;
+    --h24-surface: #151b23;
+    --h24-surface-2: #1b2430;
+    --h24-border: #2a3542;
+    --h24-text: #e6eaef;
+    --h24-muted: #93a1b1;
+}
+
+html[data-theme='dark'] body {
+    background: var(--h24-bg);
+    color: var(--h24-text);
+}
+
+/* Заголовки. В разметке цвет часто задан классом страницы (.home-section-title и
+   подобные, #0f172a), поэтому правило по тегу со старшинством от атрибута: иначе
+   тёмный текст остался бы тёмным на тёмном. */
+html[data-theme='dark'] h1,
+html[data-theme='dark'] h2,
+html[data-theme='dark'] h3,
+html[data-theme='dark'] h4,
+html[data-theme='dark'] h5,
+html[data-theme='dark'] h6 { color: #eef2f6; }
+
+html[data-theme='dark'] .subtitle { color: #9fb0c3; }
+
+/* ---- Шапка --------------------------------------------------------------- */
+
+html[data-theme='dark'] .site-header {
+    background: #121821;
+    border-bottom-color: var(--h24-border);
+    color: var(--h24-text);
+}
+
+/* Логотип: чёрная надпись на прозрачном фоне в тёмной теме не видна. invert гасит
+   светлоту (чёрное становится белым), hue-rotate(180deg) возвращает на место оттенок
+   красного бейджа — без него он стал бы бирюзовым. */
+html[data-theme='dark'] .site-logo-img,
+html[data-theme='dark'] .mobile-nav-logo img { filter: invert(1) hue-rotate(180deg); }
+
+html[data-theme='dark'] .site-header-ai {
+    background: #1c2431;
+    border-color: #33415a;
+    color: #a9bcff;
+}
+
+html[data-theme='dark'] .site-header-ai:hover {
+    background: #232e3e;
+    border-color: #44526b;
+}
+
+html[data-theme='dark'] .site-header-wishlist { color: #b6c2d0; }
+
+html[data-theme='dark'] .site-header-wishlist:hover {
+    background: #1c2431;
+    color: #ff7a7a;
+}
+
+html[data-theme='dark'] .site-header-promo {
+    background: #382a17;
+    border-color: #5b4326;
+    color: #ffcf8f;
+}
+
+html[data-theme='dark'] .site-header-promo:hover {
+    background: #46341c;
+    border-color: #6d512e;
+}
+
+html[data-theme='dark'] .site-header-user {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #b6c2d0;
+}
+
+html[data-theme='dark'] .site-header-user:hover {
+    border-color: #4a5a6d;
+    color: #ffffff;
+}
+
+html[data-theme='dark'] .site-header-user.is-signed {
+    background: #1b2c4a;
+    border-color: #2f4a75;
+    color: #8fb8ff;
+}
+
+html[data-theme='dark'] .site-header-user.is-signed:hover { background: #22385c; }
+
+/* ---- Подвал и мобильная панель ------------------------------------------ */
+
+html[data-theme='dark'] .site-footer {
+    background: #11161d;
+    border-top-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .site-footer-nav a { color: #9fb0c3; }
+html[data-theme='dark'] .site-footer-nav a:hover { color: #e6eaef; }
+html[data-theme='dark'] .site-footer-copy { color: #7d8b9c; }
+
+html[data-theme='dark'] .mobile-nav-bar {
+    background: #121821;
+    border-top-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .mobile-nav-drawer {
+    background: var(--h24-surface);
+    color: var(--h24-text);
+}
+
+html[data-theme='dark'] .mobile-nav-drawer-header { border-bottom-color: var(--h24-border); }
+
+html[data-theme='dark'] .mobile-nav-drawer-links a {
+    color: #cfd8e3;
+    border-bottom-color: #243040;
+}
+
+/* ---- Поля ввода ---------------------------------------------------------- */
+
+html[data-theme='dark'] input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+    background: var(--h24-surface-2);
+    color: var(--h24-text);
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder { color: #7d8b9c; }
+
+/* ---- Панель поиска (SearchForm.ascx) ------------------------------------
+   Плашка, в которой лежат вкладки разделов и сама форма. Белый фон у неё задан в
+   site.css, поэтому перекрашиваем и обёртку, и форму, и поля: у поля назначения
+   своя рамка и своя заливка. */
+
+html[data-theme='dark'] .ya-search-wrap { background: var(--h24-surface); }
+
+html[data-theme='dark'] .ya-search-bar {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+    box-shadow: none;
+}
+
+html[data-theme='dark'] .ya-field {
+    background: var(--h24-surface-2);
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] .ya-field input,
+html[data-theme='dark'] .ya-field select { background: transparent; }
+
+html[data-theme='dark'] .ya-field label,
+html[data-theme='dark'] .ya-search-bar label { color: var(--h24-muted); }
+
+/* Свёрнутая форма телефона (одна кнопка вместо полей). */
+html[data-theme='dark'] .ya-search-compact {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .ya-search-compact-sub { color: var(--h24-muted); }
+
+/* ---- Сайдбар фильтров (Search_yandex.aspx, <aside id="filtersPanel">) ---- */
+
+html[data-theme='dark'] #filtersPanel,
+html[data-theme='dark'] .sidebar {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] #filtersPanel h3,
+html[data-theme='dark'] .sidebar h3 { color: #eef2f6; }
+
+html[data-theme='dark'] .filter-group label { color: var(--h24-muted); }
+
+html[data-theme='dark'] .btn.btn-secondary {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .btn.btn-secondary:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+    color: #dbe6f3;
+}
+
+/* Выбранное место поиска внутри сайдбара. */
+html[data-theme='dark'] .location-selected {
+    background: #1a222c;
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] .location-selected-name { color: var(--h24-text); }
+html[data-theme='dark'] .location-clear { color: #8fb8ff; }
+
+/* Группы фильтров: звёздность, удобства, расположение. Белая плашка у каждой группы
+   своя — это .amenity-list (см. Search_yandex.aspx:409 и Landing.aspx), поэтому
+   перекрашиваем именно её, а не .filter-group: у него фона нет.
+
+   Текст строк — отдельным правилом с более длинным селектором: общее правило
+   .filter-group label (0,2,2) перебило бы одиночный класс .amenity-checkbox-text
+   (0,2,1), и подписи остались бы серыми на тёмном. */
+html[data-theme='dark'] .amenity-list {
+    background: var(--h24-surface-2);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .filter-group .amenity-checkbox-text { color: #cfd8e3; }
+html[data-theme='dark'] .filter-group .amenity-count { color: #8fb8ff; }
+
+html[data-theme='dark'] .amenity-checkbox:hover { background: #22304a; }
+
+/* Квадратики флажков: снятый — тёмный с серой рамкой, отмеченный не трогаем (у него
+   своя заливка цветом бренда), поэтому :not(:checked). */
+html[data-theme='dark'] .filter-group .amenity-checkbox input[type='checkbox']:not(:checked) {
+    background-color: #16202b;
+    border-color: #4a5a6d;
+}
+
+html[data-theme='dark'] .filter-divider { border-color: var(--h24-border); }
+
+/* ---- Страницы-гиды (Weekend / Business / Hostels / Street) --------------
+   Вводный абзац .guide-lead и текст статьи .guide-body приходят с цветом из
+   site.css (#1e293b и подобные) — на тёмном фоне он не читается вовсе. Заголовки
+   внутри статьи закрывает общее правило для h1–h6, остальное — здесь. */
+
+html[data-theme='dark'] .guide,
+html[data-theme='dark'] .guide-lead,
+html[data-theme='dark'] .guide-body,
+html[data-theme='dark'] .guide-body p,
+html[data-theme='dark'] .guide-body li,
+html[data-theme='dark'] .guide-body dd,
+html[data-theme='dark'] .guide-cross,
+html[data-theme='dark'] .guide-wait,
+html[data-theme='dark'] .guide-cta p { color: #c2cedb; }
+
+/* Ссылки в тексте статьи: синие #2563eb на тёмном почти не видны. */
+html[data-theme='dark'] .guide-body a,
+html[data-theme='dark'] .guide-cross a,
+html[data-theme='dark'] .guide-lead a { color: #8fb8ff; }
+
+/* Заглушка «текст собирается»: светлые полоски на тёмном фоне выглядели бы вспышкой. */
+html[data-theme='dark'] .guide-skeleton-line { background: #232e3a; }
+
+/* Блок «Где остановиться» — карточка с собственной светлой заливкой. */
+html[data-theme='dark'] .guide-cta {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+/* Разделитель внутри статьи: оставляем заметным, но не белым. */
+html[data-theme='dark'] .guide hr,
+html[data-theme='dark'] .guide-body hr { border-top-color: #3a4757; }
+
+/* ---- Сортировка и панель сортировки ------------------------------------- */
+
+html[data-theme='dark'] .sort-dropdown-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .sort-dropdown-btn:hover { background: #22304a; }
+
+html[data-theme='dark'] .sort-dropdown-list {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .sort-dropdown-list a,
+html[data-theme='dark'] .sort-dropdown-list button { color: #cfd8e3; }
+
+html[data-theme='dark'] .sort-panel-list { background: var(--h24-surface); }
+
+/* ---- Утилиты Tailwind, которыми свёрстаны карточки и панели --------------
+   site.css — собранный Tailwind, цвета в нём зашиты в утилиты, а не в переменные.
+   Поэтому самый дешёвый способ перекрасить карточки разом — переопределить те
+   утилиты, которыми они свёрстаны. Старшинство даёт атрибут на <html>, !important
+   не нужен. */
+
+html[data-theme='dark'] .bg-white { background-color: var(--h24-surface); }
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] .bg-gray-50 { background-color: #121820; }
+html[data-theme='dark'] .bg-slate-100,
+html[data-theme='dark'] .bg-gray-100 { background-color: #1a222c; }
+html[data-theme='dark'] .bg-slate-200,
+html[data-theme='dark'] .bg-gray-200 { background-color: #232e3a; }
+
+html[data-theme='dark'] .text-slate-900,
+html[data-theme='dark'] .text-gray-900 { color: #e9edf2; }
+html[data-theme='dark'] .text-slate-800,
+html[data-theme='dark'] .text-gray-800 { color: #e2e8ef; }
+html[data-theme='dark'] .text-slate-700,
+html[data-theme='dark'] .text-gray-700 { color: #c8d2dd; }
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-gray-600 { color: #b0bcc9; }
+html[data-theme='dark'] .text-slate-500,
+html[data-theme='dark'] .text-gray-500 { color: #93a1b1; }
+html[data-theme='dark'] .text-slate-400 { color: #7d8b9c; }
+
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-gray-200 { border-color: var(--h24-border); }
+html[data-theme='dark'] .border-slate-300 { border-color: #33414f; }
+
+html[data-theme='dark'] .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html[data-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .hover\:bg-slate-50:hover { background-color: #1a222c; }
+html[data-theme='dark'] .hover\:bg-white:hover { background-color: #1a222c; }
+
+/* ---- Отдельные компоненты ----------------------------------------------- */
+
+/* !important здесь не для красоты. Фон карточки приходит из site.css правилом с
+   более высоким старшинством, чем «атрибут + класс» (там участвует id-обёртка списка
+   и вариант .h-card), и без !важного карточка оставалась белой: имя отеля уже светлое,
+   а подложка под ним — нет. Это ровно та подложка, с которой сравнивать нечего. */
+html[data-theme='dark'] .hotel-card {
+    background-color: var(--h24-surface) !important;
+    border-color: var(--h24-border) !important;
+}
+
+/* Кнопка «На карте» внутри карточки: белая пилюля с синим текстом. На тёмной карточке
+   она оставалась бы единственным светлым пятном, поэтому перекрашена как остальные
+   вторичные кнопки. */
+html[data-theme='dark'] .hotel-card .map-pin-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #9dc4ff;
+}
+
+html[data-theme='dark'] .hotel-card .map-pin-btn:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+}
+
+/* ---- Карточка гостиницы (Landing.aspx:428, Search_yandex.aspx:641) ------
+   Имя отеля красится через var(--black-color) (footer.css:266) — переопределяем саму
+   переменную, а не правило: одна правка закрывает и выдачу, и лендинг, и карту. */
+
+html[data-theme='dark'] { --black-color: #e6eaef; }
+
+/* Адрес, строка удобств и «1 ночь, 1 взрослый» — свои классы, у каждого свой цвет
+   из site.css. */
+html[data-theme='dark'] .hotel-card .hotel-city,
+html[data-theme='dark'] .hotel-card .hotel-offer-info,
+html[data-theme='dark'] .hotel-card .hotel-stay-info { color: #b9c6d4; }
+
+/* Цена: фирменный зелёный #0B8457 на тёмном слишком тёмен, берём светлее на тон. */
+html[data-theme='dark'] .hotel-card .price { color: #35c88a; }
+
+/* Плашки внутри карточки были светлыми на светлом — на тёмной карточке они читаются,
+   но выглядят как вырезки из светлой темы, поэтому перекрашены по смыслу. */
+html[data-theme='dark'] .hotel-card .rating-pill {
+    background: #14301f;
+    color: #79e0a2;
+}
+
+html[data-theme='dark'] .hotel-card .hotel-type {
+    background: #1d2740;
+    color: #a9c2ff;
+}
+
+html[data-theme='dark'] .hotel-card .center-distance {
+    background: #3a2f16;
+    color: #ffd98a;
+}
+
+html[data-theme='dark'] .hotel-card .hotel-distance-line { color: #9fb0c3; }
+
+/* «Показать ещё» и пейджер под выдачей. */
+html[data-theme='dark'] .hotel-more-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .hotel-more-btn:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+}
+
+/* ---- Шапка лендинга города (Landing.aspx:344-358) -----------------------
+   Под заголовком идёт блок SEO-абзацев .landing-seo-text, а если их нет —
+   .hero-snippet. Оба приходят с тёмным текстом из site.css, на тёмном фоне не
+   читаются. Ссылка внутри абзацев («Уже всё придумали за вас») синяя — на тёмном
+   её тоже надо поднять. */
+
+html[data-theme='dark'] .landing-seo-text,
+html[data-theme='dark'] .landing-seo-text p,
+html[data-theme='dark'] .hero-snippet { color: #c2cedb; }
+
+html[data-theme='dark'] .landing-seo-text a,
+html[data-theme='dark'] .hero-snippet a { color: #8fb8ff; }
+
+/* «Всего найдено: N» — счётчик под абзацами, был насыщенно-синим. */
+html[data-theme='dark'] .landing-results-count,
+html[data-theme='dark'] .pager-info { color: #8fb8ff; }
+
+html[data-theme='dark'] .active-filter-chip {
+    background: #1d2740;
+    color: #a9c2ff;
+}
+
+html[data-theme='dark'] .active-filter-chip:hover { background: #243154; }
+
+html[data-theme='dark'] #filtersPanel .amenity-group-title { color: #c8d2dd; }
+
+/* Плашки на главной: цвет задан инлайн-стилем страницы (Default.aspx), поэтому
+   переопределяем по классу с тем же старшинством от атрибута. */
+html[data-theme='dark'] .home-stats {
+    background: #14301f;
+    color: #79e0a2;
+}
+
+html[data-theme='dark'] .home-catalog-link {
+    border-color: var(--h24-border);
+    color: #c8d2dd;
+}
+
+html[data-theme='dark'] .home-catalog-link:hover {
+    border-color: #4a5a6d;
+    background: #1a222c;
+}
+
+/* h24-theme-toggle — конец блока. */
+
+/* h24-card-compact — начало блока. По этой строке установщик находит уже
+   установленный блок и заменяет его целиком при повторном запуске. */
+
+/* ============================================================================
+   Карточка гостиницы: современный вид и компактная высота.
+
+   Сделано только стилями — разметка Landing.aspx и Search_yandex.aspx не меняется,
+   поэтому правка переживает любые изменения шаблонов.
+
+   Что изменилось по сравнению со «стандартной» карточкой:
+     • карточка — отдельная поверхность со скруглением 1rem, тонкой рамкой и мягкой
+       тенью; на наведении тень поднимается (в тёмной теме тени нет — там работает
+       подсветка рамки);
+     • фото больше не растянуто во всю ширину с острыми углами: это скруглённый блок
+       внутри карточки. На телефоне — квадрат 6,5rem слева, поэтому карточка остаётся
+       низкой;
+     • низ карточки отделён тонкой линией: цена крупная и жирная, условия серым —
+       один взгляд, одна строка;
+     • плашка расстояния стала нейтральной, тип жилья — маленький капсульный бейдж.
+
+   Цвета заданы для светлой темы; в тёмной их перекрывает блок палитры
+   (h24-theme-toggle), потому что он стоит выше и содержит !important для фона
+   и рамки карточки.
+   ============================================================================ */
+
+/* ---- Поверхность карточки ---------------------------------------------- */
+
+.hotel-card {
+    padding: .75rem;
+    background: #fff;
+    border: 1px solid #e8edf3;
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    transition: box-shadow .18s ease, border-color .18s ease;
+}
+
+.hotel-card:hover {
+    border-color: #dbe3ec;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .09);
+}
+
+/* В тёмной теме тени на тёмном не видно — вместо неё подсветка рамки. */
+html[data-theme='dark'] .hotel-card { box-shadow: none; }
+
+html[data-theme='dark'] .hotel-card:hover {
+    border-color: #3a4757 !important;
+    box-shadow: 0 0 0 1px #2f3b4a;
+}
+
+/* ---- Фото -------------------------------------------------------------- */
+
+.hotel-card .hotel-photo {
+    margin: 0;
+    width: 100%;
+    max-height: 11rem;
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.hotel-card .hotel-photo > img,
+.hotel-card .hotel-photo > .hotel-gallery-track { object-fit: cover; }
+
+/* Телефон: фото слева квадратом. Именно это держит карточку низкой — раньше фото
+   занимало всю ширину сверху и удваивало высоту. */
+@media (max-width: 760px) {
+    .hotel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: .75rem;
+    }
+
+    .hotel-card .hotel-photo {
+        flex: 0 0 6.5rem;
+        width: 6.5rem;
+        height: 6.5rem;
+        max-height: none;
+        border-radius: .625rem;
+    }
+
+    .hotel-card .hotel-card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+/* ---- Текст ------------------------------------------------------------- */
+
+.hotel-card .hotel-name {
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+}
+
+.hotel-card .hotel-type-row { margin-top: .25rem; }
+
+/* Тип жилья — маленький капсульный бейдж вместо крупной плашки. */
+.hotel-card .hotel-type {
+    display: inline-flex;
+    align-items: center;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+}
+
+/* Адрес и удобства — по одной строке с многоточием. */
+.hotel-card .hotel-city,
+.hotel-card .hotel-offer-info {
+    margin-top: .25rem;
+    font-size: .8125rem;
+    line-height: 1.35;
+    color: #64748b;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+}
+
+.hotel-card .hotel-distance-row { margin-top: .3125rem; }
+
+/* Расстояние — нейтральная капсула, а не цветная плашка: цвет в карточке должен
+   остаться один — у цены. */
+.hotel-card .center-distance {
+    display: inline-block;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 500;
+}
+
+/* ---- Низ карточки: цена и условия -------------------------------------- */
+
+.hotel-card .hotel-stats {
+    margin-top: .625rem;
+    padding-top: .5rem;
+    border-top: 1px solid #eef2f7;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    row-gap: .125rem;
+}
+
+.hotel-card .hotel-stat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    row-gap: .125rem;
+}
+
+.hotel-card .price {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+}
+
+.hotel-card .hotel-stay-info {
+    font-size: .75rem;
+    line-height: 1.3;
+    color: #8b98a9;
+    white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+    .hotel-card .hotel-stats { justify-content: space-between; }
+}
+
+/* Разделитель в тёмной теме: светлая линия на тёмной карточке светилась бы. */
+html[data-theme='dark'] .hotel-card .hotel-stats { border-top-color: #222c38; }
+
+/* Заглушка фото, пока картинка не приехала: переливающийся градиент в footer.css
+   светло-серый и на тёмной карточке давал бы вспышку. */
+html[data-theme='dark'] .hotel-card .hotel-photo:not(.photo-ready) {
+    background-image: linear-gradient(90deg, #1a222c 25%, #232e3a 37%, #1a222c 63%);
+}
+
+/* ---- Выезжающая панель гостиницы (drawer.snippet.html) ------------------
+   Панель выезжает справа поверх страницы. Разметку создаёт скрипт при первом
+   клике, поэтому в HTML страниц ничего не добавляется. */
+
+html.h24-drawer-open { overflow: hidden; }
+
+.h24-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(15, 23, 42, .48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
+}
+.h24-drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+
+.h24-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 901;
+    width: min(28rem, 94vw);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    color: #0f172a;
+    border-left: 1px solid #e8edf3;
+    box-shadow: -.5rem 0 2rem rgba(15, 23, 42, .18);
+    transform: translateX(102%);
+    transition: transform .26s cubic-bezier(.32, .72, 0, 1);
+    will-change: transform;
+}
+.h24-drawer.is-open { transform: none; }
+
+.h24-drawer-top {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .875rem 1rem;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.h24-drawer-heading {
+    font-size: .8125rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.h24-drawer-close {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    background: #fff;
+    color: #475569;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.h24-drawer-close:hover { border-color: #cbd5e1; color: #0f172a; }
+
+.h24-drawer-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding-bottom: 1rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.h24-drawer-gallery {
+    display: flex;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+}
+
+.h24-drawer-photo {
+    flex: 0 0 auto;
+    height: 10rem;
+    width: auto;
+    border-radius: .75rem;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: #eef2f7;
+}
+
+.h24-drawer-name {
+    margin: .25rem 1rem 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -.01em;
+}
+
+.h24-drawer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin: .5rem 1rem 0;
+}
+
+.h24-drawer-rating {
+    padding: .125rem .5rem;
+    border-radius: 9999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+
+.h24-drawer-chip {
+    padding: .125rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.h24-drawer-stars { color: #dc2626; font-size: .875rem; letter-spacing: .05em; }
+
+.h24-drawer-line {
+    margin: .5rem 1rem 0;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: #475569;
+}
+
+.h24-drawer-list {
+    margin: .75rem 1rem 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.h24-drawer-list li {
+    position: relative;
+    padding-left: .875rem;
+    font-size: .8125rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+.h24-drawer-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .5rem;
+    width: .3125rem;
+    height: .3125rem;
+    border-radius: 50%;
+    background: #cbd5e1;
+}
+
+.h24-drawer-foot {
+    margin: .875rem 1rem 0;
+    padding-top: .875rem;
+    border-top: 1px solid #eef2f7;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .625rem;
+}
+
+.h24-drawer-price {
+    display: flex;
+    flex-direction: column;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: #0f172a;
+}
+
+.h24-drawer-stay {
+    font-size: .75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #8b98a9;
+}
+
+.h24-drawer-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .625rem 1rem;
+    border-radius: .625rem;
+    background: #4f46e5;
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.h24-drawer-open:hover { background: #4338ca; }
+
+/* Тёмная тема: панель такого же цвета, что и карточки, тени на тёмном не видно. */
+html[data-theme='dark'] .h24-drawer {
+    background: #151b23;
+    color: #e6eaef;
+    border-left-color: #2a3542;
+    box-shadow: none;
+}
+html[data-theme='dark'] .h24-drawer-top { border-bottom-color: #222c38; }
+html[data-theme='dark'] .h24-drawer-heading { color: #93a1b1; }
+html[data-theme='dark'] .h24-drawer-close {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+html[data-theme='dark'] .h24-drawer-close:hover { border-color: #4a5a6d; color: #fff; }
+html[data-theme='dark'] .h24-drawer-name { color: #eef2f6; }
+html[data-theme='dark'] .h24-drawer-photo { background: #1a222c; }
+html[data-theme='dark'] .h24-drawer-rating { background: #14301f; color: #79e0a2; }
+html[data-theme='dark'] .h24-drawer-chip { background: #1d2740; color: #a9c2ff; }
+html[data-theme='dark'] .h24-drawer-line { color: #b9c6d4; }
+html[data-theme='dark'] .h24-drawer-list li { color: #9fb0c3; }
+html[data-theme='dark'] .h24-drawer-list li::before { background: #3a4757; }
+html[data-theme='dark'] .h24-drawer-foot { border-top-color: #222c38; }
+html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
+
+@media (prefers-reduced-motion: reduce) {
+    .h24-drawer, .h24-drawer-backdrop { transition: none; }
+}
+
+/* ---- Панель в стиле карточки объявления --------------------------------
+   Устройство: тёмная шапка с ценой (прилипает к верху), полоса фактов, свёрнутые
+   подробности, полноширинная галерея с точками, текст и закреплённая нижняя полоса
+   действий. Шапка и низ — position: sticky внутри прокручиваемой панели, поэтому
+   обёртка-скроллер не нужна. */
+
+.h24-drawer {
+    display: block;
+    overflow-y: auto;
+    padding: 0;
+    width: min(30rem, 100vw);
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+
+    /* translate3d вместо translateX: панель уезжает на собственном слое, без перерисовки
+       страницы под ней — на слабых машинах это и есть разница между «плавно» и «дёргается».
+
+       Кривая (.22, .61, .36, 1) — быстрое начало и длинное мягкое торможение: движение
+       читается как «выехала», а не «проехала». Прежние .26s на глаз выглядели рывком,
+       особенно на выезде.
+
+       102%, а не 100%: у панели слева тень, и при точных 100% её край оставался бы виден
+       полоской у правого края окна. */
+    transform: translate3d(102%, 0, 0);
+    transition: transform .38s cubic-bezier(.22, .61, .36, 1),
+                box-shadow .38s cubic-bezier(.22, .61, .36, 1);
+}
+
+.h24-drawer.is-open { transform: translate3d(0, 0, 0); }
+
+/* Затемнение проявляется чуть быстрее панели: если тянуть его столько же, экран
+   успевает потемнеть уже после того, как панель встала, и движение выглядит рваным. */
+.h24-drawer-backdrop {
+    transition: opacity .3s cubic-bezier(.22, .61, .36, 1);
+}
+
+/* Отключение движения должно стоять ПОСЛЕ новых правил: у media-запроса то же старшинство,
+   и правило, объявленное в файле раньше, им перебивается. Этот блок дублирует тот, что
+   стоит в начале раздела панели. */
+@media (prefers-reduced-motion: reduce) {
+    .h24-drawer,
+    .h24-drawer-backdrop { transition: none; }
+}
+
+/* ---- Шапка: назад, цена, избранное ---- */
+
+.h24d-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .625rem .875rem;
+    background: #2c3136;
+    color: #fff;
+}
+
+.h24d-back,
+.h24d-fav {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: .5rem;
+    background: rgba(255, 255, 255, .12);
+    color: inherit;
+    cursor: pointer;
+}
+.h24d-back svg,
+.h24d-fav svg { width: 1.25rem; height: 1.25rem; }
+.h24d-back:hover,
+.h24d-fav:hover { background: rgba(255, 255, 255, .22); }
+.h24d-fav.is-on { color: #fbbf24; }
+
+.h24d-price {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.h24d-price-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.h24d-price-note { font-size: .75rem; opacity: .75; }
+
+/* ---- Полоса фактов ---- */
+
+.h24d-facts {
+    display: flex;
+    background: #f7f9fb;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.h24d-fact {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .75rem;
+}
+.h24d-fact + .h24d-fact { border-left: 1px solid #e8edf3; }
+
+.h24d-fact-icon { flex: 0 0 auto; color: #64748b; }
+.h24d-fact-icon svg { display: block; width: 1.375rem; height: 1.375rem; }
+
+.h24d-fact-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.h24d-fact-label {
+    font-size: .625rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #8b98a9;
+}
+.h24d-fact-value {
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---- Свёрнутые подробности ---- */
+
+.h24d-more {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .625rem .75rem;
+    border: 0;
+    border-bottom: 1px solid #e8edf3;
+    background: #fff;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+.h24d-more svg { width: .875rem; height: .875rem; transition: transform .18s ease; }
+.h24d-more[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+.h24d-details {
+    padding: .75rem 1rem;
+    background: #fff;
+    border-bottom: 1px solid #e8edf3;
+}
+.h24d-details p {
+    margin: 0 0 .375rem;
+    font-size: .8125rem;
+    line-height: 1.5;
+    color: #475569;
+}
+.h24d-details p:last-child { margin-bottom: 0; }
+
+/* ---- Полоса раздела и галерея ---- */
+
+.h24d-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .5rem .875rem;
+    background: #2c3136;
+    color: #fff;
+}
+.h24d-band-title {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.h24d-count { font-size: .75rem; opacity: .7; font-variant-numeric: tabular-nums; }
+
+.h24d-gallery-wrap { position: relative; background: #2c3136; }
+
+.h24d-gallery {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.h24d-gallery::-webkit-scrollbar { display: none; }
+
+.h24d-photo {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 15rem;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: #3a4046;
+}
+
+.h24d-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, .35);
+    color: #fff;
+    cursor: pointer;
+}
+.h24d-arrow svg { width: 1.125rem; height: 1.125rem; }
+.h24d-arrow:hover { background: rgba(0, 0, 0, .55); }
+.h24d-prev { left: .5rem; }
+.h24d-next { right: .5rem; }
+
+.h24d-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .5rem;
+    background: #2c3136;
+}
+.h24d-dot {
+    /* flex: 0 0 auto обязателен: точек бывает до десяти, и при сжатии (flex-shrink по
+       умолчанию равен единице) они превращаются в вертикальные чёрточки вместо кружков. */
+    flex: 0 0 auto;
+    width: .5rem;
+    height: .5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, .4);
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.h24d-dot.is-active { background: #fff; transform: scale(1.15); }
+.h24d-dot.is-active { background: #fff; }
+
+/* ---- Текст ---- */
+
+.h24d-text { padding: .875rem 1rem; }
+
+.h24d-note {
+    margin: 0 0 .5rem;
+    font-size: .8125rem;
+    color: #64748b;
+}
+
+.h24d-name {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #0f172a;
+}
+
+.h24d-rating {
+    display: inline-block;
+    margin-left: .5rem;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .8125rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.h24d-desc {
+    margin: .5rem 0 0;
+    font-size: .875rem;
+    line-height: 1.5;
+    color: #475569;
+}
+
+/* ---- Нижняя полоса действий ---- */
+
+.h24d-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .875rem;
+    background: #fff;
+    border-top: 1px solid #e8edf3;
+    box-shadow: 0 -.25rem 1rem rgba(15, 23, 42, .06);
+}
+
+.h24d-foot-icons { flex: 0 0 auto; display: flex; gap: .375rem; }
+
+.h24d-map {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .5rem .75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .625rem;
+    background: #f7f9fb;
+    color: #475569;
+    font-size: .8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.h24d-map svg { width: 1.125rem; height: 1.125rem; }
+
+.h24d-cta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .75rem 1rem;
+    border-radius: .625rem;
+    background: #2b8fd8;
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+.h24d-cta svg { flex: 0 0 auto; width: 1rem; height: 1rem; }
+.h24d-cta:hover { background: #2276b4; }
+
+/* ---- Тёмная тема ---- */
+
+html[data-theme='dark'] .h24d-head,
+html[data-theme='dark'] .h24d-band,
+html[data-theme='dark'] .h24d-gallery-wrap,
+html[data-theme='dark'] .h24d-dots { background: #1b2430; }
+
+html[data-theme='dark'] .h24d-facts { background: #12171d; border-bottom-color: #2a3542; }
+html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
+html[data-theme='dark'] .h24d-fact-icon { color: #93a1b1; }
+html[data-theme='dark'] .h24d-fact-value { color: #e6eaef; }
+
+html[data-theme='dark'] .h24d-more {
+    background: #151b23;
+    border-bottom-color: #2a3542;
+    color: #93a1b1;
+}
+
+html[data-theme='dark'] .h24d-details { background: #151b23; border-bottom-color: #2a3542; }
+html[data-theme='dark'] .h24d-details p { color: #b9c6d4; }
+
+html[data-theme='dark'] .h24d-photo { background: #232e3a; }
+html[data-theme='dark'] .h24d-name { color: #eef2f6; }
+html[data-theme='dark'] .h24d-rating { background: #14301f; color: #79e0a2; }
+html[data-theme='dark'] .h24d-desc { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-note { color: #93a1b1; }
+
+html[data-theme='dark'] .h24d-foot {
+    background: #151b23;
+    border-top-color: #2a3542;
+    box-shadow: none;
+}
+html[data-theme='dark'] .h24d-map {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+/* ---- Компьютер: светлая шапка, как в образце ----------------------------
+   На телефоне остаётся тёмная полоса с шевроном «назад» (места мало, а жест привычный).
+   На широком экране — белая шапка: звезда слева, крупная цена с условием и городом,
+   крестик в синем квадрате справа. Разметка та же: элементы переставляются через order,
+   а у кнопки закрытия просто показывается вторая иконка. */
+
+.h24d-i-close { display: none; }
+
+.h24d-loc { display: none; }
+.h24d-loc::before { content: "|"; margin-right: .5rem; opacity: .45; }
+
+@media (min-width: 761px) {
+    .h24-drawer { width: min(44rem, 92vw); }
+
+    .h24d-head {
+        background: #fff;
+        color: #0f172a;
+        border-bottom: 1px solid #e8edf3;
+        gap: .875rem;
+        padding: .75rem 1rem;
+    }
+
+    .h24d-fav {
+        order: 0;
+        width: 2rem;
+        height: 2rem;
+        border: 0;
+        background: none;
+        color: #475569;
+    }
+    .h24d-fav:hover { background: none; color: #0f172a; }
+    .h24d-fav.is-on { color: #eab308; }
+
+    .h24d-price {
+        order: 1;
+        flex-direction: row;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: .375rem;
+    }
+    .h24d-price-value { font-size: 1.5rem; letter-spacing: -.03em; }
+    .h24d-price-note { font-size: .9375rem; color: #64748b; opacity: 1; }
+    .h24d-loc { display: inline-block; font-size: .9375rem; color: #64748b; }
+
+    .h24d-back {
+        order: 2;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: .25rem;
+        background: #2b8fd8;
+        color: #fff;
+    }
+    .h24d-back:hover { background: #2276b4; }
+
+    .h24d-i-back { display: none; }
+    .h24d-i-close { display: block; }
+    .h24d-back svg { width: 1.25rem; height: 1.25rem; }
+}
+
+/* Тёмная тема: шапка не белеет, остаётся тёмной — иначе на тёмной панели получалась бы
+   светлая полоса. Старшинство от атрибута перебивает правила выше независимо от порядка. */
+@media (min-width: 761px) {
+    html[data-theme='dark'] .h24d-head {
+        background: #1b2430;
+        color: #e6eaef;
+        border-bottom-color: #2a3542;
+    }
+    html[data-theme='dark'] .h24d-fav { color: #b6c2d0; }
+    html[data-theme='dark'] .h24d-fav:hover { color: #fff; }
+    html[data-theme='dark'] .h24d-price-note,
+    html[data-theme='dark'] .h24d-loc { color: #93a1b1; }
+}
+
+/* ---- Раскладка: телефон и компьютер -------------------------------------
+   Разметка одна. На телефоне обёртки .h24d-stage и .h24d-stack «растворяются»
+   (display: contents) — их дети снова становятся детьми панели, и порядок задаётся
+   order: шапка, факты, подробности, фото, текст, действия. На компьютере те же обёртки
+   становятся двумя колонками: фото слева на всю высоту, карточка справа. */
+
+@media (max-width: 899px) {
+    /* Панель уже flex, а не block: order работает только во flex/grid. */
+    .h24-drawer {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .h24-drawer > * { flex: 0 0 auto; }
+
+    .h24d-stage,
+    .h24d-stack { display: contents; }
+
+    .h24d-head { order: 1; }
+    .h24d-facts { order: 2; }
+    .h24d-more { order: 3; }
+    .h24d-details { order: 4; }
+    .h24d-band { order: 5; }
+    .h24d-gallery-wrap,
+    .h24d-gallery { order: 6; }
+    .h24d-dots { order: 7; }
+    .h24d-text { order: 8; }
+    .h24d-foot { order: 9; }
+}
+
+@media (min-width: 900px) {
+    .h24-drawer {
+        width: 100vw;
+        display: grid;
+        /* Ровно пополам: фото слева, карточка справа. Прошлый вариант отдавал фотографиям
+           всё, что осталось после карточки в 44rem, и на широком экране перекос был заметен. */
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: 100%;
+        overflow: hidden;
+        background: transparent;
+    }
+
+    .h24d-stage {
+        grid-column: 1;
+        grid-row: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: #0f1216;
+        overflow: hidden;
+    }
+
+    .h24d-stack {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+        background: #fff;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Полоса «Фотографии» и точки остаются своей высоты, лента занимает остальное. */
+    .h24d-band { flex: 0 0 auto; }
+    .h24d-gallery-wrap { flex: 1 1 auto; min-height: 0; }
+    .h24d-gallery { height: 100%; }
+    .h24d-photo { height: 100%; }
+    .h24d-dots { flex: 0 0 auto; }
+}
+
+@media (min-width: 900px) {
+    html[data-theme='dark'] .h24d-stack { background: #151b23; }
+    html[data-theme='dark'] .h24d-stage { background: #0a0e12; }
+}
+
+/* ---- Левая сцена крупным планом (компьютер) -----------------------------
+   По образцу фотосмотрителя: снимок не во весь край, а с полями на тёмном фоне,
+   название по центру верхней полосы, счётчик справа, крупные стрелки по сторонам
+   и точки под снимком. Всё это работает только на широком экране: на телефоне
+   лента остаётся частью карточки и полей не требует. */
+
+@media (min-width: 900px) {
+    .h24d-gallery-wrap { padding: 1.25rem 1.5rem; }
+
+    .h24d-photo { border-radius: .375rem; }
+
+    .h24d-band {
+        align-items: center;
+        padding: .75rem 1.5rem;
+    }
+
+    /* Название по центру, счётчик прижат вправо: с flex-ratio заголовок встаёт
+       по центру самой полосы, а не по центру свободного места после счётчика. */
+    .h24d-band-title {
+        flex: 1 1 auto;
+        text-align: center;
+        font-size: .8125rem;
+        letter-spacing: .12em;
+    }
+
+    .h24d-count { flex: 0 0 auto; font-size: .8125rem; }
+
+    .h24d-arrow {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .h24d-arrow svg { width: 1.25rem; height: 1.25rem; }
+    .h24d-prev { left: 2rem; }
+    .h24d-next { right: 2rem; }
+
+    .h24d-dots {
+        gap: .5rem;
+        padding: .875rem;
+    }
+    .h24d-dot {
+        width: .5625rem;
+        height: .5625rem;
+    }
+}
+
+/* ---- Вкладки левой сцены («Фото» / «Карта») -----------------------------
+   Только компьютер: на телефоне лента остаётся частью карточки, и полоса там лишняя. */
+
+.h24d-tabs { display: none; }
+
+/* Атрибут hidden обязан побеждать наши display: flex/grid — иначе переключение вкладок
+   ничего не скрывает. Это же правило нужно и для скрытия ленты при открытой карте. */
+.h24d-band[hidden],
+.h24d-gallery-wrap[hidden],
+.h24d-gallery[hidden],
+.h24d-dots[hidden],
+.h24d-tabs[hidden],
+.h24d-tab[hidden],
+.h24d-map-box[hidden] { display: none !important; }
+
+@media (min-width: 900px) {
+    .h24d-tabs {
+        flex: 0 0 auto;
+        display: flex;
+        gap: .5rem;
+        padding: .75rem 1.5rem 1.25rem;
+    }
+
+    .h24d-tab {
+        flex: 1 1 0;
+        padding: .625rem .75rem;
+        border: 1px solid rgba(255, 255, 255, .35);
+        border-radius: .25rem;
+        background: transparent;
+        color: #e6eaef;
+        font-family: inherit;
+        font-size: .8125rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    .h24d-tab:hover { border-color: rgba(255, 255, 255, .7); }
+    .h24d-tab.is-active {
+        background: #2b8fd8;
+        border-color: #2b8fd8;
+        color: #fff;
+    }
+
+    .h24d-map-box {
+        flex: 1 1 auto;
+        min-height: 0;
+        background: #0b1017;
+    }
+
+    .h24d-map-frame {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+}
+
+/* ---- Номера и цены ------------------------------------------------------
+   Блок под описанием: каждый номер с площадью, кроватями и до трёх тарифов.
+   Работает в обеих раскладках; на телефоне получает order, чтобы остаться на своём
+   месте — после текста и перед полосой действий. */
+
+.h24d-rooms {
+    padding: .875rem 1rem 0;
+    margin-top: .875rem;
+    border-top: 1px solid #eef2f7;
+}
+
+.h24d-rooms-title {
+    margin: 0 0 .25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.h24d-rooms-note {
+    margin: 0 0 .5rem;
+    font-size: .75rem;
+    color: #8b98a9;
+}
+
+.h24d-room {
+    padding: .625rem 0;
+    border-top: 1px solid #f1f4f8;
+}
+.h24d-room:first-of-type { border-top: 0; }
+
+.h24d-room-name {
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #1e293b;
+}
+
+.h24d-room-meta,
+.h24d-room-more {
+    margin-top: .125rem;
+    font-size: .75rem;
+    color: #8b98a9;
+}
+
+.h24d-rate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .125rem .5rem;
+    margin-top: .375rem;
+}
+
+.h24d-rate-price {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+.h24d-rate-note {
+    font-size: .75rem;
+    color: #64748b;
+}
+
+@media (max-width: 899px) {
+    .h24d-rooms { order: 8; }
+}
+
+html[data-theme='dark'] .h24d-rooms { border-top-color: #222c38; }
+html[data-theme='dark'] .h24d-rooms-title { color: #eef2f6; }
+html[data-theme='dark'] .h24d-room { border-top-color: #1f2933; }
+html[data-theme='dark'] .h24d-room-name { color: #e6eaef; }
+html[data-theme='dark'] .h24d-rate-price { color: #eef2f6; }
+html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
+
+/* h24-card-compact — конец блока. */

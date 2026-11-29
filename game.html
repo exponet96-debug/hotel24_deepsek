@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ловец звёзд: Мобильная и ПК версия</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --canvas-bg: #1e1e2e;
+            --border-color: #44475a;
+            --text-color: #ffffff;
+            --accent-color: #50fa7b;
+            --panel-bg: rgba(30, 30, 46, 0.96);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            touch-action: none;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        #wrapper {
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            max-height: 750px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        #hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 14px;
+            background: var(--canvas-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            font-size: clamp(14px, 3.8vw, 18px);
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            background-color: var(--canvas-bg);
+            border: 3px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.6);
+            display: block;
+            touch-action: none;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            padding: 16px;
+            text-align: center;
+            overflow-y: auto;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            margin: 0 0 12px 0;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-size: clamp(22px, 6vw, 32px);
+        }
+
+        .menu-group {
+            margin: 8px 0;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .menu-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        button {
+            background: transparent;
+            color: var(--text-color);
+            border: 2px solid var(--border-color);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: clamp(13px, 3.5vw, 15px);
+            font-weight: bold;
+            transition: all 0.2s;
+            flex: 1 1 auto;
+            min-width: 90px;
+        }
+
+        button:hover {
+            border-color: var(--accent-color);
+        }
+
+        button.active {
+            background: var(--accent-color);
+            color: #121212;
+            border-color: var(--accent-color);
+        }
+
+        .start-btn {
+            margin-top: 16px;
+            padding: 12px 32px;
+            font-size: clamp(16px, 4.5vw, 19px);
+            background: var(--accent-color);
+            color: #121212;
+            border: none;
+            width: 100%;
+            max-width: 260px;
+            flex: 0 0 auto;
+        }
+
+        .start-btn:active {
+            transform: scale(0.97);
+        }
+
+        .legend {
+            margin-top: 14px;
+            font-size: clamp(12px, 3.2vw, 14px);
+            opacity: 0.9;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px 16px;
+        }
+
+        .touch-hint {
+            margin-top: 10px;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="wrapper">
+        <div id="hud">
+            <div>Счёт: <span id="score">0</span></div>
+            <div>Рекорд: <span id="highScore">0</span></div>
+            <div>Жизни: <span id="lives">3</span></div>
+        </div>
+
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Главное меню -->
+            <div id="main-menu" class="overlay">
+                <h1>Ловец звёзд</h1>
+
+                <div class="menu-group">
+                    <span class="menu-label">Уровень сложности</span>
+                    <div class="btn-group" id="difficulty-btns">
+                        <button data-diff="easy">Лёгкий</button>
+                        <button data-diff="normal" class="active">Нормальный</button>
+                        <button data-diff="hard">Сложный</button>
+                    </div>
+                </div>
+
+                <div class="menu-group">
+                    <span class="menu-label">Оформление</span>
+                    <div class="btn-group" id="theme-btns">
+                        <button data-theme="space" class="active">Космос</button>
+                        <button data-theme="neon">Неон</button>
+                        <button data-theme="retro">Ретро</button>
+                    </div>
+                </div>
+
+                <div class="legend">
+                    <span>⭐ Звезда (+1)</span>
+                    <span>💎 Бонус (+3 и шире щит)</span>
+                    <span>💣 Бомба (-1 жизнь)</span>
+                </div>
+
+                <div class="touch-hint">Управление: свайп пальцем по экрану, мышь или стрелки</div>
+
+                <button class="start-btn" id="start-btn">Играть</button>
+            </div>
+
+            <!-- Экран проигрыша -->
+            <div id="game-over-menu" class="overlay hidden">
+                <h1 style="color: #ff5555;">Игра окончена</h1>
+                <p style="font-size: 20px; margin: 10px 0;">Ваш счёт: <strong id="final-score">0</strong></p>
+                <div class="btn-group" style="width: 100%; max-width: 300px; margin-top: 12px;">
+                    <button class="start-btn" id="restart-btn" style="margin-top: 0;">Ещё раз</button>
+                    <button id="to-menu-btn">В меню</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreEl = document.getElementById('score');
+        const highScoreEl = document.getElementById('highScore');
+        const livesEl = document.getElementById('lives');
+        const mainMenu = document.getElementById('main-menu');
+        const gameOverMenu = document.getElementById('game-over-menu');
+        const finalScoreEl = document.getElementById('final-score');
+
+        const themes = {
+            space: {
+                bg: '#121212', canvas: '#1e1e2e', border: '#44475a',
+                text: '#ffffff', accent: '#50fa7b', panel: 'rgba(30, 30, 46, 0.96)',
+                player: '#50fa7b', star: '#f1fa8c', bonus: '#8be9fd', bomb: '#ff5555'
+            },
+            neon: {
+                bg: '#090014', canvas: '#140028', border: '#ff007f',
+                text: '#00f3ff', accent: '#ff007f', panel: 'rgba(20, 0, 40, 0.96)',
+                player: '#00f3ff', star: '#ffe600', bonus: '#ff007f', bomb: '#ff2a00'
+            },
+            retro: {
+                bg: '#0a140a', canvas: '#112211', border: '#33ff33',
+                text: '#33ff33', accent: '#33ff33', panel: 'rgba(17, 34, 17, 0.96)',
+                player: '#33ff33', star: '#aaffaa', bonus: '#ffffff', bomb: '#ff4444'
+            }
+        };
+
+        const difficulties = {
+            easy: { lives: 5, speed: 2.5, widthRatio: 0.24, spawnRate: 85, accel: 0.05 },
+            normal: { lives: 3, speed: 3.8, widthRatio: 0.19, spawnRate: 62, accel: 0.1 },
+            hard: { lives: 2, speed: 5.4, widthRatio: 0.14, spawnRate: 44, accel: 0.15 }
+        };
+
+        let currentTheme = 'space';
+        let currentDiff = 'normal';
+        let score = 0;
+        let highScore = localStorage.getItem('starCatcherHighScore') || 0;
+        let lives = 3;
+        let isPlaying = false;
+        let frameCount = 0;
+        let items = [];
+        let particles = [];
+        let bonusTimer = 0;
+
+        highScoreEl.textContent = highScore;
+
+        const player = {
+            x: 0,
+            y: 0,
+            baseWidth: 85,
+            width: 85,
+            height: 16,
+            speed: 8,
+            dx: 0
+        };
+
+        // Динамическая подстройка разрешения Canvas под экран
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            // Нулевой размер бывает в момент зума и при скрытой вкладке. Записать его в
+            // canvas.width нельзя: холст станет нулевым, платформа уедет в минус, и игра
+            // будет выглядеть сломанной. Ничего не делаем — следующий вызов придёт.
+            if (rect.width < 1 || rect.height < 1) return;
+
+            const prevWidth = canvas.width || rect.width;
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            const diff = difficulties[currentDiff];
+            player.baseWidth = Math.max(55, canvas.width * diff.widthRatio);
+            player.width = bonusTimer > 0 ? player.baseWidth * 1.45 : player.baseWidth;
+            player.y = canvas.height - 34;
+
+            if (prevWidth > 0) {
+                player.x = (player.x / prevWidth) * canvas.width;
+            } else {
+                player.x = canvas.width / 2 - player.width / 2;
+            }
+            clampPlayer();
+        }
+
+        function clampPlayer() {
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        // Зум и прокрутка увеличенной страницы окна не меняют, поэтому обычного resize
+        // мало: на них отвечает visualViewport. Без этого после щипка холст оставался
+        // прежнего размера, а выглядел другим.
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', resizeCanvas);
+        }
+        resizeCanvas();
+
+        function applyTheme(themeKey) {
+            currentTheme = themeKey;
+            const t = themes[themeKey];
+            document.documentElement.style.setProperty('--bg-color', t.bg);
+            document.documentElement.style.setProperty('--canvas-bg', t.canvas);
+            document.documentElement.style.setProperty('--border-color', t.border);
+            document.documentElement.style.setProperty('--text-color', t.text);
+            document.documentElement.style.setProperty('--accent-color', t.accent);
+            document.documentElement.style.setProperty('--panel-bg', t.panel);
+        }
+
+        document.querySelectorAll('#difficulty-btns button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#difficulty-btns button').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDiff = btn.dataset.diff;
+                resizeCanvas();
+            });
+        });
+
+        document.querySelectorAll('#theme-btns button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#theme-btns button').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                applyTheme(btn.dataset.theme);
+            });
+        });
+
+        // Клавиатура
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') player.dx = player.speed;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') player.dx = -player.speed;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (['ArrowRight', 'd', 'D', 'ArrowLeft', 'a', 'A'].includes(e.key)) {
+                player.dx = 0;
+            }
+        });
+
+        // Мышь
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isPlaying) return;
+            const rect = canvas.getBoundingClientRect();
+            player.x = e.clientX - rect.left - player.width / 2;
+            clampPlayer();
+        });
+
+        // Относительное свайп-управление для телефона (палец не закрывает платформу).
+        //
+        // Слушаем ВЕСЬ документ, а не только холст. После зума (на iOS щипок работает
+        // даже при user-scalable=no) видимая часть страницы меньше самой страницы, и палец
+        // легко оказывается там, где холста нет, — вне его события не приходили вовсе, и
+        // управление «пропадало». Игре же всё равно, где начался свайп: она берёт только
+        // смещение пальца.
+        let isTouching = false;
+        let lastTouchX = 0;
+
+        // Множитель зума: при увеличении в S раз палец проходит по экрану в S раз меньше
+        // пикселей разметки, и без поправки платформа ползала бы медленнее. visualViewport
+        // есть не везде — тогда остаётся единица, то есть прежнее поведение.
+        function zoomScale() {
+            if (window.visualViewport && window.visualViewport.scale > 0) {
+                return window.visualViewport.scale;
+            }
+            return 1;
+        }
+
+        document.addEventListener('touchstart', (e) => {
+            if (!isPlaying) return;
+            // Щипок начался — управление отдаём браузеру (см. touchmove).
+            if (e.touches.length > 1) {
+                isTouching = false;
+                return;
+            }
+            if (e.touches.length > 0) {
+                isTouching = true;
+                lastTouchX = e.touches[0].clientX;
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isPlaying || !isTouching) return;
+
+            // Два пальца — это щипок-зум, а не управление: ничего не двигаем и не
+            // запрещаем, пусть браузер приближает. Иначе зум во время игры был бы
+            // невозможен, а владелец как раз приближает.
+            if (e.touches.length > 1) {
+                isTouching = false;
+                return;
+            }
+
+            // preventDefault только во время игры и только у движения одним пальцем: так
+            // страница не прокручивается под пальцем, но прокрутка меню остаётся живой.
+            if (e.cancelable) e.preventDefault();
+            if (e.touches.length > 0) {
+                const currentTouchX = e.touches[0].clientX;
+                const deltaX = (currentTouchX - lastTouchX) * zoomScale();
+                // Коэффициент 1.15 делает свайп чуть отзывчивее на узких экранах
+                player.x += deltaX * 1.15;
+                clampPlayer();
+                lastTouchX = currentTouchX;
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchend', () => {
+            isTouching = false;
+        });
+
+        document.addEventListener('touchcancel', () => {
+            isTouching = false;
+        });
+
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 12; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    life: 25,
+                    color: color
+                });
+            }
+        }
+
+        function spawnItem() {
+            const diff = difficulties[currentDiff];
+            const rand = Math.random();
+            let type = 'star';
+
+            if (rand > 0.88) {
+                type = 'bonus';
+            } else if (rand > 0.68) {
+                type = 'bomb';
+            }
+
+            const radius = type === 'bonus' ? 13 : 11;
+            const heightScale = canvas.height / 450;
+
+            items.push({
+                x: Math.random() * (canvas.width - radius * 3) + radius * 1.5,
+                y: -15,
+                radius: radius,
+                speed: (diff.speed + (score * diff.accel * 0.2)) * heightScale,
+                type: type
+            });
+        }
+
+        function startGame() {
+            resizeCanvas();
+            const diff = difficulties[currentDiff];
+            score = 0;
+            lives = diff.lives;
+            player.baseWidth = Math.max(55, canvas.width * diff.widthRatio);
+            player.width = player.baseWidth;
+            player.x = canvas.width / 2 - player.width / 2;
+            items = [];
+            particles = [];
+            bonusTimer = 0;
+            frameCount = 0;
+
+            scoreEl.textContent = score;
+            livesEl.textContent = lives;
+
+            mainMenu.classList.add('hidden');
+            gameOverMenu.classList.add('hidden');
+            isPlaying = true;
+        }
+
+        function endGame() {
+            isPlaying = false;
+            isTouching = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('starCatcherHighScore', highScore);
+                highScoreEl.textContent = highScore;
+            }
+            finalScoreEl.textContent = score;
+            gameOverMenu.classList.remove('hidden');
+        }
+
+        function update() {
+            if (!isPlaying) return;
+
+            frameCount++;
+            const diff = difficulties[currentDiff];
+
+            if (frameCount % diff.spawnRate === 0) {
+                spawnItem();
+            }
+
+            if (bonusTimer > 0) {
+                bonusTimer--;
+                player.width = player.baseWidth * 1.45;
+            } else {
+                player.width = player.baseWidth;
+            }
+
+            player.x += player.dx;
+            clampPlayer();
+
+            const t = themes[currentTheme];
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += item.speed;
+
+                if (item.y + item.radius >= player.y &&
+                    item.y - item.radius <= player.y + player.height &&
+                    item.x + item.radius * 0.5 >= player.x &&
+                    item.x - item.radius * 0.5 <= player.x + player.width) {
+
+                    if (item.type === 'star') {
+                        score += 1;
+                        createParticles(item.x, item.y, t.star);
+                    } else if (item.type === 'bonus') {
+                        score += 3;
+                        bonusTimer = 300;
+                        createParticles(item.x, item.y, t.bonus);
+                    } else if (item.type === 'bomb') {
+                        lives -= 1;
+                        createParticles(item.x, item.y, t.bomb);
+                    }
+
+                    scoreEl.textContent = score;
+                    livesEl.textContent = lives;
+                    items.splice(i, 1);
+
+                    if (lives <= 0) {
+                        endGame();
+                        return;
+                    }
+                    continue;
+                }
+
+                if (item.y - item.radius > canvas.height) {
+                    if (item.type === 'star') {
+                        lives -= 1;
+                        livesEl.textContent = lives;
+                        if (lives <= 0) {
+                            endGame();
+                            return;
+                        }
+                    }
+                    items.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const t = themes[currentTheme];
+
+            // Платформа
+            ctx.fillStyle = bonusTimer > 0 ? t.bonus : t.player;
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(player.x, player.y, player.width, player.height, 8);
+            } else {
+                ctx.rect(player.x, player.y, player.width, player.height);
+            }
+            ctx.fill();
+
+            // Визуальная полоска-подсказка для свайпа внизу экрана
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.fillRect(20, canvas.height - 10, canvas.width - 40, 3);
+
+            // Объекты
+            items.forEach(item => {
+                ctx.beginPath();
+                if (item.type === 'star') {
+                    ctx.fillStyle = t.star;
+                    ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+                } else if (item.type === 'bonus') {
+                    ctx.fillStyle = t.bonus;
+                    ctx.moveTo(item.x, item.y - item.radius);
+                    ctx.lineTo(item.x + item.radius, item.y);
+                    ctx.lineTo(item.x, item.y + item.radius);
+                    ctx.lineTo(item.x - item.radius, item.y);
+                } else if (item.type === 'bomb') {
+                    ctx.fillStyle = t.bomb;
+                    ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.closePath();
+            });
+
+            // Частицы
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 25;
+                ctx.fillRect(p.x, p.y, 4, 4);
+                ctx.globalAlpha = 1;
+            });
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('to-menu-btn').addEventListener('click', () => {
+            gameOverMenu.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+        });
+
+        loop();
+    </script>
+</body>
+</html>

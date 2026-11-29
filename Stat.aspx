@@ -1,0 +1,1295 @@
+﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Stat.aspx.vb" Inherits="StatPage" %>
+<%@ Import Namespace="HotelsApp" %>
+
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Статистика заказов</title>
+    <%-- Служебная страница: в индексе ей делать нечего, да и открывается она с одного
+         адреса. Счётчиков на странице нет намеренно — ни Метрики, ни GA. --%>
+    <meta name="robots" content="noindex, nofollow" />
+    <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 1.5rem;
+            background: #f8fafc;
+            color: #0f172a;
+            font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        }
+        h1 { font-size: 1.375rem; margin: 0 0 1rem; }
+        h2 { font-size: 1rem; margin: 2rem 0 .625rem; color: #334155; }
+        h3 { font-size: .9375rem; margin: 1.5rem 0 .5rem; color: #334155; }
+        .wrap { max-width: 1200px; margin: 0 auto; }
+        .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; }
+        .bar label { display: flex; flex-direction: column; gap: .25rem; font-size: .8125rem; color: #64748b; }
+        .bar input, .bar select {
+            padding: .4375rem .625rem; border: 1px solid #cbd5e1; border-radius: .5rem;
+            font-size: .9375rem; background: #fff;
+        }
+        .bar button {
+            padding: .5rem 1rem; border: 0; border-radius: .5rem;
+            background: #2563eb; color: #fff; font-size: .9375rem; font-weight: 600; cursor: pointer;
+        }
+        .quick { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .quick a {
+            padding: .3125rem .625rem; border: 1px solid #e2e8f0; border-radius: 999px;
+            background: #fff; color: #334155; text-decoration: none; font-size: .8125rem;
+        }
+        .quick a:hover { border-color: #94a3b8; }
+        .quick a.cur { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 600; }
+        .tabs { display: flex; gap: .375rem; flex-wrap: wrap; margin: 0 0 1.25rem; }
+        .tabs a {
+            padding: .375rem .6875rem; border: 1px solid #e2e8f0; border-radius: .5rem;
+            background: #fff; color: #334155; text-decoration: none; font-size: .8125rem;
+        }
+        .tabs a:hover { border-color: #94a3b8; }
+        .tabs a.cur { background: #0f172a; color: #fff; border-color: #0f172a; font-weight: 600; }
+        .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
+        .pager a, .pager span.cur {
+            padding: .3125rem .625rem; border: 1px solid #e2e8f0; border-radius: .5rem;
+            background: #fff; color: #334155; text-decoration: none; font-size: .8125rem;
+        }
+        .pager a:hover { border-color: #94a3b8; }
+        .pager span.cur { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+        .pager form { display: flex; align-items: center; gap: .375rem; margin-left: auto; }
+        .pager input {
+            padding: .3125rem .5rem; border: 1px solid #cbd5e1; border-radius: .375rem;
+            font-size: .8125rem; width: 5rem;
+        }
+        .pager button {
+            padding: .3125rem .75rem; border: 0; border-radius: .375rem;
+            background: #2563eb; color: #fff; font-size: .8125rem; cursor: pointer;
+        }
+        .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }
+        .tile { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; padding: .875rem 1rem; }
+        .tile-label { font-size: .8125rem; color: #64748b; }
+        .tile-value { font-size: 1.5rem; font-weight: 700; margin-top: .25rem; }
+        table { width: 100%; border-collapse: collapse; background: #fff; font-size: .875rem; }
+        th, td { padding: .5rem .625rem; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+        th { background: #f1f5f9; font-size: .8125rem; color: #475569; font-weight: 600; white-space: nowrap; }
+        td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .scroll { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: .75rem; }
+        .note { background: #fffbeb; border: 1px solid #fde68a; border-radius: .625rem; padding: .75rem 1rem; margin-bottom: 1rem; font-size: .875rem; }
+        .error { background: #fef2f2; border: 1px solid #fecaca; border-radius: .625rem; padding: .75rem 1rem; color: #b91c1c; }
+        .empty { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; padding: 1.5rem; color: #64748b; }
+        .muted { color: #64748b; font-size: .8125rem; }
+        .debug {
+            background: #0f172a; color: #e2e8f0; border-radius: .625rem;
+            padding: .875rem 1rem; margin-bottom: 1rem; font-size: .8125rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            overflow-x: auto;
+        }
+        .debug pre { white-space: pre-wrap; word-break: break-all; margin: .5rem 0 0; }
+        .conversion-chart { margin: 1rem 0 .5rem; background: #fff; }
+        .conversion-chart svg { display: block; }
+        .conversion-details { margin-top: 1rem; }
+        .conversion-details summary { margin-bottom: .625rem; color: #2563eb; cursor: pointer; font-size: .875rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <%-- Два раздела на одной странице: заказы партнёрской программы и логи самого
+         сервера. Источники разные и вопросы разные, поэтому переключателем, а не вперемешку:
+         заказы отвечают "сколько заработали", логи — "кто и как ходил по сайту". --%>
+    <div class="quick" style="margin-bottom:1rem">
+        <a href="/stat" style="<%= If(IsLogsView() OrElse IsMembersView() OrElse IsWebmasterView(), "", "background:#2563eb;color:#fff;border-color:#2563eb") %>">Заказы</a>
+        <a href="/stat?view=logs" style="<%= If(IsLogsView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Логи сервера</a>
+        <%-- Третий раздел этой же страницы: учётные записи посетителей. Отдельной
+             страницей не делал — список короткий, свой доступ ему не нужен, а права на
+             эту страницу уже проверены выше. --%>
+        <a href="/stat?view=members" style="<%= If(IsMembersView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Посетители</a>
+        <%-- Четвёртый раздел этой же страницы: карты сайта глазами Яндекса. Тоже служебный,
+             и доступ у него тот же, что у всей страницы. --%>
+        <a href="/stat?view=webmaster" style="<%= If(IsWebmasterView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Вебмастер</a>
+        <%-- Третий раздел живёт отдельной страницей, а не вкладкой здесь: у него своя
+             таблица в базе, своя листалка и свой список допущенных адресов. --%>
+        <a href="/clicks">Клики по карточкам</a>
+        <a href="/charts">Графики</a>
+        <%-- Чат с моделью. Тоже отдельная страница и тоже только для владельца; ссылка
+             здесь затем, чтобы адрес не приходилось помнить. --%>
+        <a href="/chat">Чат</a>
+    </div>
+
+    <% If IsWebmasterView() Then %>
+
+    <h1>Карты сайта в Яндекс Вебмастере</h1>
+
+    <%-- Три ручки API v4, и все три нужны: в адресе карт сайта стоят два номера, а взять
+         их больше негде — только у самого Вебмастера.
+
+           GET /v4/user/                                  — кто мы с этим токеном
+           GET /v4/user/{user-id}/hosts/                   — какие сайты за нами
+           GET /v4/user/{user-id}/hosts/{host-id}/sitemaps — карты сайта (parent_id, limit, from)
+
+         Рядом, в тот же раздел, легла и четвёртая ручка — сколько наших страниц держит
+         поиск и как это число менялось:
+
+           GET /v4/user/{user-id}/hosts/{host-id}/search-urls/in-search/history
+               ? [date_from] & [date_to]
+
+         Запрос уходит только по кнопке: это поход на чужой сервер, и делать его при каждом
+         открытии служебной страницы незачем. Разбор ответа — без выдуманных имён полей:
+         таблица показывает ровно те поля, которые в ответе есть, а ниже лежит ответ
+         целиком (см. YandexWebmaster). --%>
+    <div class="quick">
+        <a href="<%= H(WebmasterLink("user")) %>" class="<%= If(WebmasterStep = "user", "cur", "") %>">Кто я</a>
+        <a href="<%= H(WebmasterLink("hosts")) %>" class="<%= If(WebmasterStep = "hosts", "cur", "") %>">Сайты</a>
+        <a href="<%= H(WebmasterLink("sitemaps")) %>" class="<%= If(WebmasterStep = "sitemaps", "cur", "") %>">Карты сайта</a>
+        <a href="<%= H(WebmasterLink("insearch")) %>" class="<%= If(WebmasterStep = "insearch", "cur", "") %>">Страницы в поиске</a>
+    </div>
+
+    <%-- Номера и необязательные параметры — полями, а не только ссылками: номер из ответа
+         иногда приходится перенести руками (имя поля в ответе мы не угадываем). --%>
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="view" value="webmaster" />
+        <input type="hidden" name="wm" value="sitemaps" />
+        <label>user-id
+            <input type="text" name="uid" value="<%= H(WebmasterUserId) %>" style="width:12rem" />
+        </label>
+        <label>host-id
+            <input type="text" name="hid" value="<%= H(WebmasterHostId) %>" style="width:16rem" />
+        </label>
+        <label>parent_id
+            <input type="text" name="parent" value="<%= H(WebmasterParentId) %>" style="width:12rem" />
+        </label>
+        <label>limit
+            <input type="number" name="wmlimit" min="1" max="1000" value="<%= If(WebmasterLimit > 0, PlainNumber(WebmasterLimit), "") %>" />
+        </label>
+        <label>from
+            <input type="text" name="wmfrom" value="<%= H(WebmasterFrom) %>" style="width:12rem" />
+        </label>
+        <button type="submit">Спросить карты сайта</button>
+    </form>
+
+    <%-- Период для ручки «сколько страниц в поиске»:
+         GET /v4/user/{user-id}/hosts/{host-id}/search-urls/in-search/history
+             ? [date_from] & [date_to]
+
+         Поля текстовые, а не type="date", и это нарочно: в описании ручки сказано
+         «datetime» без образца, и подсовывать ей свой вид записи мы не станем. Что
+         написано, то и уедет; не тот вид — Яндекс скажет это сам, и его ответ виден
+         ниже целиком. Номера user-id и host-id берутся из формы выше, поэтому они тут
+         скрытыми полями. --%>
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="view" value="webmaster" />
+        <input type="hidden" name="wm" value="insearch" />
+        <input type="hidden" name="uid" value="<%= H(WebmasterUserId) %>" />
+        <input type="hidden" name="hid" value="<%= H(WebmasterHostId) %>" />
+        <label>date_from
+            <input type="text" name="df" value="<%= H(WebmasterDateFrom) %>" style="width:14rem" />
+        </label>
+        <label>date_to
+            <input type="text" name="dt" value="<%= H(WebmasterDateTo) %>" style="width:14rem" />
+        </label>
+        <button type="submit">Спросить страницы в поиске</button>
+    </form>
+
+    <% If Not WebmasterConfigured() Then %>
+    <div class="note">
+        Токена Вебмастера в web.config нет, поэтому спрашивать нечем. Ключ называется
+        <b><%= H(WebmasterTokenName()) %></b> и он ОТДЕЛЬНЫЙ: партнёрский
+        YandexTravelOAuthToken выдан приложению Travel и к Вебмастеру отношения не имеет.
+        Токен с правом webmaster:hostinfo получается на oauth.yandex.ru, а в web.config его
+        впишете вы сами — appSettings там зашифрованы, и в переписку ключи не носим.
+    </div>
+    <% End If %>
+
+    <% If WebmasterError <> "" Then %>
+    <div class="error"><%= H(WebmasterError) %></div>
+    <% End If %>
+
+    <% If WebmasterRequestUrl <> "" Then %>
+    <div class="muted" style="margin-bottom:.75rem">
+        Запрос: <%= H(WebmasterRequestUrl) %><br />
+        Ответ: <%= If(WebmasterStatus > 0, PlainNumber(WebmasterStatus), "до сервера не дошло") %>
+    </div>
+    <% End If %>
+
+    <%-- Таблица ответа. Столбцы названы так, как их назвал сам API: имён полей мы не
+         придумываем, пока не увидели настоящий ответ. --%>
+    <% If WebmasterRows IsNot Nothing Then %>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th class="num">№</th>
+                <% For Each column As String In WebmasterRows.Columns %>
+                <th><%= H(column) %></th>
+                <% Next %>
+            </tr>
+            <% Dim wmIndex As Integer = 0 %>
+            <% For Each wmRow As Dictionary(Of String, String) In WebmasterRows.Rows %>
+            <% wmIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(wmIndex) %></td>
+                <% For Each column As String In WebmasterRows.Columns %>
+                <td><%= H(WebmasterCell(wmRow, column)) %></td>
+                <% Next %>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <%-- Ответ целиком. Он здесь главный, а не для красоты: пока имена полей не подтверждены
+         настоящим ответом, правда — вот она. --%>
+    <% If WebmasterRaw <> "" Then %>
+    <div class="debug" style="margin-top:1rem">
+        Ответ Вебмастера целиком
+        <pre><%= H(WebmasterPretty()) %></pre>
+    </div>
+    <% End If %>
+
+    <% ElseIf IsMembersView() Then %>
+
+    <h1>Посетители</h1>
+
+    <%-- Учётные записи сайта: та же таблица, с которой работают регистрация и вход
+         (App_Code/Accounts.vb). Колонки здесь ровно те, которые читает она, — ни одной
+         придуманной: схему этой таблицы делали не мы, и проверить догадку о ней можно
+         только на /register?diag=1.
+
+         Порядок строк — по почте. Даты регистрации в этой таблице нет вовсе, а ключ в ней
+         Guid строкой, и «новые сверху» получились бы случайным порядком с видом
+         осмысленного. Когда человек последний раз что-то делал, видно в столбце
+         «последний след»: он считается по нашим таблицам, где время есть. --%>
+    <% If ErrorMessage <> "" Then %>
+    <div class="error"><%= H(ErrorMessage) %></div>
+    <% Else %>
+
+    <div class="tiles" style="margin-bottom:1rem">
+        <div class="tile">
+            <div class="tile-label">Всего записей</div>
+            <div class="tile-value"><%= N(TotalRows) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Почта подтверждена</div>
+            <div class="tile-value"><%= N(MembersConfirmed) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Вход через Яндекс</div>
+            <div class="tile-value"><%= N(MembersWithExternal) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">С избранным</div>
+            <div class="tile-value"><%= N(MembersWithFavorites) %></div>
+        </div>
+    </div>
+
+    <% If TotalRows = 0 Then %>
+    <div class="empty">Учётных записей пока нет.</div>
+    <% Else %>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th class="num">№</th>
+                <th>Почта</th>
+                <th>Логин</th>
+                <th>Почта подтверждена</th>
+                <th>Вход извне</th>
+                <th class="num">Избранное</th>
+                <th class="num">Вопросы помощнику</th>
+                <th>Последний след, МСК</th>
+                <th>Запрет входа</th>
+            </tr>
+            <% Dim memberIndex As Integer = 0 %>
+            <% For Each person As MemberRow In Members %>
+            <% memberIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + memberIndex) %></td>
+                <td><%= H(person.Email) %></td>
+                <%-- Логин показывается только когда он не повторяет почту: в стандартной
+                     схеме Identity туда кладут ту же почту, и столбец был бы из одних
+                     повторов. --%>
+                <td><%= H(If(String.Equals(person.UserName, person.Email, StringComparison.OrdinalIgnoreCase), "", person.UserName)) %></td>
+                <td><%= If(person.EmailConfirmed, "да", "нет") %></td>
+                <td><%= H(person.ExternalProvider) %></td>
+                <td class="num"><%= N(person.FavoritesCount) %></td>
+                <td class="num"><%= N(person.ChatCount) %></td>
+                <td><%= H(MemberMoment(person.LastSeenUtc)) %></td>
+                <td><%= H(person.LockedUntil) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <%-- Чего недосчитали. Таблицы избранного, вопросов помощнику и внешних входов
+         накатываются отдельно и могут не существовать; тогда свои столбцы пусты, и
+         показывать нули как правду нельзя. --%>
+    <% If MembersMissing.Count > 0 Then %>
+    <div class="note" style="margin-top:1rem">
+        Часть столбцов не посчитана — не прочиталась таблица:
+        <% For Each missing As String In MembersMissing %>
+        <div class="muted"><%= H(missing) %></div>
+        <% Next %>
+    </div>
+    <% End If %>
+
+    <%-- Листалка раздела. Своя, а не общая с логами и заказами: там в скрытых полях сутки,
+         код ответа и период, а здесь только номер страницы. --%>
+    <% If TotalRows > RowsPerPage Then %>
+    <div class="pager">
+        <% If PageNumber > 1 Then %>
+        <a href="<%= PageLink(1) %>">&laquo; В начало</a>
+        <a href="<%= PageLink(PageNumber - 1) %>">&larr; Назад</a>
+        <% End If %>
+
+        <span class="cur"><%= N(PageNumber) %></span>
+        <span class="muted">из <%= N(TotalPages) %>, записей <%= N(TotalRows) %></span>
+
+        <% If PageNumber < TotalPages Then %>
+        <a href="<%= PageLink(PageNumber + 1) %>">Вперёд &rarr;</a>
+        <a href="<%= PageLink(TotalPages) %>">В конец &raquo;</a>
+        <% End If %>
+
+        <form method="get" action="/stat">
+            <input type="hidden" name="view" value="members" />
+            <label class="muted" for="pm">Страница</label>
+            <input type="number" id="pm" name="p" min="1" max="<%= PlainNumber(TotalPages) %>" value="<%= PlainNumber(PageNumber) %>" />
+            <button type="submit">Открыть</button>
+        </form>
+    </div>
+    <% End If %>
+
+    <% End If %>
+
+    <% ElseIf IsLogsView() Then %>
+
+    <h1>Логи IIS</h1>
+
+    <%-- Навигация по таблицам. Показывается ОДНА выбранная, а не все подряд: таблиц
+         шестнадцать, вместе они занимали несколько экранов, и до нижних просто не
+         доходили. Список вкладок и проверка ?t= берутся из одного места (TableTabs). --%>
+    <div class="tabs">
+        <% For Each tab As StatTab In TableTabs() %>
+        <a href="<%= TabLink(tab.Key) %>" class="<%= If(IsTable(tab.Key), "cur", "") %>"><%= H(tab.Title) %></a>
+        <% Next %>
+    </div>
+
+    <%-- Форма суток и отбор по коду не показываются только на таблице "кто ходит сейчас":
+         у неё своё окно — последний час, — и сутки с кодом к ней не относятся. --%>
+    <% If Not IsTable("now") Then %>
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="view" value="logs" />
+        <input type="hidden" name="t" value="<%= H(TableKey) %>" />
+        <% If StatusFilter <> "" Then %><input type="hidden" name="st" value="<%= H(StatusFilter) %>" /><% End If %>
+        <label>Сутки (UTC)
+            <input type="date" name="day" value="<%= H(LogDayUtc.ToString("yyyy-MM-dd")) %>" />
+        </label>
+        <label>Дней подряд
+            <input type="number" name="days" min="1" max="31" value="<%= N(LogDaysBack) %>" />
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:.375rem">
+            <input type="checkbox" name="static" value="1" <%= If(LogWithStatic, "checked", "") %> />
+            со статикой
+        </label>
+        <button type="submit">Показать</button>
+    </form>
+
+    <div class="quick">
+        <a href="<%= H(LogDayUrl(1, 1)) %>">Вчера</a>
+        <a href="<%= H(LogDayUrl(0, 1)) %>">Сегодня</a>
+        <a href="<%= H(LogDayUrl(1, 7)) %>">7 дней</a>
+        <a href="<%= H(LogDayUrl(1, 30)) %>">30 дней</a>
+    </div>
+
+    <%-- Отбор по коду ответа. Действует на ВЕСЬ свод, а не только на показанную таблицу:
+         строки лога отбираются при разборе, поэтому и плитки считают их же. --%>
+    <div class="quick">
+        <span class="muted" style="align-self:center;margin-right:.25rem">Код ответа:</span>
+        <a href="<%= StatusLink("") %>" class="<%= If(StatusFilter = "", "cur", "") %>">все</a>
+        <% For Each code As String In StatusChoices %>
+        <a href="<%= StatusLink(code) %>" class="<%= If(StatusFilter = code, "cur", "") %>"><%= H(code) %></a>
+        <% Next %>
+    </div>
+
+    <% If StatusFilter <> "" Then %>
+    <div class="note">
+        Отбор по коду <b><%= H(StatusFilter) %></b>: в своде учтены только строки лога с
+        этим кодом. Плитки и все таблицы ниже посчитаны по ним же, поэтому числа здесь
+        меньше, чем без отбора, — это не потеря данных, а именно отбор.
+    </div>
+    <% End If %>
+    <% End If %>
+
+    <%-- Кто ходит прямо сейчас. Таблица стоит первой намеренно: всё остальное на этой
+         странице — про прошедшие сутки, а этот вопрос задают, когда что-то происходит
+         сейчас, и ответ нужен сразу, без выбора дат.
+
+         Отбор узкий, по просьбе владельца: только страницы (адрес без точки, то есть ни
+         картинок, ни .aspx, ни .ashx), без /online, только успешные ответы 200, без своего
+         адреса и без известных поисковых роботов. Остаются живые посетители вперемешку с
+         чужими обходчиками — и сразу видно, кто берёт десятки страниц за час.
+
+         Свой срок кэша, две минуты: общий свод логов живёт полчаса, и к концу этого
+         получаса таблица "за час" показывала бы позапрошлый час. --%>
+    <% If IsTable("now") Then %>
+    <h2 style="margin-top:0">Кто ходит прямо сейчас</h2>
+    <% If HourStats Is Nothing OrElse HourStats.ErrorText <> "" Then %>
+    <div class="error"><%= H(If(HourStats Is Nothing, "Свод за час не построен.", HourStats.ErrorText)) %></div>
+    <% Else %>
+    <p class="muted">
+        Окно: <%= H(HourMoment(HourStats.FromUtc)) %>–<%= H(HourMoment(HourStats.ToUtc)) %> UTC.
+        Страниц за час: <%= N(HourStats.Hits) %>, адресов: <%= N(HourStats.Clients.Count) %>.
+        Считаются только страницы без расширения и с ответом 200; свой адрес, раздел /online
+        и роботы Яндекса, Google, Bing и Apple не учитываются. Пересчитывается раз в две
+        минуты.
+    </p>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Адрес</th>
+                <th class="num">Страниц за час</th>
+                <th>Последний раз (UTC)</th>
+                <th>Последняя страница</th>
+                <th>Агент</th>
+            </tr>
+            <% For Each row As IisHourClient In Slice(Of IisHourClient)(HourStats.Clients) %>
+            <tr>
+                <td><%= H(row.Ip) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td><%= H(row.SeenAt) %></td>
+                <td><%= H(row.LastPage) %></td>
+                <td><%= H(row.LastAgent) %></td>
+            </tr>
+            <% Next %>
+            <% If HourStats.Clients.Count = 0 Then %>
+            <tr><td colspan="5" class="muted">За последний час страниц не брали.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <% End If %>
+    <% End If %>
+
+    <% If LogStats Is Nothing OrElse Not String.IsNullOrEmpty(LogStats.ErrorText) Then %>
+    <div class="error"><%= H(If(LogStats Is Nothing, "Логи не прочитаны.", LogStats.ErrorText)) %></div>
+    <% Else %>
+
+    <% If IsTable("summary") Then %>
+    <h2 style="margin-top:0">Свод за сутки</h2>
+    <div class="tiles">
+        <div class="tile">
+            <div class="tile-label">Запросов учтено</div>
+            <div class="tile-value"><%= N(LogStats.Counted) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Люди</div>
+            <div class="tile-value"><%= N(LogStats.HumanHits) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Боты</div>
+            <div class="tile-value"><%= N(LogStats.BotHits) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Агент пустой</div>
+            <div class="tile-value"><%= N(LogStats.EmptyAgentHits) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Ошибок сервера (5xx)</div>
+            <div class="tile-value" style="<%= If(LogStats.ServerErrorHits > 0, "color:#b91c1c", "") %>"><%= N(LogStats.ServerErrorHits) %></div>
+        </div>
+    </div>
+
+    <p class="muted">
+        Читали из <%= H(LogStats.UsedRoot) %>.
+        Файлов: <%= N(LogStats.Files.Count) %>, <%= H(Megabytes(LogStats.TotalBytes)) %>;
+        строк прочитано <%= N(LogStats.LinesRead) %><% If LogStats.LinesSkipped > 0 Then %>,
+        пропущено нечитаемых <%= N(LogStats.LinesSkipped) %><% End If %>;
+        разбор занял <%= N(CInt(LogStats.ElapsedMs)) %> мс.
+        <%= If(LogWithStatic, "Статика учтена.", "Статика отброшена.") %>
+        Время в логах по UTC. Свод держится в кэше четверть часа.
+    </p>
+    <% If LogStats.SkippedFolders.Count > 0 Then %>
+    <p class="muted">
+        Пропущены папки без прав на чтение: <%= H(String.Join(", ", LogStats.SkippedFolders)) %>.
+        Обычно это логи FTP рядом с логами сайта — к делу они не относятся. Но если логи
+        сайта лежат именно там, укажите путь настройкой IisLogRoot.
+    </p>
+    <% End If %>
+    <p class="muted">
+        Ухода к партнёру в логе нет и быть не может: клик по карточке уводит человека на
+        travel.yandex.ru или ostrovok.ru напрямую, мимо нашего сервера. Это считают цели
+        Метрики и событие partner_click в GA4.
+    </p>
+    <% End If %>
+
+    <% If IsTable("days") Then %>
+    <h2 style="margin-top:0">Запросы по дням</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Дата</th><th class="num">Запросов</th><th class="num">Доля</th></tr>
+            <% Dim dayIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.ByDay) %>
+            <% dayIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + dayIndex) %></td>
+                <td><%= H(row.Key) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= H(Share(row.Count, LogStats.Counted)) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("status") Then %>
+    <h2 style="margin-top:0">Коды ответа</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Код</th><th class="num">Запросов</th><th class="num">Доля</th></tr>
+            <% Dim statusIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.ByStatus) %>
+            <% statusIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + statusIndex) %></td>
+                <td><%= H(row.Key) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= H(Share(row.Count, LogStats.Counted)) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("errors") Then %>
+    <h2 style="margin-top:0">Ошибки сервера (5xx)</h2>
+    <% If LogStats.ServerErrors.Count = 0 Then %>
+    <div class="empty">За выбранные сутки ошибок сервера не было.</div>
+    <% Else %>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Код</th><th>Адрес</th><th class="num">Раз</th><th class="num">Разных IP</th>
+                <th>Последний случай (UTC)</th><th>IP</th><th>Агент</th>
+            </tr>
+            <% For Each row As IisErrorPage In Slice(Of IisErrorPage)(LogStats.ServerErrors) %>
+            <tr>
+                <td><%= H(row.Code) %></td>
+                <td><%= H(row.Url) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= N(row.DistinctIpCount) %></td>
+                <td><%= H(row.LastSeenUtc) %></td>
+                <td><%= H(row.LastIp) %></td>
+                <td><%= H(row.LastAgent) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <p class="muted">
+        Это единственные ошибки на странице, которые всегда наши: 404 бывают от чужих
+        сканеров, а 500 выдаёт сам сайт. Адрес показан со строкой запроса — у 500 она часто
+        и есть причина, а без неё случай не повторить. Время последнего случая помогает
+        связать ошибку с выкладкой или накатыванием процедуры.
+    </p>
+    <p class="muted">
+        IP и агент — от ПОСЛЕДНЕГО случая, того самого, время которого рядом. Колонка
+        «Разных IP» отличает две разные истории: ошибки с одного адреса — это обходчик
+        долбится в одно место, с нескольких — ломается у живых людей.
+    </p>
+    <% End If %>
+    <% End If %>
+
+    <% If IsTable("slow") Then %>
+    <h2 style="margin-top:0">Самые медленные адреса</h2>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Адрес</th><th class="num">Медиана, мс</th><th class="num">95%, мс</th>
+                <th class="num">Максимум, мс</th><th class="num">Запросов</th>
+            </tr>
+            <% For Each row As IisSlowPage In Slice(Of IisSlowPage)(LogStats.SlowPages) %>
+            <tr>
+                <td><%= H(row.Url) %></td>
+                <td class="num"><%= N(row.MedianMs) %></td>
+                <td class="num"><%= N(row.P95Ms) %></td>
+                <td class="num"><%= N(row.MaxMs) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <p class="muted">
+        Сортировка по медиане, а не по максимуму: один случайный выброс не должен выносить
+        страницу наверх. Адреса реже пяти запросов не показываются — медиана по двум
+        значениям не говорит ни о чём.
+    </p>
+    <% End If %>
+
+    <% If IsTable("pages") Then %>
+    <h2 style="margin-top:0">Самые частые адреса</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Адрес</th><th class="num">Запросов</th><th class="num">Доля</th></tr>
+            <% Dim pageIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.TopPages) %>
+            <% pageIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + pageIndex) %></td>
+                <td><%= H(row.Key) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= H(Share(row.Count, LogStats.Counted)) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("bots") Then %>
+    <h2 style="margin-top:0">Боты</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Бот</th><th class="num">Запросов</th><th class="num">Доля ботов</th></tr>
+            <% Dim botIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.Bots) %>
+            <% botIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + botIndex) %></td>
+                <td><%= H(row.Key) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= H(Share(row.Count, LogStats.BotHits)) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("blocked-ips") Then %>
+    <h2 style="margin-top:0">Кого отбили кодом 403</h2>
+    <p class="muted">
+        Разных адресов среди отбитых: <b><%= N(LogStats.BlockedDistinctIps) %></b>.
+        Это и есть главный вопрос по этому своду. Десяток адресов — пара назойливых
+        обходчиков. Тысячи — блокировка по странам из Global.asax, то есть живые люди.
+    </p>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Адрес</th>
+                <th class="num">Запросов</th>
+                <th class="num">Разных агентов</th>
+                <th>Последняя страница</th>
+                <th>Последний агент</th>
+            </tr>
+            <% For Each row As IisBlockedIp In Slice(Of IisBlockedIp)(LogStats.BlockedIps) %>
+            <tr>
+                <td><%= H(row.Ip) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= N(row.DistinctAgentCount) %></td>
+                <td><%= H(row.LastUrl) %></td>
+                <td><%= H(row.LastAgent) %></td>
+            </tr>
+            <% Next %>
+            <% If LogStats.BlockedIps.Count = 0 Then %>
+            <tr><td colspan="5" class="muted">Ни одного отказа 403 за выбранные сутки.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <p class="muted">
+        Столбец «разных агентов» отвечает на вопрос, кого именно отбили. <b>1</b> — живой
+        человек из закрытой страны: браузер у него один. <b>4 и больше</b> — перебор через
+        пул прокси, он меняет User-Agent от запроса к запросу; на этом признаке построено
+        правило в Global.asax, которое такие адреса и закрывает.
+    </p>
+    <% End If %>
+
+    <% If IsTable("blocked-agents") Then %>
+    <h2 style="margin-top:0">Отбитые кодом 403: агенты</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Агент</th><th class="num">Запросов</th></tr>
+            <% Dim agentIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.BlockedAgents) %>
+            <% agentIndex += 1 %>
+            <tr><td class="num"><%= N(RowOffset() + agentIndex) %></td><td><%= H(row.Key) %></td><td class="num"><%= N(row.Count) %></td></tr>
+            <% Next %>
+            <% If LogStats.BlockedAgents.Count = 0 Then %>
+            <tr><td colspan="3" class="muted">Ни одного отказа 403 за выбранные сутки.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <p class="muted">
+        Сюда попадают и Amazonbot из web.config, и блокировка по странам из Global.asax.
+        До этой страницы узнать, сколько они режут, было негде.
+    </p>
+    <% End If %>
+
+    <% If IsTable("blocked-requests") Then %>
+    <h2 style="margin-top:0">Отбитые кодом 403: сами запросы</h2>
+    <p class="muted">
+        Сами запросы, самые свежие сверху. В таблицах выше — сводка: кто и сколько.
+        Здесь — что именно просили, вместе со строкой параметров, которой в сводке нет.
+        А в ней весь смысл: перебор каталога узнаётся ровно по ним —
+        <code>letter</code>, <code>part_area_id</code> и <code>sort</code> во всех
+        сочетаниях. Сохранено последних <%= N(LogStats.BlockedRequests.Count) %>, листаются
+        по <%= N(RowsPerPage) %>.
+    </p>
+    <div class="scroll">
+        <table>
+            <tr><th>Время</th><th>Адрес</th><th>Запрос</th><th>Агент</th></tr>
+            <% For Each row As IisBlockedRequest In Slice(Of IisBlockedRequest)(LogStats.BlockedRequests) %>
+            <tr>
+                <td><%= H(row.SeenAt) %></td>
+                <td><%= H(row.Ip) %></td>
+                <td><%= H(row.Url) %></td>
+                <td><%= H(row.Agent) %></td>
+            </tr>
+            <% Next %>
+            <% If LogStats.BlockedRequests.Count = 0 Then %>
+            <tr><td colspan="4" class="muted">Ни одного отказа 403 за выбранные сутки.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <% End If %>
+
+    <%-- Берут страницы, не берут статику. Главный раздел против парсеров.
+
+         Смысл в одном числе: у живого человека на каждую страницу приходится три-четыре
+         десятка обращений к статике — браузер тянет стили, скрипты, шрифты, картинки
+         гостиниц. У парсера на curl или requests статики НОЛЬ: ему нужен только HTML.
+
+         В отбор попадают адреса, у которых статики меньше, чем страниц, и страниц хотя бы
+         три. Порог грубый намеренно: разница между человеком и парсером тут не в процентах,
+         а на два порядка, и тонкая настройка создала бы ложное ощущение точности.
+
+         Поисковые боты здесь тоже будут, и это нормально: Googlebot и YandexBot статику
+         почти не грузят. Узнать их можно по агенту в последней колонке — трогать их не
+         надо. --%>
+    <% If IsTable("nostatic") Then %>
+    <h2 style="margin-top:0">Берут страницы, не берут статику</h2>
+    <p class="muted">
+        Таких адресов: <%= N(LogStats.NoStaticCount) %><% If LogStats.NoStaticCount > LogStats.NoStaticClients.Count Then %>,
+        показаны первые <%= N(LogStats.NoStaticClients.Count) %><% End If %>.
+        У живого браузера на одну страницу приходится три-четыре десятка обращений к статике;
+        ноль в колонке «на страницу» означает клиента, которому нужен только HTML, — обычно
+        это парсер. Поисковые боты сюда попадают тоже, их видно по агенту.
+        Парсер на настоящем браузере (Puppeteer, Selenium) сюда НЕ попадёт: он грузит всё
+        как человек. И наоборот, вернувшийся посетитель держит стили и шрифты в кэше браузера
+        и заново их не запрашивает — он может оказаться в списке с отношением вроде 0,5.
+        Доверять стоит не самому попаданию, а нулю при десятках страниц; строки отсортированы
+        так, что эти случаи сверху.
+    </p>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Адрес</th>
+                <th class="num">Страниц</th>
+                <th class="num">Статики</th>
+                <th class="num">На страницу</th>
+                <th>Последний раз (UTC)</th>
+                <th>Последняя страница</th>
+                <th>Агент</th>
+            </tr>
+            <% For Each row As IisClientProfile In Slice(Of IisClientProfile)(LogStats.NoStaticClients) %>
+            <tr>
+                <td><%= H(row.Ip) %></td>
+                <td class="num"><%= N(row.PageHits) %></td>
+                <td class="num"><%= N(row.StaticHits) %></td>
+                <td class="num"><%= H(Ratio(row.StaticPerPage)) %></td>
+                <td><%= H(row.SeenAt) %></td>
+                <td><%= H(row.LastPage) %></td>
+                <td><%= H(row.LastAgent) %></td>
+            </tr>
+            <% Next %>
+            <% If LogStats.NoStaticClients.Count = 0 Then %>
+            <tr><td colspan="7" class="muted">Таких адресов за выбранные сутки нет.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <% End If %>
+
+    <%-- Клиенты без JavaScript. Считаются по обращениям к px.gif — невидимой картинке,
+         которая стоит в блоке noscript общего футера (см. Footer.ascx). Содержимое noscript
+         браузер грузит только при выключенном JS, поэтому каждое обращение сюда — клиент,
+         который скрипты не исполняет.
+
+         Чего таблица НЕ показывает, и это важнее того, что показывает: простого скрипта на
+         curl здесь не будет. Он заберёт страницу и за картинкой не пойдёт — ему незачем.
+         Так что пустая таблица не значит "обходчиков нет", она значит "нет обходчиков,
+         грузящих картинки". Зато попавший сюда клиент точно не человек с обычным браузером.
+
+         Раздел виден даже при выключенной галочке "со статикой": картинка — статика, но
+         ради неё всё и затевалось. --%>
+    <% If IsTable("nojs") Then %>
+    <h2 style="margin-top:0">Клиенты без JavaScript</h2>
+    <p class="muted">
+        Обращений к пикселю: <%= N(LogStats.PixelHits) %>.
+        Невидимая картинка <code>/px.gif</code> стоит в блоке <code>noscript</code> футера,
+        поэтому её грузят только те, у кого JavaScript выключен или не исполняется.
+        Клиента, который картинки не грузит вовсе (простой скрипт на curl), здесь не будет —
+        его видно наоборот, по запросу страницы без запроса пикселя.
+    </p>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Адрес</th>
+                <th class="num">Обращений</th>
+                <th>Последний раз (UTC)</th>
+                <th>Страница</th>
+                <th>Агент</th>
+            </tr>
+            <% For Each row As IisPixelClient In Slice(Of IisPixelClient)(LogStats.PixelClients) %>
+            <tr>
+                <td><%= H(row.Ip) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td><%= H(row.SeenAt) %></td>
+                <td><%= H(row.LastPage) %></td>
+                <td><%= H(row.LastAgent) %></td>
+            </tr>
+            <% Next %>
+            <% If LogStats.PixelClients.Count = 0 Then %>
+            <tr><td colspan="5" class="muted">Пиксель за выбранные сутки не загружал никто.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("notfound") Then %>
+    <h2 style="margin-top:0">Адреса, которых нет (404)</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Адрес</th><th class="num">Запросов</th></tr>
+            <% Dim missIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.NotFound) %>
+            <% missIndex += 1 %>
+            <tr><td class="num"><%= N(RowOffset() + missIndex) %></td><td><%= H(row.Key) %></td><td class="num"><%= N(row.Count) %></td></tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("referers") Then %>
+    <h2 style="margin-top:0">Внешние источники переходов</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Откуда</th><th class="num">Запросов</th></tr>
+            <% Dim refIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.Referers) %>
+            <% refIndex += 1 %>
+            <tr><td class="num"><%= N(RowOffset() + refIndex) %></td><td><%= H(row.Key) %></td><td class="num"><%= N(row.Count) %></td></tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("clients") Then %>
+    <h2 style="margin-top:0">Самые частые адреса клиентов</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>IP</th><th class="num">Запросов</th></tr>
+            <% Dim ipIndex As Integer = 0 %>
+            <% For Each row As IisCountRow In Slice(Of IisCountRow)(LogStats.ClientIps) %>
+            <% ipIndex += 1 %>
+            <tr><td class="num"><%= N(RowOffset() + ipIndex) %></td><td><%= H(row.Key) %></td><td class="num"><%= N(row.Count) %></td></tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% End If %>
+
+    <%-- Листалка одна на все таблицы раздела: показывается всегда ровно одна таблица,
+         и счёт страниц ей ставит Slice. На своде листать нечего — там плитки.
+
+         Условие про строки нужно для случая, когда таблица пуста или свод не построился:
+         тогда Slice не вызывался вовсе, TotalPages остался единицей, а PageNumber — тем,
+         что стояло в адресе, и листалка показала бы "страница 5 из 1". --%>
+    <% If Not IsTable("summary") AndAlso TotalRows > 0 Then %>
+    <div class="pager">
+        <% If PageNumber > 1 Then %>
+        <a href="<%= PageLink(1) %>">&laquo; В начало</a>
+        <a href="<%= PageLink(PageNumber - 1) %>">&larr; Назад</a>
+        <% End If %>
+
+        <span class="cur"><%= N(PageNumber) %></span>
+        <span class="muted">из <%= N(TotalPages) %>, строк <%= N(TotalRows) %></span>
+
+        <% If PageNumber < TotalPages Then %>
+        <a href="<%= PageLink(PageNumber + 1) %>">Вперёд &rarr;</a>
+        <a href="<%= PageLink(TotalPages) %>">В конец &raquo;</a>
+        <% End If %>
+
+        <%-- Таблица, сутки и код ответа переносятся скрытыми полями: иначе переход к
+             номеру страницы возвращал бы на первую вкладку и сбрасывал отбор. --%>
+        <form method="get" action="/stat">
+            <input type="hidden" name="view" value="logs" />
+            <input type="hidden" name="t" value="<%= H(TableKey) %>" />
+            <input type="hidden" name="day" value="<%= H(LogDayUtc.ToString("yyyy-MM-dd")) %>" />
+            <input type="hidden" name="days" value="<%= PlainNumber(LogDaysBack) %>" />
+            <% If LogWithStatic Then %><input type="hidden" name="static" value="1" /><% End If %>
+            <% If StatusFilter <> "" Then %><input type="hidden" name="st" value="<%= H(StatusFilter) %>" /><% End If %>
+            <label class="muted" for="p">Страница</label>
+            <input type="number" id="p" name="p" min="1" max="<%= PlainNumber(TotalPages) %>" value="<%= PlainNumber(PageNumber) %>" />
+            <button type="submit">Открыть</button>
+        </form>
+    </div>
+    <% End If %>
+
+    <% Else %>
+
+    <h1>Статистика заказов</h1>
+
+    <%-- Навигация по таблицам — та же, что в разделе логов, и из того же списка
+         (TableTabs). Отбора по коду ответа здесь нет и быть не может: у заказа кода
+         ответа не бывает, это понятие из логов сервера. --%>
+    <div class="tabs">
+        <% For Each tab As StatTab In TableTabs() %>
+        <a href="<%= TabLink(tab.Key) %>" class="<%= If(IsTable(tab.Key), "cur", "") %>"><%= H(tab.Title) %></a>
+        <% Next %>
+    </div>
+
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="t" value="<%= H(TableKey) %>" />
+        <label>С
+            <input type="date" name="from" value="<%= H(DateFromIso) %>" />
+        </label>
+        <label>По
+            <input type="date" name="to" value="<%= H(DateToIso) %>" />
+        </label>
+        <label>Платформа
+            <select name="platform">
+                <option value="">Все платформы</option>
+                <% For Each platform As String In PlatformChoices %>
+                <option value="<%= H(platform) %>" <%= If(PlatformFilter = platform, "selected=""selected""", "") %>><%= H(PlatformTitle(platform)) %></option>
+                <% Next %>
+            </select>
+        </label>
+        <button type="submit">Показать</button>
+    </form>
+
+    <div class="quick">
+        <a href="<%= H(DayUrl(0)) %>">Сегодня</a>
+        <a href="<%= H(DayUrl(1)) %>">Вчера</a>
+        <a href="<%= H(PeriodUrl(7)) %>">7 дней</a>
+        <a href="<%= H(PeriodUrl(30)) %>">30 дней</a>
+        <a href="<%= H(PeriodUrl(90)) %>">90 дней</a>
+        <a href="<%= H(PeriodUrl(365)) %>">Год</a>
+    </div>
+
+    <% If DateToShifted Then %>
+    <div class="note">
+        Отчёт за один день: <b><%= H(SingleDayIso) %></b>.
+        Яндекс не принимает одинаковые даты — конец периода должен быть строго позже начала,
+        поэтому запрошены два дня (по <%= H(DateToIso) %>), а заказы следующего дня отброшены
+        уже на странице.
+        <% If WidenedForSingleDay Then %>
+        За этот промежуток Яндекс ничего не вернул, поэтому период взят с запасом в день с
+        каждой стороны, а лишнее отброшено здесь.
+        <% End If %>
+        <% If FetchedBeforeDayFilter > 0 Then %>
+        От API пришло <%= N(FetchedBeforeDayFilter) %>, на выбранный день приходится
+        <%= N(OrdersBeforePlatformFilter) %><% If PlatformFilter <> "" Then %>, после фильтра платформы осталось <%= N(TotalOrders()) %><% End If %>.
+        <% End If %>
+    </div>
+    <% End If %>
+
+    <%-- Режим отладки (?debug=1): что ушло в Яндекс и что он ответил. Нужен, когда отчёт
+         приходит пустым и непонятно, чья это пустота — периода, запроса или ответа. --%>
+    <% If IsDebug() Then %>
+    <div class="debug">
+        <div><b>Запрос:</b> <%= H(DebugRequestUrl) %></div>
+        <div><b>Даты первых заказов:</b> <%= H(DebugCreatedSample) %></div>
+        <div><b>Ответ API:</b></div>
+        <pre><%= H(DebugRawResponse) %></pre>
+    </div>
+    <% End If %>
+
+    <% If Not String.IsNullOrEmpty(ErrorMessage) Then %>
+    <div class="error"><%= H(ErrorMessage) %></div>
+    <% ElseIf TotalOrders() = 0 AndAlso Not IsTable("summary") Then %>
+    <div class="empty">За период с <%= H(DateFromIso) %> по <%= H(DateToIso) %> заказов нет.</div>
+    <% Else %>
+
+    <% If HitPageLimit Then %>
+    <div class="note">
+        Показаны не все заказы: за период их больше, чем страница забирает за раз.
+        Сузьте период, иначе заказы, суммы, конверсия и график ниже будут неполными.
+    </div>
+    <% End If %>
+
+    <% If IsTable("summary") Then %>
+    <div class="tiles">
+        <div class="tile">
+            <div class="tile-label">Заказов</div>
+            <div class="tile-value"><%= N(TotalOrders()) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Уникальных переходов к Яндексу (по IP)</div>
+            <div class="tile-value"><%= If(PartnerTransitionsError = "", N(UniquePartnerTransitions), "—") %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Конверсия в заказ</div>
+            <div class="tile-value"><%= OrderConversion() %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Сумма заказов</div>
+            <div class="tile-value"><%= M(TotalOrderAmount()) %> <%= H(SingleCurrency()) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Вознаграждение</div>
+            <div class="tile-value"><%= M(TotalFee()) %> <%= H(SingleCurrency()) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Вознаграждение без НДС</div>
+            <div class="tile-value"><%= M(TotalFeeWithoutNds()) %> <%= H(SingleCurrency()) %></div>
+        </div>
+    </div>
+    <% If PartnerTransitionsError <> "" Then %>
+    <div class="note" style="margin-top:1rem">
+        Не удалось прочитать переходы к партнёру: <%= H(PartnerTransitionsError) %>.
+        Заказы и суммы выше при этом посчитаны.
+    </div>
+    <% End If %>
+    <p class="muted">
+        Конверсия = заказы / уникальные IP с переходом к Яндексу × 100%. Повторные переходы
+        с того же адреса за выбранный период считаются один раз. Заказы и переходы относятся
+        к Яндекс Путешествиям; Островок сюда не входит. Это сопоставление итогов за период,
+        а не привязка конкретного заказа к конкретному клику. При нуле уникальных переходов
+        конверсия не рассчитывается.
+        <% If PlatformFilter <> "" Then %>
+        Выбрана платформа <b><%= H(PlatformTitle(PlatformFilter)) %></b>: заказы и числитель
+        конверсии отфильтрованы. Знаменатель остаётся общим для всех платформ, потому что
+        платформу будущего заказа по переходу к партнёру определить нельзя.
+        <% End If %>
+    </p>
+    <p class="muted">
+        Суммы — как в ответе API, в валюте заказа. Код валюты рядом с итогами появляется
+        только когда она у всех заказов периода одна; иначе смотрите свод по валютам.
+    </p>
+    <% End If %>
+
+    <% If IsTable("summary") AndAlso PartnerTransitionsError = "" AndAlso ConversionDays.Count > 0 Then %>
+    <h2>Конверсия по дням</h2>
+    <% If HasConversionSeries() Then %>
+    <div class="scroll conversion-chart"><%= ConversionChartSvg() %></div>
+    <% Else %>
+    <div class="empty">За выбранный период нет переходов к Яндексу, поэтому суточную конверсию рассчитать нельзя.</div>
+    <% End If %>
+    <p class="muted">
+        Период: с <%= H(DateFromIso) %> по <%= H(DateToIso) %>, правая граница не входит.
+        Сутки — по UTC, как в отчёте заказов. День без переходов обозначен пропуском, а не нулём.
+        Один IP, перешедший в разные дни, входит в каждый из них, поэтому суточные уникальные
+        переходы нельзя складывать для сверки с общей плиткой за период.
+    </p>
+    <% If HasConversionSeries() Then %>
+    <details class="conversion-details">
+        <summary>Таблица значений по дням</summary>
+        <div class="scroll">
+            <table>
+                <tr><th>Дата (UTC)</th><th class="num">Заказов</th><th class="num">Уникальных переходов</th><th class="num">Конверсия</th></tr>
+                <% For Each row As ConversionDayRow In ConversionDays %>
+                <tr>
+                    <td><%= row.DayUtc.ToString("dd.MM.yyyy") %></td>
+                    <td class="num"><%= N(row.Orders) %></td>
+                    <td class="num"><%= N(row.UniqueTransitions) %></td>
+                    <td class="num"><%= ConversionDayPercent(row) %></td>
+                </tr>
+                <% Next %>
+            </table>
+        </div>
+    </details>
+    <% End If %>
+    <% End If %>
+
+    <% If IsTable("type") Then %>
+    <h2 style="margin-top:0">Вид заказа</h2>
+    <div class="scroll">
+        <table>
+            <tr><th>Вид</th><th class="num">Заказов</th><th class="num">Сумма</th><th class="num">Вознаграждение</th><th class="num">Без НДС</th></tr>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(ByOrderType()) %>
+            <tr>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.OrderAmount) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+                <td class="num"><%= M(row.FeeWithoutNds) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("state") Then %>
+    <h2 style="margin-top:0">По статусу</h2>
+    <div class="scroll">
+        <table>
+            <tr><th>Статус</th><th class="num">Заказов</th><th class="num">Сумма</th><th class="num">Вознаграждение</th><th class="num">Без НДС</th></tr>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(ByState()) %>
+            <tr>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.OrderAmount) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+                <td class="num"><%= M(row.FeeWithoutNds) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("month") Then %>
+    <h2 style="margin-top:0">По месяцам</h2>
+    <div class="scroll">
+        <table>
+            <tr><th>Месяц</th><th class="num">Заказов</th><th class="num">Сумма</th><th class="num">Вознаграждение</th><th class="num">Без НДС</th></tr>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(ByMonth()) %>
+            <tr>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.OrderAmount) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+                <td class="num"><%= M(row.FeeWithoutNds) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("currency") Then %>
+    <h2 style="margin-top:0">По валюте</h2>
+    <div class="scroll">
+        <table>
+            <tr><th>Валюта</th><th class="num">Заказов</th><th class="num">Сумма</th><th class="num">Вознаграждение</th><th class="num">Без НДС</th></tr>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(ByCurrency()) %>
+            <tr>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.OrderAmount) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+                <td class="num"><%= M(row.FeeWithoutNds) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("traffic") Then %>
+    <h2 style="margin-top:0">По типу трафика</h2>
+    <div class="scroll">
+        <table>
+            <tr><th>Тип</th><th class="num">Заказов</th><th class="num">Вознаграждение</th></tr>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(ByTraffic()) %>
+            <tr>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+
+    <% End If %>
+
+    <% If IsTable("cities") Then %>
+    <h2 style="margin-top:0">Города</h2>
+    <div class="scroll">
+        <table>
+            <tr><th class="num">№</th><th>Город</th><th class="num">Заказов</th><th class="num">Сумма</th><th class="num">Вознаграждение</th></tr>
+            <% Dim cityIndex As Integer = 0 %>
+            <% For Each row As SummaryRow In Slice(Of SummaryRow)(AllCities()) %>
+            <% cityIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(RowOffset() + cityIndex) %></td>
+                <td><%= H(row.Title) %></td>
+                <td class="num"><%= N(row.Count) %></td>
+                <td class="num"><%= M(row.OrderAmount) %></td>
+                <td class="num"><%= M(row.FeeAmount) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <% If IsTable("orders") Then %>
+    <h2 style="margin-top:0">Заказы</h2>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Создан, МСК</th>
+                <th>Вид</th>
+                <th>Статус</th>
+                <th>Гостиница</th>
+                <th>Город</th>
+                <th>Заезд</th>
+                <th>Выезд</th>
+                <th class="num">Сумма</th>
+                <th class="num">Вознагр.</th>
+                <th>Валюта</th>
+                <%-- Промокод заказа. В описании метода reports/orders/by_created_date поля
+                     promo_code нет, но в живом ответе оно приходит (см. YandexOrder в
+                     HotelsCommon.vb) — пустая ячейка означает заказ без промокода, а не
+                     потерянное значение. --%>
+                <th>Промокод</th>
+                <th>Метка</th>
+                <th>Платформа</th>
+                <th>Номер заказа</th>
+            </tr>
+            <% For Each item As YandexOrder In Slice(Of YandexOrder)(OrdersNewestFirst()) %>
+            <tr>
+                <%-- Время московское, а не UTC из ответа API: отчёт читает владелец, и
+                     «2026-11-03T05:06:22Z» он каждый раз пересчитывал в уме. Перевод —
+                     OrderMoment в Stat.aspx.vb. --%>
+                <td><%= H(OrderMoment(item.CreatedAt)) %></td>
+                <td><%= H(item.OrderType) %></td>
+                <td><%= H(item.State) %></td>
+                <td><%= H(item.HotelName) %></td>
+                <td><%= H(item.City) %></td>
+                <td><%= H(item.CheckInDate) %></td>
+                <td><%= H(item.CheckOutDate) %></td>
+                <td class="num"><%= M(item.OrderAmount) %></td>
+                <td class="num"><%= M(item.FeeAmount) %></td>
+                <td><%= H(item.Currency) %></td>
+                <td><%= H(item.PromoCode) %></td>
+                <td><%= H(item.AffiliateVid) %></td>
+                <td><%= H(item.SourcePlatform) %></td>
+                <td><%= H(item.PartnerOrderId) %></td>
+            </tr>
+            <% Next %>
+        </table>
+    </div>
+    <% End If %>
+
+    <%-- Листалка раздела заказов. Своя, а не общая с логами: там в скрытых полях сутки и
+         код ответа, здесь — период и платформа. --%>
+    <% If Not IsTable("summary") AndAlso TotalRows > 0 Then %>
+    <div class="pager">
+        <% If PageNumber > 1 Then %>
+        <a href="<%= PageLink(1) %>">&laquo; В начало</a>
+        <a href="<%= PageLink(PageNumber - 1) %>">&larr; Назад</a>
+        <% End If %>
+
+        <span class="cur"><%= N(PageNumber) %></span>
+        <span class="muted">из <%= N(TotalPages) %>, строк <%= N(TotalRows) %></span>
+
+        <% If PageNumber < TotalPages Then %>
+        <a href="<%= PageLink(PageNumber + 1) %>">Вперёд &rarr;</a>
+        <a href="<%= PageLink(TotalPages) %>">В конец &raquo;</a>
+        <% End If %>
+
+        <form method="get" action="/stat">
+            <input type="hidden" name="t" value="<%= H(TableKey) %>" />
+            <input type="hidden" name="from" value="<%= H(DateFromIso) %>" />
+            <input type="hidden" name="to" value="<%= H(DateToIso) %>" />
+            <% If PlatformFilter <> "" Then %><input type="hidden" name="platform" value="<%= H(PlatformFilter) %>" /><% End If %>
+            <label class="muted" for="po">Страница</label>
+            <input type="number" id="po" name="p" min="1" max="<%= PlainNumber(TotalPages) %>" value="<%= PlainNumber(PageNumber) %>" />
+            <button type="submit">Открыть</button>
+        </form>
+    </div>
+    <% End If %>
+
+    <%-- Закрывается проверка "ошибка или заказов нет", и за ней — выбор раздела
+         (заказы или логи) из самого начала страницы. --%>
+    <% End If %>
+    <% End If %>
+</div>
+</body>
+</html>

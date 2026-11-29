@@ -1,0 +1,76 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hotel24-kimi
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 15
+
+    steps:
+      - name: Deploy main to IIS directory
+        shell: powershell
+        working-directory: C:\inetpub\wwwroot\hotel24_kimi
+        env:
+          GH_DEPLOY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = "C:\inetpub\wwwroot\hotel24_kimi"
+          $repoUrl = "https://github.com/exponet96-debug/hotel24_kimi.git"
+
+          $machinePath = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
+          $userPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
+          $env:Path = "$machinePath;$userPath"
+          $env:GIT_TERMINAL_PROMPT = "0"
+
+          # Trust only this deployment directory for the runner service account.
+          $env:GIT_CONFIG_COUNT = "1"
+          $env:GIT_CONFIG_KEY_0 = "safe.directory"
+          $env:GIT_CONFIG_VALUE_0 = $target.Replace("\", "/")
+
+          $newRepository = -not (Test-Path -LiteralPath (Join-Path $target ".git"))
+          if ($newRepository) {
+            $backupRoot = Join-Path $env:RUNNER_WORKSPACE "hotel24_kimi_backups"
+            $backup = Join-Path $backupRoot ("backup_" + [DateTime]::UtcNow.ToString("yyyyMMdd_HHmmss"))
+            New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+
+            Write-Host "Creating first-deployment backup at $backup"
+            & robocopy.exe $target $backup /E /COPY:DAT /DCOPY:T /R:2 /W:2 /NFL /NDL /NJH /NJS /NP
+            if ($LASTEXITCODE -gt 7) { throw "Backup failed with robocopy exit code $LASTEXITCODE" }
+
+            & git init
+            if ($LASTEXITCODE -ne 0) { throw "git init failed with exit code $LASTEXITCODE" }
+          }
+
+          $repoRoot = (& git rev-parse --show-toplevel) -replace "/", "\"
+          if ($LASTEXITCODE -ne 0) { throw "Could not determine the Git repository root." }
+          if ($repoRoot -ne $target) {
+            throw "Unexpected repository root: $repoRoot. Expected: $target"
+          }
+
+          $auth = [Convert]::ToBase64String(
+            [Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_DEPLOY_TOKEN")
+          )
+
+          & git -c credential.helper= -c "http.extraHeader=AUTHORIZATION: basic $auth" `
+            fetch --prune $repoUrl "+refs/heads/main:refs/remotes/deploy/main"
+          if ($LASTEXITCODE -ne 0) { throw "git fetch failed with exit code $LASTEXITCODE" }
+
+          & git checkout --force -B main deploy/main
+          if ($LASTEXITCODE -ne 0) { throw "git checkout failed with exit code $LASTEXITCODE" }
+
+          & git reset --hard deploy/main
+          if ($LASTEXITCODE -ne 0) { throw "git reset failed with exit code $LASTEXITCODE" }
+
+          # Do not run git clean: unrelated untracked files must survive deployment.
+          $deployedCommit = & git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed with exit code $LASTEXITCODE" }
+          Write-Host "Deployed commit: $deployedCommit"

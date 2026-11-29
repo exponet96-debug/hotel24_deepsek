@@ -1,0 +1,186 @@
+/* Помощник по подбору жилья: кнопка, панель переписки, карточки найденных гостиниц.
+
+   Отдельный файл, а не footer.css: панель открывают единицы, а footer.css блокирует
+   первую отрисовку на каждой странице. Этот файл подключается тем же ленивым загрузчиком,
+   что и скрипт помощника, — после загрузки страницы. */
+
+.as-button {
+    position: fixed;
+    right: 1rem;
+    /* Переменная --ticket-bar-h осталась от убранной билетной панели и всегда равна
+       нулю (см. footer.css); оставлена в calc(), чтобы не править все отступы разом. */
+    bottom: calc(1rem + var(--ticket-bar-h, 0px));
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1.125rem;
+    border: 0;
+    border-radius: 999px;
+    background: #2563eb;
+    color: #fff;
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 .5rem 1.5rem rgba(15, 23, 42, .25);
+}
+
+.as-button:hover { background: #1d4ed8; }
+
+.as-panel {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 61;
+    display: none;
+    flex-direction: column;
+    width: min(26rem, calc(100vw - 2rem));
+    height: min(34rem, calc(100vh - 2rem));
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    overflow: hidden;
+    box-shadow: 0 1.5rem 3rem rgba(15, 23, 42, .25);
+}
+
+.as-panel.is-open { display: flex; }
+
+.as-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .875rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.as-title { font-size: 1rem; font-weight: 700; color: #0f172a; }
+
+.as-close {
+    border: 0;
+    background: none;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0 .25rem;
+}
+
+.as-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: .875rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .625rem;
+}
+
+.as-msg {
+    max-width: 85%;
+    padding: .5625rem .75rem;
+    border-radius: .875rem;
+    font-size: .9375rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.as-msg-user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: .25rem; }
+.as-msg-bot { align-self: flex-start; background: #f1f5f9; color: #0f172a; border-bottom-left-radius: .25rem; }
+.as-msg-wait { color: #64748b; }
+
+.as-hotels { display: flex; flex-direction: column; gap: .5rem; }
+
+.as-card {
+    display: flex;
+    gap: .625rem;
+    padding: .5rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    text-decoration: none;
+    color: inherit;
+    background: #fff;
+}
+
+.as-card:hover { border-color: #cbd5e1; background: #f8fafc; }
+
+.as-card-photo {
+    flex: 0 0 4.5rem;
+    height: 3.5rem;
+    border-radius: .5rem;
+    background-color: #e2e8f0;
+    background-size: cover;
+    background-position: center;
+}
+
+.as-card-body { display: flex; flex-direction: column; gap: .1875rem; min-width: 0; }
+
+.as-card-name {
+    font-size: .9375rem;
+    font-weight: 600;
+    color: #0f172a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.as-card-meta { display: flex; flex-wrap: wrap; gap: .375rem; font-size: .8125rem; color: #64748b; }
+.as-card-stars { color: #f59e0b; }
+.as-card-rating { font-weight: 600; color: #16a34a; }
+.as-card-price { font-size: .875rem; font-weight: 700; color: #0f172a; }
+
+.as-more {
+    align-self: flex-start;
+    font-size: .875rem;
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.as-more:hover { text-decoration: underline; }
+
+.as-form {
+    display: flex;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.as-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: .5625rem .75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: .625rem;
+    font-size: .9375rem;
+}
+
+.as-input:focus { outline: 2px solid #bfdbfe; outline-offset: 0; border-color: #2563eb; }
+
+.as-send {
+    flex: 0 0 auto;
+    padding: .5625rem 1rem;
+    border: 0;
+    border-radius: .625rem;
+    background: #2563eb;
+    color: #fff;
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.as-send:disabled { background: #94a3b8; cursor: default; }
+
+/* На телефоне панель занимает экран целиком: в коробке 26rem разговор читать неудобно. */
+@media (max-width: 560px) {
+    .as-panel {
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        border: 0;
+    }
+
+    /* --ticket-bar-h осталась от убранной билетной панели и всегда равна нулю. */
+    .as-button { right: .75rem; bottom: calc(.75rem + var(--ticket-bar-h, 0px)); }
+    body.as-open { overflow: hidden; }
+}

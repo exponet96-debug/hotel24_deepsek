@@ -1,0 +1,1 @@
+﻿<%@ Page Language="VB" AutoEventWireup="false" EnableViewState="false" CodeFile="sitemap_hotel_pages.aspx.vb" Inherits="sitemap_hotel_pages" %>

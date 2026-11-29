@@ -1,0 +1,363 @@
+﻿
+
+.ya-search-wrap { position: relative; }
+
+/* ---- Разделы над формой поиска (SearchForm.ascx, .ya-tabs) ----
+
+   Три кнопки: «Гостиницы» (раздел, в котором человек уже находится) и два партнёрских
+   перехода — поезда и самолёты.
+
+   Только компьютер: полоса показывается от 761 px — той же границы, по которой
+   site.css показывает мобильную строку поиска. (Раньше на телефоне эти же переходы
+   стояли панелью внизу экрана; панель убрана владельцем.)
+
+   Полоса лежит внутри .ya-search-wrap, а он на страницах выдачи прилипает к верху
+   окна (position: sticky в site.css). Значит кнопки едут вместе с формой и видны при
+   прокрутке — для переходов это к лучшему, а высоту прилипшей шапки полоса добавляет
+   небольшую: 2,5rem кнопки плюс отступ. */
+.ya-tabs { display: none; }
+
+@media (min-width: 761px) {
+    /* По центру — как сама форма: у неё max-width: 75% и поля auto (см. ниже), и
+       прижатая к левому краю полоса стояла бы отдельно от неё (просил владелец). */
+    .ya-tabs {
+        display: flex; flex-wrap: wrap; justify-content: center;
+        gap: .5rem; margin-bottom: .625rem;
+    }
+
+    .ya-tab {
+        --tab-shadow: rgba(79, 70, 229, .3);
+        display: inline-flex; align-items: center; gap: .5rem;
+        height: 2.5rem; padding: 0 1.125rem 0 .375rem;
+        border: 0; border-radius: 999px;
+        background: linear-gradient(135deg, #8b5cf6, #4f46e5); color: #fff;
+        font-size: .9375rem; font-weight: 700; text-decoration: none;
+        white-space: nowrap;
+        box-shadow: 0 .25rem .875rem var(--tab-shadow);
+        transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+    }
+    .ya-tab:hover {
+        transform: translateY(-2px); filter: saturate(1.08);
+        box-shadow: 0 .5rem 1.125rem var(--tab-shadow);
+    }
+    .ya-tab:active { transform: translateY(0); }
+    .ya-tab:focus-visible { outline: 3px solid #312e81; outline-offset: 3px; }
+
+    /* Текущий раздел не ссылка, поэтому не приподнимается при наведении. */
+    .ya-tab--active { cursor: default; }
+    .ya-tab--active:hover { transform: none; }
+    .ya-tab--active:hover .ya-tab-icon { transform: none; }
+
+    .ya-tab--train {
+        --tab-shadow: rgba(244, 63, 94, .25);
+        background: linear-gradient(135deg, #fbbf24, #fb7185); color: #4a1240;
+    }
+    .ya-tab--avia {
+        --tab-shadow: rgba(37, 99, 235, .3);
+        background: linear-gradient(135deg, #0e7490, #2563eb); color: #fff;
+    }
+
+    .ya-tab-icon {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.75rem; height: 1.75rem; flex: 0 0 1.75rem;
+        border-radius: 50%; background: rgba(255, 255, 255, .3);
+        font-size: 1.125rem; line-height: 1;
+        transition: transform .2s ease;
+    }
+    .ya-tab:hover .ya-tab-icon { transform: rotate(-7deg) scale(1.1); }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+    .ya-tab, .ya-tab-icon { transition: none; }
+    .ya-tab:hover { transform: none; }
+    .ya-tab:hover .ya-tab-icon { transform: none; }
+}
+
+/* display: flex обязателен и стоит здесь, а не в site.css: там у кнопки заданы
+   flex-direction, align-items и gap, но самого display нет, и все они не работали —
+   строки шли обычными блоками. Из-за этого лупа, лежавшая внутри первой строки,
+   равнялась по названию и висела выше середины кнопки с двумя строками.
+
+   Теперь кнопка — строка из двух частей: лупа и колонка с текстом. justify-content:
+   center держит эту пару по центру кнопки, как было раньше. */
+.ya-search-compact {
+    position: relative;
+    display: flex; flex-direction: row; align-items: center; justify-content: center;
+    gap: .5rem;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .08);
+    min-height: 2.75rem; padding-top: .625rem; padding-bottom: .625rem;
+    border: 2px solid #1e3a8a;
+}
+
+/* Колонка с названием и строкой дат. flex: 0 1 auto — колонка занимает только своё,
+   иначе она растянулась бы на всю кнопку и отодвинула лупу к левому краю; min-width: 0
+   оставляет обрезку длинного названия многоточием (overflow приходит из site.css). */
+.ya-search-compact-text {
+    display: flex; flex-direction: column; justify-content: center;
+    flex: 0 1 auto; min-width: 0;
+}
+.ya-search-compact-row { display: flex; align-items: center; justify-content: center; gap: .5rem;
+    min-width: 0; max-width: 100%; }
+
+/* ИИ-помощник рядом с компактным поиском.
+
+   flex: none против flex: 1 1 0% у поиска: место делит между собой одна кнопка —
+   поисковая, а эта остаётся ровно такой, какой задана. Высота, скругление, рамка и
+   тень взяты у поиска один в один, иначе рядом стояли бы две кнопки из разных наборов.
+
+   Заливка всё же своя, бледно-синяя: одинаково белые кнопки читались бы как одна
+   широкая с непонятным довеском справа. */
+.ya-ai-btn {
+    flex: none;
+    display: flex; align-items: center; justify-content: center;
+    width: 2.75rem; min-height: 2.75rem;
+    border: 2px solid #1e3a8a;
+    border-radius: 9999px;
+    background: #eef2ff;
+    color: #1e3a8a;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .08);
+}
+.ya-ai-btn:hover { background: #e0e7ff; }
+.ya-ai-btn svg { width: 1.375rem; height: 1.375rem; display: block; }
+
+/* Иконка стоит в потоке, а не поверх строки. Раньше она была вынута из потока
+   (position: absolute; left: 1.25rem), а текст центрировался на всю ширину кнопки —
+   при длинном названии вроде "Москва, 1-й Верхний Михайловский проезд" он заезжал
+   прямо под лупу. В потоке текст начинается после иконки при любой длине. */
+.ya-search-compact-icon {
+    flex: none; font-size: 1.5rem; line-height: 1;
+}
+
+/* В site.css у обеих строк кнопки стоит width: 100% — внутри флекс-строки это
+   отбирает всё место у иконки. Здесь ширину задаёт содержимое, а обрезка длинного
+   текста многоточием остаётся: overflow и text-overflow приходят оттуда же. */
+.ya-search-compact-row .ya-search-compact-main { width: auto; min-width: 0; }
+
+.ya-cal-day.empty { padding: 0; }
+
+/* Прошедшие дни — бледно: выбрать их нельзя (клеткам ставится .disabled, и в site.css у
+   них снят pointer-events), но прежний цвет почти не отличался от живых чисел, и
+   «с сегодняшнего дня» приходилось выяснять нажатием. Правило стоит после site.css —
+   отсюда и перебивается цвет. */
+.ya-cal-day.disabled { color: #cbd5e1; }
+
+/* Стрелка «назад» на текущем месяце: листать в прошлое некуда. Гасим, а не прячем —
+   исчезающая кнопка сдвигала бы название месяца при каждом листании. Состояние ставит
+   search-form.js (yaUpdateCalNav). */
+.ya-cal-nav[disabled] { opacity: .3; pointer-events: none; cursor: default; }
+
+.ya-cal-month-2, .ya-cal-month-label-2 { display: none; }
+.ya-cal-month-labels { display: inline-flex; gap: .5rem; }
+@media (min-width: 761px) {
+    .ya-cal-popup { width: 34rem; }
+    .ya-cal-months { display: flex; gap: 1.5rem; }
+    .ya-cal-month { flex: 1 1 0%; min-width: 0; }
+    .ya-cal-month-2 { display: block; }
+    .ya-cal-month-label-2 { display: inline; }
+    .ya-cal-month-label-2:before { content: "–"; margin-right: .5rem; color: #cbd5e1; }
+
+    .ya-search-bar {
+        max-width: 75%;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .ya-search-bar { padding: .25rem; }
+
+    .ya-search-bar { border-width: 2px; border-color: #1e3a8a; }
+    .ya-field { padding: .25rem .75rem; }
+    .ya-field-text label { margin-bottom: 0; font-size: 10px; }
+
+    .ya-field { transition: background-color .15s ease, box-shadow .15s ease; }
+    .ya-field:hover { background-color: #eef2ff; box-shadow: inset 0 0 0 1px #c7d2fe; }
+    .ya-search-btn { padding-top: .5rem; padding-bottom: .5rem; }
+}
+
+.ya-field-dest.ya-field-invalid { border-color: #dc2626; box-shadow: 0 0 0 1px #dc2626; }
+.ya-field-error-text { display: block; margin-top: .125rem; font-size: .75rem; color: #dc2626; }
+
+.ya-field-icon[class*=" flaticon-"]:before { font-size: 1.125rem; margin-right: 0; }
+
+.ya-suggest-heading { padding: .5rem .75rem .25rem; font-size: .6875rem; text-transform: uppercase; letter-spacing: .03em; color: #94a3b8; }
+
+.ya-suggest-text { display: flex; flex-direction: column; min-width: 0; }
+.ya-suggest-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ya-suggest-item .ya-suggest-sub { display: block; margin-left: 0; }
+
+.ya-preloader-icon {
+    position: relative;
+    width: 5rem;
+    height: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ya-preloader-icon::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #4f46e5, #818cf8, #22c55e, #4f46e5);
+    background-size: 300% 300%;
+    animation: yaPreloaderGradient 3s ease infinite;
+    opacity: .16;
+}
+/* Пунктирное кольцо вокруг значка: медленно крутится, пока идёт поиск. Вместе с
+   переливом внутри и покачиванием самого значка это и есть всё «веселье» — ждать
+   приходится несколько секунд, и пустое белое поле эти секунды растягивает. */
+.ya-preloader-icon::after {
+    content: "";
+    position: absolute;
+    inset: -.3125rem;
+    border-radius: 9999px;
+    border: 2px dashed #c7d2fe;
+    animation: yaPreloaderSpin 7s linear infinite;
+}
+/* Обёртка значка отыгрывает появление нового, сам значок всё это время покачивается.
+   Две анимации на одном элементе не уживаются — вторая перебила бы первую. */
+.ya-preloader-emoji-box { display: inline-block; }
+.ya-preloader-emoji-box.is-new { animation: yaPreloaderPop .45s ease; }
+.ya-preloader-emoji {
+    display: inline-block;
+    font-size: 2.75rem;
+    line-height: 1;
+    animation: yaPreloaderBounce 1s ease-in-out infinite;
+}
+.ya-preloader-text { font-size: .9375rem; line-height: 1.25rem; font-weight: 700; color: #1e293b; }
+#yaPreloaderMessage { display: inline-block; }
+#yaPreloaderMessage.is-new { animation: yaPreloaderRise .45s ease; }
+.ya-preloader-hint { display: block; margin-top: .375rem; font-size: .8125rem; font-weight: 400; color: #64748b; }
+/* Полоска без процентов: сколько осталось, мы не знаем, и рисовать выдуманную долю
+   нельзя. Она показывает ровно одно — работа идёт. */
+.ya-preloader-bar {
+    position: relative; overflow: hidden;
+    width: min(16rem, 70vw); height: .25rem;
+    border-radius: 999px; background: #e2e8f0;
+}
+.ya-preloader-bar > span {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4f46e5, #22c55e);
+    animation: yaPreloaderSweep 1.4s ease-in-out infinite;
+}
+@keyframes yaPreloaderGradient {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+@keyframes yaPreloaderBounce {
+    0%, 100% { transform: translateY(0) rotate(-10deg); }
+    50% { transform: translateY(-.625rem) rotate(10deg); }
+}
+@keyframes yaPreloaderSpin { to { transform: rotate(360deg); } }
+@keyframes yaPreloaderPop {
+    0% { transform: scale(.55); opacity: 0; }
+    60% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); }
+}
+@keyframes yaPreloaderRise {
+    0% { transform: translateY(.5rem); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes yaPreloaderSweep {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(260%); }
+}
+/* Кому анимации мешают — оставляем движение, но медленное: ожидание без единого
+   признака жизни читается как зависшая страница. Так же сделано у кнопок в footer.css. */
+@media (prefers-reduced-motion: reduce) {
+    .ya-preloader-icon::before,
+    .ya-preloader-icon::after,
+    .ya-preloader-emoji { animation-duration: 8s; }
+    .ya-preloader-bar > span { animation-duration: 4s; }
+    .ya-preloader-emoji-box.is-new,
+    #yaPreloaderMessage.is-new { animation: none; }
+}
+
+/* Строка гостиницы в подсказке — настоящая ссылка (см. yaRenderSuggest в search-form.js),
+   а не div, как строка города. Из-за этого она получает браузерные стили ссылки: синий цвет
+   и подчёркивание. Снимаем — в списке обе строки должны выглядеть одинаково. */
+a.ya-suggest-item,
+a.ya-suggest-item:hover,
+a.ya-suggest-item:visited {
+    color: #334155;
+    text-decoration: none;
+}
+
+
+/* ---- Телефон: поиск прокручивается вместе со страницей ----
+ *
+ * position: relative здесь обязателен: он перекрывает sticky из site.css. Форма остаётся
+ * на своём месте в потоке, а липкой может быть только панель фильтров под ней.
+ *
+ * Белый фон и строка на всю ширину сохранены для оформления. Боковые поля возвращает
+ * padding, который съедает вынос на 100vw. */
+@media (max-width: 760px) {
+    .ya-search-wrap {
+        position: relative; top: auto; z-index: auto;
+        background: #fff;
+        width: 100vw;
+        margin-left: calc(50% - 50vw);
+        margin-right: calc(50% - 50vw);
+        padding-left: 1rem;
+        padding-right: 1rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+    }
+    body.ya-search-open .ya-search-wrap {
+        position: static;
+        width: auto;
+        margin-left: 0; margin-right: 0;
+        padding-left: 0; padding-right: 0;
+    }
+}
+
+
+/* ---- Кнопка поиска: красная, с лупой ----
+ *
+ * Вид взят с Яндекс Путешествий по просьбе владельца: на компьютере — круглая красная
+ * кнопка с белой лупой, на телефоне — широкая с лупой и словом «Найти».
+ *
+ * Цвет красный, а не синий, как остальные кнопки сайта: это главное действие формы, и
+ * выделять его цветом — ровно то, зачем цвет и нужен. Наведение темнее на тон.
+ *
+ * Правила стоят в этом файле, а не в footer.css, по той же причине, что и прилипание
+ * формы: search-form.css подключается внутри контрола, то есть ПОЗЖЕ, и при одинаковой
+ * силе селектора побеждает он. Написанное в footer.css тут просто не сработало бы.
+ *
+ * Подпись на компьютере не выключается display: none, а прячется приёмом «только для
+ * читалки»: выключенный текст пропал бы и из доступного имени кнопки, и читалка
+ * объявляла бы «кнопка» без пояснения. Так же она слышит и «Ищём…» во время поиска. */
+.ya-search-btn { background-color: #e11d48; }
+.ya-search-btn:hover { background-color: #be123c; }
+.ya-search-btn[disabled] { background-color: #fb7185; cursor: default; }
+
+.ya-search-btn-icon { flex: none; display: block; width: 1.25rem; height: 1.25rem; }
+
+@media (min-width: 761px) {
+    /* Круглая, по центру строки и с одинаковым отступом со всех сторон.
+
+       align-self: center обязателен. У строки поиска align-items: stretch, и кнопка с
+       заданной высотой встаёт при этом ПО ВЕРХУ: было 7 точек сверху и 12 снизу —
+       заметно на глаз, владелец это и увидел.
+
+       margin-right добирает отступ справа до того же, что сверху и снизу. Своего padding
+       у строки всего .25rem, и без этого круг упирался в закруглённый край рамки и
+       наезжал на неё. Числа подобраны по замеру в браузере: отступы сверху, снизу и
+       справа выходят по 9-10 точек. */
+    .ya-search-btn {
+        align-self: center;
+        width: 2.5rem; height: 2.5rem; min-width: 0;
+        margin-right: .15rem;
+        padding: 0;
+        border-radius: 9999px;
+    }
+
+    .ya-search-btn-text {
+        position: absolute;
+        width: 1px; height: 1px;
+        margin: -1px; padding: 0; border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
