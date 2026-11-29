@@ -71,6 +71,17 @@
     // вторую очередь по тем же окнам, и запросы копились.
     var priceQueue = {};
 
+    // Даты, которые выбрал пользователь (для плашки «Ваши даты»), и признак того, что
+    // номера показаны на другие даты, потому что на выбранные мест нет.
+    var userWindow = {};
+    var fallbackNote = {};
+    var fallbackDone = {};
+
+    function userWindowOf(hotelId) {
+        var stored = userWindow[hotelId];
+        return typeof stored === 'number' ? stored : 0;
+    }
+
     // Идентификатор гостиницы у партнёра. Отдельного атрибута в разметке нет, зато он есть
     // в адресе карты (MapCardUrl строит /hotel/{id}?…) и в ссылке на страницу отеля.
     // Не нашли — значит ссылки ведут к партнёру, и панель обойдётся фотографиями карточки.
@@ -528,16 +539,18 @@
         var strip = make('div', 'h24d-rates-strip');
         block.appendChild(strip);
 
-        var current = activeWindow(id);
+        var active = activeWindow(id);
+        var chosen = userWindowOf(id);
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
-            var isCurrent = (i === current);
+            var isCurrent = (i === active);
+            var isUser = (i === chosen);
             var cardNode = make('button', 'h24d-rate-card' + (isCurrent ? ' is-current' : ''));
             cardNode.type = 'button';
             cardNode.setAttribute('aria-label',
                 'Даты ' + windowRangeLabel(i) + ', ' + priceTextFor(id, i));
 
-            if (isCurrent) {
+            if (isUser) {
                 var badge = make('span', 'h24d-rate-badge');
                 badge.textContent = 'Ваши даты';
                 cardNode.appendChild(badge);
@@ -557,9 +570,13 @@
 
             (function (index) {
                 cardNode.addEventListener('click', function () {
-                    if (index === activeWindow(id)) { return; }
+                    if (index === activeWindow(id) && !fallbackNote[id]) { return; }
 
+                    // Пользователь выбрал даты сам: это и есть «его» окно, автоподбор снимаем.
+                    userWindow[id] = index;
                     windowIndex[id] = index;
+                    fallbackNote[id] = false;
+                    fallbackDone[id] = false;
 
                     // Номера зависят от дат: сбрасываем их кэш, и open() запросит номера
                     // уже на выбранное окно.
@@ -573,6 +590,53 @@
         }
 
         return block;
+    }
+
+    // ---- Если на выбранные даты мест нет -----------------------------------
+    // Тогда показываем номера на ближайшее окно, где места есть, и пишем об этом над
+    // списком. Иначе блок номеров пропадал целиком, хотя рядом те же номера продаются.
+    function switchWindow(card, id, index) {
+        windowIndex[id] = index;
+        fallbackNote[id] = true;
+        roomsCache[id] = undefined;
+
+        if (currentCard === card) { open(card); }
+    }
+
+    function tryFallback(card, id) {
+        if (!id || fallbackDone[id]) { return; }
+
+        // Ждём, пока номера именно загрузились и оказались пустыми: null — ещё грузятся.
+        if (!roomsCache[id] || !roomsCache[id].length) {
+            if (!Array.isArray(roomsCache[id])) { return; }
+        } else {
+            return;
+        }
+
+        var cache = priceCache[id];
+        if (!cache) { return; }
+
+        // Ближайшее окно с местами: сначала вперёд, потом назад.
+        var base = userWindowOf(id);
+        var candidates = [];
+        for (var step = 1; step < RATE_WINDOWS; step++) {
+            candidates.push(base + step);
+            candidates.push(base - step);
+        }
+
+        var found = -1;
+        for (var i = 0; i < candidates.length; i++) {
+            var index = candidates[i];
+            if (index < 0 || index >= RATE_WINDOWS) { continue; }
+
+            var price = cache[index];
+            if (price && price !== 'loading' && price.value) { found = index; break; }
+        }
+
+        if (found < 0) { return; }
+
+        fallbackDone[id] = true;
+        switchWindow(card, id, found);
     }
 
     // Цены по окнам. Строго по одному запросу за раз, начиная с выбранного окна: шесть
@@ -617,6 +681,11 @@
                 .then(function (data) {
                     cache[index] = minOfferPrice(data && data.rooms);
                     updatePriceNode(id, index);
+
+                    // Как только стало видно окно с местами — проверяем, не пора ли
+                    // показать номера на него вместо пустых «ваших дат».
+                    tryFallback(card, id);
+
                     step();
                 })
                 .catch(function () {
@@ -946,11 +1015,15 @@
                     // Полная перерисовка на телефоне сбрасывала прокрутку и дёргала ленту
                     // на каждой порции данных.
                     refreshRooms(card);
+
+                    // На выбранные даты мест нет — попробуем ближайшие, где есть.
+                    tryFallback(card, id);
                 }
             })
             .catch(function () {
                 // Ошибка — тоже «загружено, пусто»: скелетон убираем, блок просто не появится.
                 roomsCache[id] = [];
+                tryFallback(card, id);
             });
     }
 
@@ -1395,6 +1468,17 @@
         if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
             roomsBlock = buildRoomsSkeleton();
         }
+
+        // Номера показаны на другие даты (на выбранные мест нет) — говорим об этом прямо,
+        // иначе непонятно, почему в блоке не те числа, что в карточке дат.
+        var roomsHotelId = hotelIdOf(card);
+        if (roomsBlock && fallbackNote[roomsHotelId]) {
+            var fallbackLine = make('p', 'h24d-rooms-note');
+            fallbackLine.textContent = 'На ваши даты мест нет — показаны номера на ' +
+                windowRangeLabel(activeWindow(roomsHotelId));
+            roomsBlock.insertBefore(fallbackLine, roomsBlock.firstChild);
+        }
+
         if (roomsBlock) { panel.appendChild(roomsBlock); }
 
         // ---- Нижняя полоса действий ----

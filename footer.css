@@ -5121,4 +5121,22 @@ html.h24d-viewer-lock body { overflow: hidden; }
     .h24d-viewer-btn { width: 2.25rem; height: 2.25rem; }
     .h24d-viewer-arrow { width: 2.25rem; height: 3.5rem; }
 }
+/* Пояснение над номерами, когда они показаны не на выбранные даты. */
+.h24d-rooms-note {
+    margin: 0 0 .75rem;
+    padding: .5rem .625rem;
+    border-radius: .5rem;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    font-size: .8125rem;
+    line-height: 1.35;
+}
+
+html[data-theme='dark'] .h24d-rooms-note {
+    background: #2a1f14;
+    border-color: #4a3320;
+    color: #f5c99a;
+}
+
 /* h24-card-compact — конец блока. */
