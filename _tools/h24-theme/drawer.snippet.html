@@ -198,7 +198,7 @@
         if (!panel || currentCard !== card) { return; }
 
         var id = hotelIdOf(card);
-        var fresh = buildRooms(roomsCache[id]);
+        var fresh = buildRooms(roomsCache[id], card.querySelector('.hotel-card-link'));
         var existing = panel.querySelector('.h24d-rooms');
 
         if (existing) {
@@ -625,7 +625,15 @@
 
     // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
     // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
-    function buildRooms(rooms) {
+    // Клик по фотографии (гостиницы или номера) ведёт к партнёру. Используем ту же ссылку,
+    // что и кнопка «Открыть страницу отеля», и жмём по самой ссылке карточки: у неё уже есть
+    // вся логика перехода (открытие в нужном окне, события, разметка для поисковиков).
+    function goToPartner(link) {
+        if (!link || !link.getAttribute('href')) { return; }
+        link.click();
+    }
+
+    function buildRooms(rooms, link) {
         if (!rooms || !rooms.length) { return null; }
 
         var available = [];
@@ -681,8 +689,8 @@
                 roomCard.appendChild(meta);
             }
 
-            // Фотолента номера: до восьми кадров, каждый открывается в новой вкладке
-            // в полном размере — рассматривать номер в панели шириной 4 см смысла нет.
+            // Фотолента номера. Клик ведёт к партнёру — по той же ссылке, что и кнопка
+            // «Открыть страницу отеля» внизу карточки.
             var roomPhotos = roomPhotoUrls(room);
             if (roomPhotos.length) {
                 var photoStrip = make('div', 'h24d-room-photos');
@@ -690,13 +698,12 @@
                 for (var rp = 0; rp < roomPhotos.length; rp++) {
                     var photoLink = make('button', 'h24d-room-photo-link');
                     photoLink.type = 'button';
-                    photoLink.setAttribute('aria-label', (room.name || 'Номер') + ' — фото ' + (rp + 1));
+                    photoLink.setAttribute('aria-label',
+                        (room.name || 'Номер') + ' — фото ' + (rp + 1) + ', открыть у партнёра');
 
-                    (function (index) {
-                        photoLink.addEventListener('click', function () {
-                            openViewer(roomPhotos, index, room.name || 'Номер');
-                        });
-                    })(rp);
+                    photoLink.addEventListener('click', function () {
+                        goToPartner(link);
+                    });
 
                     var photoThumb = make('img', 'h24d-room-photo');
                     photoThumb.src = roomPhotos[rp];
@@ -1127,14 +1134,9 @@
             }
             panel.appendChild(gallery);
 
-            // Кнопки с полосы убраны; крупный просмотр открывается кликом по самому кадру.
-            gallery.addEventListener('click', function (event) {
-                var target = event.target;
-                if (!target || !target.classList || !target.classList.contains('h24d-photo')) { return; }
-
-                var nodes = gallery.querySelectorAll('.h24d-photo');
-                var clickedIndex = Array.prototype.indexOf.call(nodes, target);
-                openViewer(photos, clickedIndex < 0 ? 0 : clickedIndex, name || 'Фотографии');
+            // Клик по кадру ведёт к партнёру — тому же адресу, что у кнопки внизу карточки.
+            gallery.addEventListener('click', function () {
+                goToPartner(link);
             });
 
             if (photos.length > 1) {
@@ -1256,7 +1258,7 @@
         if (ratesBlock) { panel.appendChild(ratesBlock); }
 
         var cachedRooms = roomsCache[hotelIdOf(card)];
-        var roomsBlock = buildRooms(cachedRooms);
+        var roomsBlock = buildRooms(cachedRooms, link);
         if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
             roomsBlock = buildRoomsSkeleton();
         }
