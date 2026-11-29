@@ -1,0 +1,454 @@
+Imports System
+Imports System.Collections.Generic
+Imports System.Configuration
+Imports System.Net
+Imports System.Text
+Imports System.Web
+Imports System.Web.Caching
+Imports System.Web.Script.Serialization
+
+Namespace HotelsApp
+
+    ''' <summary>
+    ''' Фотографии гостиницы из партнёрского API: GET {ApiHost}/hotels/hotel/images/?hotel_id=…
+    '''
+    ''' Зачем отдельный клиент, если уже есть HotelPhotos.ashx. Тот берёт снимки из карточки
+    ''' живого поиска (hotels/search), а карточка есть только у гостиниц, свободных на
+    ''' запрошенные даты, и отдаёт она снимок выдачи, а не весь набор. Здесь — отдельный метод
+    ''' партнёра, который отдаёт именно фотографии, без дат и без привязки к выдаче.
+    '''
+    ''' Токен остаётся на сервере. В браузер уходит только hotel_id: ручка hotelimages.ashx
+    ''' сама ходит в партнёра и возвращает список адресов. Ровно тот же приём, что в
+    ''' CitySuggest.ashx, MapMove.ashx и HotelPhotos.ashx.
+    '''
+    ''' Формат ответа партнёра документацией не зафиксирован (описан только запрос), поэтому
+    ''' разбор защитный: сначала собираем значения ключей, которые заведомо несут адрес
+    ''' картинки, и только если их не нашлось — любые http-строки в ответе. Ответ кэшируется
+    ''' на шесть часов: photographs меняются куда реже, чем их запрашивают.
+    ''' </summary>
+    Public Class HotelImagesClient
+
+        Private Const ApiHost As String = "https://whitelabel.travel.yandex-net.ru"
+        Private Const PageLimit As Integer = 50
+        Private Const MaxPages As Integer = 3
+        Private Const TimeoutMs As Integer = 8000
+        Private Const CacheMinutes As Integer = 360
+        Private Const MaxUrls As Integer = 60
+
+        ''' <summary>Ключи, которыми партнёр обозначает адрес самой картинки.</summary>
+        Private Shared ReadOnly UrlKeys As String() = {
+            "url", "image_url", "imageurl", "src", "orig", "original",
+            "large", "medium", "small", "preview", "photo", "image"
+        }
+
+        ''' <summary>Ключи, которыми обозначен токен следующей страницы.</summary>
+        Private Shared ReadOnly PageTokenKeys As String() = {
+            "page_token", "pagetoken", "next_page_token", "nextpagetoken"
+        }
+
+        ''' <summary>
+        ''' Адреса фотографий гостиницы. Пустой список — партнёр не ответил, не отдал снимков
+        ''' или не настроен токен. Исключений наружу не бросаем: фотографии не то, ради чего
+        ''' страница существует.
+        ''' </summary>
+        Public Shared Function FetchImageUrls(hotelId As String) As List(Of String)
+            Dim urls As New List(Of String)
+
+            If String.IsNullOrEmpty(hotelId) Then Return urls
+            hotelId = hotelId.Trim()
+            If hotelId.Length = 0 OrElse hotelId.Length > 100 Then Return urls
+
+            Dim cacheKey As String = "hotel_images|" & hotelId
+            Dim cached = TryCast(HttpRuntime.Cache(cacheKey), List(Of String))
+            If cached IsNot Nothing Then Return New List(Of String)(cached)
+
+            Dim token As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelOAuthToken"))
+            If token.Length = 0 Then Return urls
+
+            Dim affiliateClid As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelAffiliateClid"))
+
+            Dim pageToken As String = Nothing
+            Dim pageNumber As Integer = 0
+
+            Do
+                Dim response As String = RequestPage(hotelId, pageToken, affiliateClid, token)
+                If response Is Nothing Then Exit Do
+
+                Dim parsed As Object = Nothing
+                Try
+                    parsed = New JavaScriptSerializer().DeserializeObject(response)
+                Catch ex As Exception
+                    Exit Do
+                End Try
+
+                ' Ответ приходит шаблонами (url_template + sizes), поэтому сначала пробуем
+                ' собрать адреса из них. Резервный обход — на случай, если партнёр однажды
+                ' начнёт отдавать готовые ссылки.
+                Dim foundTemplates As Boolean = CollectPhotoUrls(parsed, urls)
+                If Not foundTemplates Then CollectUrls(parsed, urls)
+
+                pageToken = ReadPageToken(parsed)
+                pageNumber += 1
+
+                If urls.Count >= MaxUrls Then Exit Do
+            Loop While pageNumber < MaxPages AndAlso Not String.IsNullOrEmpty(pageToken)
+
+            If urls.Count > MaxUrls Then urls = urls.GetRange(0, MaxUrls)
+
+            If urls.Count > 0 Then
+                HttpRuntime.Cache.Insert(cacheKey, New List(Of String)(urls), Nothing,
+                    DateTime.UtcNow.AddMinutes(CacheMinutes), Cache.NoSlidingExpiration)
+            End If
+
+            Return urls
+        End Function
+
+        ''' <summary>
+        ''' Настройки в web.config иногда приходят переносом строки, а управляющие символы в
+        ''' заголовок Authorization не пропускает сам HttpWebRequest (та же грабля, что в
+        ''' HotelPhotos.ashx и HotelPage.aspx.vb).
+        ''' </summary>
+        Private Shared Function CleanSetting(value As String) As String
+            If String.IsNullOrEmpty(value) Then Return ""
+            Dim builder As New StringBuilder(value.Length)
+            For Each symbol As Char In value
+                If Not Char.IsControl(symbol) Then builder.Append(symbol)
+            Next
+            Return builder.ToString().Trim()
+        End Function
+
+        ''' <summary>Один запрос страницы. Nothing — сеть/HTTP подвели.</summary>
+        Private Shared Function RequestPage(hotelId As String, pageToken As String,
+                                            affiliateClid As String, token As String) As String
+            Dim url As New StringBuilder()
+            url.Append(ApiHost).Append("/hotels/hotel/images/?hotel_id=")
+            url.Append(HttpUtility.UrlEncode(hotelId))
+            url.Append("&page_limit=").Append(PageLimit.ToString())
+            If Not String.IsNullOrEmpty(pageToken) Then
+                url.Append("&page_token=").Append(HttpUtility.UrlEncode(pageToken))
+            End If
+            If Not String.IsNullOrEmpty(affiliateClid) Then
+                url.Append("&affiliate_clid=").Append(HttpUtility.UrlEncode(affiliateClid))
+            End If
+
+            Dim request As HttpWebRequest = Nothing
+            Try
+                request = CType(WebRequest.Create(url.ToString()), HttpWebRequest)
+                request.Method = "GET"
+                request.Timeout = TimeoutMs
+                request.ReadWriteTimeout = TimeoutMs
+                request.Headers.Add("Authorization", "OAuth " & token)
+                request.Accept = "application/json"
+                request.ContentType = "application/json"
+                request.UserAgent = "hotel24.ru"
+
+                Using response As HttpWebResponse = CType(request.GetResponse(), HttpWebResponse)
+                    If response.StatusCode <> HttpStatusCode.OK Then Return Nothing
+                    Using reader As New IO.StreamReader(response.GetResponseStream(), Encoding.UTF8)
+                        Return reader.ReadToEnd()
+                    End Using
+                End Using
+            Catch ex As Exception
+                Return Nothing
+            End Try
+        End Function
+
+        ''' <summary>
+        ''' Сбор адресов из ответа партнёра в его настоящем виде:
+        '''
+        '''   "images": [ { "url_template": "https://…/2a0000…/%s",
+        '''                 "sizes": [ { "size": "XXXS", "width": 50 }, …, { "size": "XXL", "width": 1024 } ] } ]
+        '''
+        ''' Готовых ссылок в ответе нет: адрес получается подстановкой имени размера вместо %s.
+        ''' Берём самый крупный размер из этого же изображения — панель показывает кадр
+        ''' шириной в экран, и мелкий размер в ней был бы мылом.
+        '''
+        ''' Возвращает True, если шаблоны в ответе были: тогда резервный обход не нужен.
+        ''' </summary>
+        Private Shared Function CollectPhotoUrls(node As Object, urls As List(Of String)) As Boolean
+            Dim found As Boolean = False
+            WalkTemplates(node, urls, found)
+            Return found
+        End Function
+
+        Private Shared Sub WalkTemplates(node As Object, urls As List(Of String), ByRef found As Boolean)
+            If node Is Nothing Then Return
+
+            Dim dict = TryCast(node, Dictionary(Of String, Object))
+            If dict IsNot Nothing Then
+                Dim templateNode As Object = Nothing
+                If dict.TryGetValue("url_template", templateNode) Then
+                    Dim template = TryCast(templateNode, String)
+                    If Not String.IsNullOrEmpty(template) AndAlso template.IndexOf("%s", StringComparison.Ordinal) >= 0 Then
+                        found = True
+
+                        Dim built As String = template.Replace("%s", PickSizeAlias(dict))
+                        If built.Length <= 2048 AndAlso urls.Count < MaxUrls AndAlso Not urls.Contains(built) Then
+                            urls.Add(built)
+                        End If
+                    End If
+                End If
+
+                For Each pair As KeyValuePair(Of String, Object) In dict
+                    WalkTemplates(pair.Value, urls, found)
+                Next
+                Return
+            End If
+
+            Dim list = TryCast(node, Object())
+            If list IsNot Nothing Then
+                For Each item As Object In list
+                    WalkTemplates(item, urls, found)
+                Next
+            End If
+        End Sub
+
+        ''' <summary>
+        ''' Имя самого крупного размера изображения из его же массива sizes. Если массива нет
+        ''' или в нём нет ширины — XXL: это крупный размер в наборе партнёра (1024×640).
+        ''' </summary>
+        Private Shared Function PickSizeAlias(image As Dictionary(Of String, Object)) As String
+            Const DefaultAlias As String = "XXL"
+
+            Dim sizesNode As Object = Nothing
+            If Not image.TryGetValue("sizes", sizesNode) Then Return DefaultAlias
+
+            Dim sizes = TryCast(sizesNode, Object())
+            If sizes Is Nothing Then Return DefaultAlias
+
+            Dim bestAlias As String = ""
+            Dim bestWidth As Integer = -1
+
+            For Each entry As Object In sizes
+                Dim sizeDict = TryCast(entry, Dictionary(Of String, Object))
+                If sizeDict Is Nothing Then Continue For
+
+                Dim aliasNode As Object = Nothing
+                If Not sizeDict.TryGetValue("size", aliasNode) Then Continue For
+
+                Dim aliasName = TryCast(aliasNode, String)
+                If String.IsNullOrEmpty(aliasName) Then Continue For
+
+                Dim width As Integer = 0
+                Dim widthNode As Object = Nothing
+                If sizeDict.TryGetValue("width", widthNode) Then
+                    Integer.TryParse(Convert.ToString(widthNode), width)
+                End If
+
+                If width > bestWidth Then
+                    bestWidth = width
+                    bestAlias = aliasName
+                End If
+            Next
+
+            If bestAlias.Length = 0 Then Return DefaultAlias
+            Return bestAlias
+        End Function
+
+        ''' <summary>
+        ''' Резервный обход разобранного JSON. Значения по «говорящим» ключам идут первыми;
+        ''' если таких не нашлось вовсе, берём любые http-строки — так разбор переживёт смену
+        ''' схемы ответа у партнёра.
+        ''' </summary>
+        Private Shared Sub CollectUrls(node As Object, urls As List(Of String))
+            Dim byKey As New List(Of String)
+            Dim anyUrl As New List(Of String)
+            Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+
+            Walk(node, byKey, anyUrl, seen, Nothing)
+
+            Dim source As List(Of String) = If(byKey.Count > 0, byKey, anyUrl)
+            For Each candidate As String In source
+                If urls.Count >= MaxUrls Then Exit For
+                ' Страницы могут пересекаться одними и теми же снимками — в панели дубли
+                ' выглядели бы как ошибка, поэтому проверяем перед добавлением.
+                If Not urls.Contains(candidate) Then urls.Add(candidate)
+            Next
+        End Sub
+
+        Private Shared Sub Walk(node As Object, byKey As List(Of String), anyUrl As List(Of String),
+                                seen As HashSet(Of String), keyName As String)
+            If node Is Nothing Then Return
+
+            Dim dict = TryCast(node, Dictionary(Of String, Object))
+            If dict IsNot Nothing Then
+                For Each pair As KeyValuePair(Of String, Object) In dict
+                    Walk(pair.Value, byKey, anyUrl, seen, pair.Key)
+                Next
+                Return
+            End If
+
+            Dim list = TryCast(node, Object())
+            If list IsNot Nothing Then
+                For Each item As Object In list
+                    Walk(item, byKey, anyUrl, seen, keyName)
+                Next
+                Return
+            End If
+
+            Dim text = TryCast(node, String)
+            If text Is Nothing Then Return
+
+            text = text.Trim()
+            If text.Length < 12 OrElse text.Length > 2048 Then Return
+            If Not (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) OrElse
+                    text.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Then Return
+            ' Шаблон с подстановкой размера — не адрес картинки: такие собирает
+            ' WalkTemplates, а здесь он попал бы в список как битая ссылка.
+            If text.IndexOf("%s", StringComparison.Ordinal) >= 0 Then Return
+            If Not seen.Add(text) Then Return
+
+            anyUrl.Add(text)
+
+            Dim lowerKey As String = If(keyName, "").ToLowerInvariant()
+            If Array.IndexOf(UrlKeys, lowerKey) < 0 Then Return
+
+            ' Значение под ключом «image» и подобным может оказаться не адресом, а объектом —
+            ' объекты сюда не доходят (их разбирает ветка выше), поэтому здесь только строки.
+            byKey.Add(text)
+        End Sub
+
+        ''' <summary>Токен следующей страницы, если партнёр его прислал.</summary>
+        Private Shared Function ReadPageToken(node As Object) As String
+            Dim dict = TryCast(node, Dictionary(Of String, Object))
+            If dict Is Nothing Then Return Nothing
+
+            For Each pair As KeyValuePair(Of String, Object) In dict
+                Dim lowerKey As String = pair.Key.ToLowerInvariant()
+                If Array.IndexOf(PageTokenKeys, lowerKey) >= 0 Then
+                    Dim text = TryCast(pair.Value, String)
+                    If text IsNot Nothing AndAlso text.Trim().Length > 0 Then Return text.Trim()
+                End If
+            Next
+
+            ' Вложенные объекты — на случай, если ответ обёрнут в data/result.
+            For Each pair As KeyValuePair(Of String, Object) In dict
+                Dim nested As String = ReadPageToken(pair.Value)
+                If Not String.IsNullOrEmpty(nested) Then Return nested
+            Next
+
+            Return Nothing
+        End Function
+
+        ''' <summary>
+        ''' Карточка гостиницы из /hotels/hotel/: адрес, звёзды, рейтинг с числом отзывов,
+        ''' время заезда и выезда, удобства по группам, что рядом (метро, вокзалы).
+        '''
+        ''' Своего разбора здесь нет намеренно: тип YandexHotelDetails и кэширующий запрос
+        ''' FetchHotelDetailsCached в проекте уже есть — ими пользуется страница гостиницы и
+        ''' HotelPhotos.ashx. Второй парсер того же ответа однажды разошёлся бы с первым.
+        ''' Отсюда только чтение настроек, чтобы ручке не повторять их разбор.
+        ''' </summary>
+        Public Shared Function FetchHotel(hotelId As String) As YandexHotelDetails
+            If String.IsNullOrEmpty(hotelId) Then Return Nothing
+
+            hotelId = hotelId.Trim()
+            If hotelId.Length = 0 OrElse hotelId.Length > 100 Then Return Nothing
+
+            Dim token As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelOAuthToken"))
+            If token.Length = 0 Then Return Nothing
+
+            Dim affiliateClid As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelAffiliateClid"))
+
+            Try
+                Return YandexTravelClient.FetchHotelDetailsCached(hotelId, token, affiliateClid)
+            Catch ex As Exception
+                Return Nothing
+            End Try
+        End Function
+
+        ''' <summary>
+        ''' Сырой JSON от партнёра по белому списку путей — для выезжающей панели.
+        '''
+        ''' Зачем прокси, а не разбор здесь. Формат ответа /hotels/booking/offers/{id} большой и
+        ''' в коде сайта ещё не разобран; держать его разбор в браузере безопаснее: ошибка там
+        ''' ломает одну панель, а ошибка в App_Code роняет весь сайт. Поэтому сервер только
+        ''' пересылает запрос с токеном и кэширует ответ, а поля разбирает JavaScript.
+        '''
+        ''' Белый список путей обязателен: иначе ручка превратилась бы в открытый прокси к
+        ''' партнёрскому API под нашим токеном.
+        ''' </summary>
+        Public Shared Function FetchPartnerJson(path As String, query As String) As String
+            If Not IsAllowedPartnerPath(path) Then Return Nothing
+
+            Dim token As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelOAuthToken"))
+            If token.Length = 0 Then Return Nothing
+
+            Dim affiliateClid As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelAffiliateClid"))
+            If affiliateClid.Length > 0 Then
+                If String.IsNullOrEmpty(query) Then
+                    query = "affiliate_clid=" & HttpUtility.UrlEncode(affiliateClid)
+                Else
+                    query = query & "&affiliate_clid=" & HttpUtility.UrlEncode(affiliateClid)
+                End If
+            End If
+
+            Dim cacheKey As String = "partner_json|" & path & "|" & query
+            Dim cached As String = TryCast(HttpRuntime.Cache(cacheKey), String)
+            If cached IsNot Nothing Then Return cached
+
+            Dim url As String = ApiHost & "/" & path
+            If Not String.IsNullOrEmpty(query) Then url = url & "?" & query
+
+            Dim body As String = RequestUrl(url, token)
+            If body Is Nothing Then Return Nothing
+
+            ' Предложения меняются, но не посекундно: полчаса — разумный компромисс между
+            ' свежестью цены и нагрузкой на партнёра.
+            HttpRuntime.Cache.Insert(cacheKey, body, Nothing,
+                DateTime.UtcNow.AddMinutes(30), Cache.NoSlidingExpiration)
+
+            Return body
+        End Function
+
+        ''' <summary>
+        ''' Разрешённые пути. Всё остальное — отказ, чтобы ручка не стала открытым шлюзом.
+        ''' </summary>
+        Private Shared Function IsAllowedPartnerPath(path As String) As Boolean
+            If String.IsNullOrEmpty(path) Then Return False
+
+            path = path.Trim().Trim("/"c).ToLowerInvariant()
+            If path.Length > 200 Then Return False
+
+            If path = "hotels/hotel/offers" Then Return True
+
+            Dim bookingPrefix As String = "hotels/booking/offers/"
+            If path.StartsWith(bookingPrefix, StringComparison.Ordinal) Then
+                Dim offerId As String = path.Substring(bookingPrefix.Length)
+                If offerId.Length = 0 OrElse offerId.Length > 100 Then Return False
+                For Each symbol As Char In offerId
+                    If Char.IsLetterOrDigit(symbol) OrElse symbol = "-"c OrElse symbol = "_"c Then Continue For
+                    Return False
+                Next
+                Return True
+            End If
+
+            Return False
+        End Function
+
+        ''' <summary>Один GET с OAuth-токеном. Nothing — сеть или HTTP подвели.</summary>
+        Private Shared Function RequestUrl(url As String, token As String) As String
+            Dim request As HttpWebRequest = Nothing
+            Try
+                request = CType(WebRequest.Create(url), HttpWebRequest)
+                request.Method = "GET"
+                request.Timeout = TimeoutMs
+                request.ReadWriteTimeout = TimeoutMs
+                request.Headers.Add("Authorization", "OAuth " & token)
+                request.Accept = "application/json"
+                request.UserAgent = "hotel24.ru"
+
+                Using response As HttpWebResponse = CType(request.GetResponse(), HttpWebResponse)
+                    If response.StatusCode <> HttpStatusCode.OK Then Return Nothing
+                    Using reader As New IO.StreamReader(response.GetResponseStream(), Encoding.UTF8)
+                        Return reader.ReadToEnd()
+                    End Using
+                End Using
+            Catch ex As Exception
+                Return Nothing
+            End Try
+        End Function
+
+    End Class
+
+End Namespace

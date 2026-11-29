@@ -1,0 +1,1134 @@
+/* h24-card-compact — начало блока. По этой строке установщик находит уже
+   установленный блок и заменяет его целиком при повторном запуске. */
+
+/* ============================================================================
+   Карточка гостиницы: современный вид и компактная высота.
+
+   Сделано только стилями — разметка Landing.aspx и Search_yandex.aspx не меняется,
+   поэтому правка переживает любые изменения шаблонов.
+
+   Что изменилось по сравнению со «стандартной» карточкой:
+     • карточка — отдельная поверхность со скруглением 1rem, тонкой рамкой и мягкой
+       тенью; на наведении тень поднимается (в тёмной теме тени нет — там работает
+       подсветка рамки);
+     • фото больше не растянуто во всю ширину с острыми углами: это скруглённый блок
+       внутри карточки. На телефоне — квадрат 6,5rem слева, поэтому карточка остаётся
+       низкой;
+     • низ карточки отделён тонкой линией: цена крупная и жирная, условия серым —
+       один взгляд, одна строка;
+     • плашка расстояния стала нейтральной, тип жилья — маленький капсульный бейдж.
+
+   Цвета заданы для светлой темы; в тёмной их перекрывает блок палитры
+   (h24-theme-toggle), потому что он стоит выше и содержит !important для фона
+   и рамки карточки.
+   ============================================================================ */
+
+/* ---- Поверхность карточки ---------------------------------------------- */
+
+.hotel-card {
+    padding: .75rem;
+    background: #fff;
+    border: 1px solid #e8edf3;
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    transition: box-shadow .18s ease, border-color .18s ease;
+}
+
+.hotel-card:hover {
+    border-color: #dbe3ec;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .09);
+}
+
+/* В тёмной теме тени на тёмном не видно — вместо неё подсветка рамки. */
+html[data-theme='dark'] .hotel-card { box-shadow: none; }
+
+html[data-theme='dark'] .hotel-card:hover {
+    border-color: #3a4757 !important;
+    box-shadow: 0 0 0 1px #2f3b4a;
+}
+
+/* ---- Фото -------------------------------------------------------------- */
+
+.hotel-card .hotel-photo {
+    margin: 0;
+    width: 100%;
+    max-height: 11rem;
+    border-radius: .75rem;
+    overflow: hidden;
+}
+
+.hotel-card .hotel-photo > img,
+.hotel-card .hotel-photo > .hotel-gallery-track { object-fit: cover; }
+
+/* Телефон: фото слева квадратом. Именно это держит карточку низкой — раньше фото
+   занимало всю ширину сверху и удваивало высоту. */
+@media (max-width: 760px) {
+    .hotel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: .75rem;
+    }
+
+    .hotel-card .hotel-photo {
+        flex: 0 0 6.5rem;
+        width: 6.5rem;
+        height: 6.5rem;
+        max-height: none;
+        border-radius: .625rem;
+    }
+
+    .hotel-card .hotel-card-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+/* ---- Текст ------------------------------------------------------------- */
+
+.hotel-card .hotel-name {
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+}
+
+.hotel-card .hotel-type-row { margin-top: .25rem; }
+
+/* Тип жилья — маленький капсульный бейдж вместо крупной плашки. */
+.hotel-card .hotel-type {
+    display: inline-flex;
+    align-items: center;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .01em;
+}
+
+/* Адрес и удобства — по одной строке с многоточием. */
+.hotel-card .hotel-city,
+.hotel-card .hotel-offer-info {
+    margin-top: .25rem;
+    font-size: .8125rem;
+    line-height: 1.35;
+    color: #64748b;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+}
+
+.hotel-card .hotel-distance-row { margin-top: .3125rem; }
+
+/* Расстояние — нейтральная капсула, а не цветная плашка: цвет в карточке должен
+   остаться один — у цены. */
+.hotel-card .center-distance {
+    display: inline-block;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 500;
+}
+
+/* ---- Низ карточки: цена и условия -------------------------------------- */
+
+.hotel-card .hotel-stats {
+    margin-top: .625rem;
+    padding-top: .5rem;
+    border-top: 1px solid #eef2f7;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    row-gap: .125rem;
+}
+
+.hotel-card .hotel-stat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    row-gap: .125rem;
+}
+
+.hotel-card .price {
+    font-size: 1.1875rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+}
+
+.hotel-card .hotel-stay-info {
+    font-size: .75rem;
+    line-height: 1.3;
+    color: #8b98a9;
+    white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+    .hotel-card .hotel-stats { justify-content: space-between; }
+}
+
+/* Разделитель в тёмной теме: светлая линия на тёмной карточке светилась бы. */
+html[data-theme='dark'] .hotel-card .hotel-stats { border-top-color: #222c38; }
+
+/* Заглушка фото, пока картинка не приехала: переливающийся градиент в footer.css
+   светло-серый и на тёмной карточке давал бы вспышку. */
+html[data-theme='dark'] .hotel-card .hotel-photo:not(.photo-ready) {
+    background-image: linear-gradient(90deg, #1a222c 25%, #232e3a 37%, #1a222c 63%);
+}
+
+/* ---- Выезжающая панель гостиницы (drawer.snippet.html) ------------------
+   Панель выезжает справа поверх страницы. Разметку создаёт скрипт при первом
+   клике, поэтому в HTML страниц ничего не добавляется. */
+
+html.h24-drawer-open { overflow: hidden; }
+
+.h24-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(15, 23, 42, .48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
+}
+.h24-drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+
+.h24-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 901;
+    width: min(28rem, 94vw);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    color: #0f172a;
+    border-left: 1px solid #e8edf3;
+    box-shadow: -.5rem 0 2rem rgba(15, 23, 42, .18);
+    transform: translateX(102%);
+    transition: transform .26s cubic-bezier(.32, .72, 0, 1);
+    will-change: transform;
+}
+.h24-drawer.is-open { transform: none; }
+
+.h24-drawer-top {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .875rem 1rem;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.h24-drawer-heading {
+    font-size: .8125rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.h24-drawer-close {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 9999px;
+    background: #fff;
+    color: #475569;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.h24-drawer-close:hover { border-color: #cbd5e1; color: #0f172a; }
+
+.h24-drawer-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding-bottom: 1rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.h24-drawer-gallery {
+    display: flex;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+}
+
+.h24-drawer-photo {
+    flex: 0 0 auto;
+    height: 10rem;
+    width: auto;
+    border-radius: .75rem;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: #eef2f7;
+}
+
+.h24-drawer-name {
+    margin: .25rem 1rem 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -.01em;
+}
+
+.h24-drawer-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin: .5rem 1rem 0;
+}
+
+.h24-drawer-rating {
+    padding: .125rem .5rem;
+    border-radius: 9999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+
+.h24-drawer-chip {
+    padding: .125rem .5rem;
+    border-radius: 9999px;
+    background: #f1f4f8;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.h24-drawer-stars { color: #dc2626; font-size: .875rem; letter-spacing: .05em; }
+
+.h24-drawer-line {
+    margin: .5rem 1rem 0;
+    font-size: .875rem;
+    line-height: 1.45;
+    color: #475569;
+}
+
+.h24-drawer-list {
+    margin: .75rem 1rem 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.h24-drawer-list li {
+    position: relative;
+    padding-left: .875rem;
+    font-size: .8125rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+.h24-drawer-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .5rem;
+    width: .3125rem;
+    height: .3125rem;
+    border-radius: 50%;
+    background: #cbd5e1;
+}
+
+.h24-drawer-foot {
+    margin: .875rem 1rem 0;
+    padding-top: .875rem;
+    border-top: 1px solid #eef2f7;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .625rem;
+}
+
+.h24-drawer-price {
+    display: flex;
+    flex-direction: column;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: #0f172a;
+}
+
+.h24-drawer-stay {
+    font-size: .75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #8b98a9;
+}
+
+.h24-drawer-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .625rem 1rem;
+    border-radius: .625rem;
+    background: #4f46e5;
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.h24-drawer-open:hover { background: #4338ca; }
+
+/* Тёмная тема: панель такого же цвета, что и карточки, тени на тёмном не видно. */
+html[data-theme='dark'] .h24-drawer {
+    background: #151b23;
+    color: #e6eaef;
+    border-left-color: #2a3542;
+    box-shadow: none;
+}
+html[data-theme='dark'] .h24-drawer-top { border-bottom-color: #222c38; }
+html[data-theme='dark'] .h24-drawer-heading { color: #93a1b1; }
+html[data-theme='dark'] .h24-drawer-close {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+html[data-theme='dark'] .h24-drawer-close:hover { border-color: #4a5a6d; color: #fff; }
+html[data-theme='dark'] .h24-drawer-name { color: #eef2f6; }
+html[data-theme='dark'] .h24-drawer-photo { background: #1a222c; }
+html[data-theme='dark'] .h24-drawer-rating { background: #14301f; color: #79e0a2; }
+html[data-theme='dark'] .h24-drawer-chip { background: #1d2740; color: #a9c2ff; }
+html[data-theme='dark'] .h24-drawer-line { color: #b9c6d4; }
+html[data-theme='dark'] .h24-drawer-list li { color: #9fb0c3; }
+html[data-theme='dark'] .h24-drawer-list li::before { background: #3a4757; }
+html[data-theme='dark'] .h24-drawer-foot { border-top-color: #222c38; }
+html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
+
+@media (prefers-reduced-motion: reduce) {
+    .h24-drawer, .h24-drawer-backdrop { transition: none; }
+}
+
+/* ---- Панель в стиле карточки объявления --------------------------------
+   Устройство: тёмная шапка с ценой (прилипает к верху), полоса фактов, свёрнутые
+   подробности, полноширинная галерея с точками, текст и закреплённая нижняя полоса
+   действий. Шапка и низ — position: sticky внутри прокручиваемой панели, поэтому
+   обёртка-скроллер не нужна. */
+
+.h24-drawer {
+    display: block;
+    overflow-y: auto;
+    padding: 0;
+    width: min(30rem, 100vw);
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+
+    /* translate3d вместо translateX: панель уезжает на собственном слое, без перерисовки
+       страницы под ней — на слабых машинах это и есть разница между «плавно» и «дёргается».
+
+       Кривая (.22, .61, .36, 1) — быстрое начало и длинное мягкое торможение: движение
+       читается как «выехала», а не «проехала». Прежние .26s на глаз выглядели рывком,
+       особенно на выезде.
+
+       102%, а не 100%: у панели слева тень, и при точных 100% её край оставался бы виден
+       полоской у правого края окна. */
+    transform: translate3d(102%, 0, 0);
+    transition: transform .38s cubic-bezier(.22, .61, .36, 1),
+                box-shadow .38s cubic-bezier(.22, .61, .36, 1);
+}
+
+.h24-drawer.is-open { transform: translate3d(0, 0, 0); }
+
+/* Затемнение проявляется чуть быстрее панели: если тянуть его столько же, экран
+   успевает потемнеть уже после того, как панель встала, и движение выглядит рваным. */
+.h24-drawer-backdrop {
+    transition: opacity .3s cubic-bezier(.22, .61, .36, 1);
+}
+
+/* Отключение движения должно стоять ПОСЛЕ новых правил: у media-запроса то же старшинство,
+   и правило, объявленное в файле раньше, им перебивается. Этот блок дублирует тот, что
+   стоит в начале раздела панели. */
+@media (prefers-reduced-motion: reduce) {
+    .h24-drawer,
+    .h24-drawer-backdrop { transition: none; }
+}
+
+/* ---- Шапка: назад, цена, избранное ---- */
+
+.h24d-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .625rem .875rem;
+    background: #2c3136;
+    color: #fff;
+}
+
+.h24d-back,
+.h24d-fav {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: .5rem;
+    background: rgba(255, 255, 255, .12);
+    color: inherit;
+    cursor: pointer;
+}
+.h24d-back svg,
+.h24d-fav svg { width: 1.25rem; height: 1.25rem; }
+.h24d-back:hover,
+.h24d-fav:hover { background: rgba(255, 255, 255, .22); }
+.h24d-fav.is-on { color: #fbbf24; }
+
+.h24d-price {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.h24d-price-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.h24d-price-note { font-size: .75rem; opacity: .75; }
+
+/* ---- Полоса фактов ---- */
+
+.h24d-facts {
+    display: flex;
+    background: #f7f9fb;
+    border-bottom: 1px solid #e8edf3;
+}
+
+.h24d-fact {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .75rem;
+}
+.h24d-fact + .h24d-fact { border-left: 1px solid #e8edf3; }
+
+.h24d-fact-icon { flex: 0 0 auto; color: #64748b; }
+.h24d-fact-icon svg { display: block; width: 1.375rem; height: 1.375rem; }
+
+.h24d-fact-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.h24d-fact-label {
+    font-size: .625rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #8b98a9;
+}
+.h24d-fact-value {
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---- Свёрнутые подробности ---- */
+
+.h24d-more {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .625rem .75rem;
+    border: 0;
+    border-bottom: 1px solid #e8edf3;
+    background: #fff;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+.h24d-more svg { width: .875rem; height: .875rem; transition: transform .18s ease; }
+.h24d-more[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+.h24d-details {
+    padding: .75rem 1rem;
+    background: #fff;
+    border-bottom: 1px solid #e8edf3;
+}
+.h24d-details p {
+    margin: 0 0 .375rem;
+    font-size: .8125rem;
+    line-height: 1.5;
+    color: #475569;
+}
+.h24d-details p:last-child { margin-bottom: 0; }
+
+/* ---- Полоса раздела и галерея ---- */
+
+.h24d-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .5rem .875rem;
+    background: #2c3136;
+    color: #fff;
+}
+.h24d-band-title {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.h24d-count { font-size: .75rem; opacity: .7; font-variant-numeric: tabular-nums; }
+
+.h24d-gallery-wrap { position: relative; background: #2c3136; }
+
+.h24d-gallery {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.h24d-gallery::-webkit-scrollbar { display: none; }
+
+.h24d-photo {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 15rem;
+    object-fit: cover;
+    scroll-snap-align: start;
+    background: #3a4046;
+}
+
+.h24d-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, .35);
+    color: #fff;
+    cursor: pointer;
+}
+.h24d-arrow svg { width: 1.125rem; height: 1.125rem; }
+.h24d-arrow:hover { background: rgba(0, 0, 0, .55); }
+.h24d-prev { left: .5rem; }
+.h24d-next { right: .5rem; }
+
+.h24d-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .5rem;
+    background: #2c3136;
+}
+.h24d-dot {
+    /* flex: 0 0 auto обязателен: точек бывает до десяти, и при сжатии (flex-shrink по
+       умолчанию равен единице) они превращаются в вертикальные чёрточки вместо кружков. */
+    flex: 0 0 auto;
+    width: .5rem;
+    height: .5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, .4);
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.h24d-dot.is-active { background: #fff; transform: scale(1.15); }
+.h24d-dot.is-active { background: #fff; }
+
+/* ---- Текст ---- */
+
+.h24d-text { padding: .875rem 1rem; }
+
+.h24d-note {
+    margin: 0 0 .5rem;
+    font-size: .8125rem;
+    color: #64748b;
+}
+
+.h24d-name {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #0f172a;
+}
+
+.h24d-rating {
+    display: inline-block;
+    margin-left: .5rem;
+    padding: .0625rem .5rem;
+    border-radius: 9999px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: .8125rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.h24d-desc {
+    margin: .5rem 0 0;
+    font-size: .875rem;
+    line-height: 1.5;
+    color: #475569;
+}
+
+/* ---- Нижняя полоса действий ---- */
+
+.h24d-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .875rem;
+    background: #fff;
+    border-top: 1px solid #e8edf3;
+    box-shadow: 0 -.25rem 1rem rgba(15, 23, 42, .06);
+}
+
+.h24d-foot-icons { flex: 0 0 auto; display: flex; gap: .375rem; }
+
+.h24d-map {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .5rem .75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: .625rem;
+    background: #f7f9fb;
+    color: #475569;
+    font-size: .8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.h24d-map svg { width: 1.125rem; height: 1.125rem; }
+
+.h24d-cta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    padding: .75rem 1rem;
+    border-radius: .625rem;
+    background: #2b8fd8;
+    color: #fff;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+.h24d-cta svg { flex: 0 0 auto; width: 1rem; height: 1rem; }
+.h24d-cta:hover { background: #2276b4; }
+
+/* ---- Тёмная тема ---- */
+
+html[data-theme='dark'] .h24d-head,
+html[data-theme='dark'] .h24d-band,
+html[data-theme='dark'] .h24d-gallery-wrap,
+html[data-theme='dark'] .h24d-dots { background: #1b2430; }
+
+html[data-theme='dark'] .h24d-facts { background: #12171d; border-bottom-color: #2a3542; }
+html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
+html[data-theme='dark'] .h24d-fact-icon { color: #93a1b1; }
+html[data-theme='dark'] .h24d-fact-value { color: #e6eaef; }
+
+html[data-theme='dark'] .h24d-more {
+    background: #151b23;
+    border-bottom-color: #2a3542;
+    color: #93a1b1;
+}
+
+html[data-theme='dark'] .h24d-details { background: #151b23; border-bottom-color: #2a3542; }
+html[data-theme='dark'] .h24d-details p { color: #b9c6d4; }
+
+html[data-theme='dark'] .h24d-photo { background: #232e3a; }
+html[data-theme='dark'] .h24d-name { color: #eef2f6; }
+html[data-theme='dark'] .h24d-rating { background: #14301f; color: #79e0a2; }
+html[data-theme='dark'] .h24d-desc { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-note { color: #93a1b1; }
+
+html[data-theme='dark'] .h24d-foot {
+    background: #151b23;
+    border-top-color: #2a3542;
+    box-shadow: none;
+}
+html[data-theme='dark'] .h24d-map {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+/* ---- Компьютер: светлая шапка, как в образце ----------------------------
+   На телефоне остаётся тёмная полоса с шевроном «назад» (места мало, а жест привычный).
+   На широком экране — белая шапка: звезда слева, крупная цена с условием и городом,
+   крестик в синем квадрате справа. Разметка та же: элементы переставляются через order,
+   а у кнопки закрытия просто показывается вторая иконка. */
+
+.h24d-i-close { display: none; }
+
+.h24d-loc { display: none; }
+.h24d-loc::before { content: "|"; margin-right: .5rem; opacity: .45; }
+
+@media (min-width: 761px) {
+    .h24-drawer { width: min(44rem, 92vw); }
+
+    .h24d-head {
+        background: #fff;
+        color: #0f172a;
+        border-bottom: 1px solid #e8edf3;
+        gap: .875rem;
+        padding: .75rem 1rem;
+    }
+
+    .h24d-fav {
+        order: 0;
+        width: 2rem;
+        height: 2rem;
+        border: 0;
+        background: none;
+        color: #475569;
+    }
+    .h24d-fav:hover { background: none; color: #0f172a; }
+    .h24d-fav.is-on { color: #eab308; }
+
+    .h24d-price {
+        order: 1;
+        flex-direction: row;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: .375rem;
+    }
+    .h24d-price-value { font-size: 1.5rem; letter-spacing: -.03em; }
+    .h24d-price-note { font-size: .9375rem; color: #64748b; opacity: 1; }
+    .h24d-loc { display: inline-block; font-size: .9375rem; color: #64748b; }
+
+    .h24d-back {
+        order: 2;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: .25rem;
+        background: #2b8fd8;
+        color: #fff;
+    }
+    .h24d-back:hover { background: #2276b4; }
+
+    .h24d-i-back { display: none; }
+    .h24d-i-close { display: block; }
+    .h24d-back svg { width: 1.25rem; height: 1.25rem; }
+}
+
+/* Тёмная тема: шапка не белеет, остаётся тёмной — иначе на тёмной панели получалась бы
+   светлая полоса. Старшинство от атрибута перебивает правила выше независимо от порядка. */
+@media (min-width: 761px) {
+    html[data-theme='dark'] .h24d-head {
+        background: #1b2430;
+        color: #e6eaef;
+        border-bottom-color: #2a3542;
+    }
+    html[data-theme='dark'] .h24d-fav { color: #b6c2d0; }
+    html[data-theme='dark'] .h24d-fav:hover { color: #fff; }
+    html[data-theme='dark'] .h24d-price-note,
+    html[data-theme='dark'] .h24d-loc { color: #93a1b1; }
+}
+
+/* ---- Раскладка: телефон и компьютер -------------------------------------
+   Разметка одна. На телефоне обёртки .h24d-stage и .h24d-stack «растворяются»
+   (display: contents) — их дети снова становятся детьми панели, и порядок задаётся
+   order: шапка, факты, подробности, фото, текст, действия. На компьютере те же обёртки
+   становятся двумя колонками: фото слева на всю высоту, карточка справа. */
+
+@media (max-width: 899px) {
+    /* Панель уже flex, а не block: order работает только во flex/grid. */
+    .h24-drawer {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .h24-drawer > * { flex: 0 0 auto; }
+
+    .h24d-stage,
+    .h24d-stack { display: contents; }
+
+    .h24d-head { order: 1; }
+    .h24d-facts { order: 2; }
+    .h24d-more { order: 3; }
+    .h24d-details { order: 4; }
+    .h24d-band { order: 5; }
+    .h24d-gallery-wrap,
+    .h24d-gallery { order: 6; }
+    .h24d-dots { order: 7; }
+    .h24d-text { order: 8; }
+    .h24d-foot { order: 9; }
+}
+
+@media (min-width: 900px) {
+    .h24-drawer {
+        width: 100vw;
+        display: grid;
+        /* Ровно пополам: фото слева, карточка справа. Прошлый вариант отдавал фотографиям
+           всё, что осталось после карточки в 44rem, и на широком экране перекос был заметен. */
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: 100%;
+        overflow: hidden;
+        background: transparent;
+    }
+
+    .h24d-stage {
+        grid-column: 1;
+        grid-row: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: #0f1216;
+        overflow: hidden;
+    }
+
+    .h24d-stack {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+        background: #fff;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Полоса «Фотографии» и точки остаются своей высоты, лента занимает остальное. */
+    .h24d-band { flex: 0 0 auto; }
+    .h24d-gallery-wrap { flex: 1 1 auto; min-height: 0; }
+    .h24d-gallery { height: 100%; }
+    .h24d-photo { height: 100%; }
+    .h24d-dots { flex: 0 0 auto; }
+}
+
+@media (min-width: 900px) {
+    html[data-theme='dark'] .h24d-stack { background: #151b23; }
+    html[data-theme='dark'] .h24d-stage { background: #0a0e12; }
+}
+
+/* ---- Левая сцена крупным планом (компьютер) -----------------------------
+   По образцу фотосмотрителя: снимок не во весь край, а с полями на тёмном фоне,
+   название по центру верхней полосы, счётчик справа, крупные стрелки по сторонам
+   и точки под снимком. Всё это работает только на широком экране: на телефоне
+   лента остаётся частью карточки и полей не требует. */
+
+@media (min-width: 900px) {
+    .h24d-gallery-wrap { padding: 1.25rem 1.5rem; }
+
+    .h24d-photo { border-radius: .375rem; }
+
+    .h24d-band {
+        align-items: center;
+        padding: .75rem 1.5rem;
+    }
+
+    /* Название по центру, счётчик прижат вправо: с flex-ratio заголовок встаёт
+       по центру самой полосы, а не по центру свободного места после счётчика. */
+    .h24d-band-title {
+        flex: 1 1 auto;
+        text-align: center;
+        font-size: .8125rem;
+        letter-spacing: .12em;
+    }
+
+    .h24d-count { flex: 0 0 auto; font-size: .8125rem; }
+
+    .h24d-arrow {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+    .h24d-arrow svg { width: 1.25rem; height: 1.25rem; }
+    .h24d-prev { left: 2rem; }
+    .h24d-next { right: 2rem; }
+
+    .h24d-dots {
+        gap: .5rem;
+        padding: .875rem;
+    }
+    .h24d-dot {
+        width: .5625rem;
+        height: .5625rem;
+    }
+}
+
+/* ---- Вкладки левой сцены («Фото» / «Карта») -----------------------------
+   Только компьютер: на телефоне лента остаётся частью карточки, и полоса там лишняя. */
+
+.h24d-tabs { display: none; }
+
+/* Атрибут hidden обязан побеждать наши display: flex/grid — иначе переключение вкладок
+   ничего не скрывает. Это же правило нужно и для скрытия ленты при открытой карте. */
+.h24d-band[hidden],
+.h24d-gallery-wrap[hidden],
+.h24d-gallery[hidden],
+.h24d-dots[hidden],
+.h24d-tabs[hidden],
+.h24d-tab[hidden],
+.h24d-map-box[hidden] { display: none !important; }
+
+@media (min-width: 900px) {
+    .h24d-tabs {
+        flex: 0 0 auto;
+        display: flex;
+        gap: .5rem;
+        padding: .75rem 1.5rem 1.25rem;
+    }
+
+    .h24d-tab {
+        flex: 1 1 0;
+        padding: .625rem .75rem;
+        border: 1px solid rgba(255, 255, 255, .35);
+        border-radius: .25rem;
+        background: transparent;
+        color: #e6eaef;
+        font-family: inherit;
+        font-size: .8125rem;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    .h24d-tab:hover { border-color: rgba(255, 255, 255, .7); }
+    .h24d-tab.is-active {
+        background: #2b8fd8;
+        border-color: #2b8fd8;
+        color: #fff;
+    }
+
+    .h24d-map-box {
+        flex: 1 1 auto;
+        min-height: 0;
+        background: #0b1017;
+    }
+
+    .h24d-map-frame {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+}
+
+/* ---- Номера и цены ------------------------------------------------------
+   Блок под описанием: каждый номер с площадью, кроватями и до трёх тарифов.
+   Работает в обеих раскладках; на телефоне получает order, чтобы остаться на своём
+   месте — после текста и перед полосой действий. */
+
+.h24d-rooms {
+    padding: .875rem 1rem 0;
+    margin-top: .875rem;
+    border-top: 1px solid #eef2f7;
+}
+
+.h24d-rooms-title {
+    margin: 0 0 .25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.h24d-rooms-note {
+    margin: 0 0 .5rem;
+    font-size: .75rem;
+    color: #8b98a9;
+}
+
+.h24d-room {
+    padding: .625rem 0;
+    border-top: 1px solid #f1f4f8;
+}
+.h24d-room:first-of-type { border-top: 0; }
+
+.h24d-room-name {
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #1e293b;
+}
+
+.h24d-room-meta,
+.h24d-room-more {
+    margin-top: .125rem;
+    font-size: .75rem;
+    color: #8b98a9;
+}
+
+.h24d-rate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .125rem .5rem;
+    margin-top: .375rem;
+}
+
+.h24d-rate-price {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+.h24d-rate-note {
+    font-size: .75rem;
+    color: #64748b;
+}
+
+@media (max-width: 899px) {
+    .h24d-rooms { order: 8; }
+}
+
+html[data-theme='dark'] .h24d-rooms { border-top-color: #222c38; }
+html[data-theme='dark'] .h24d-rooms-title { color: #eef2f6; }
+html[data-theme='dark'] .h24d-room { border-top-color: #1f2933; }
+html[data-theme='dark'] .h24d-room-name { color: #e6eaef; }
+html[data-theme='dark'] .h24d-rate-price { color: #eef2f6; }
+html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
+
+/* h24-card-compact — конец блока. */

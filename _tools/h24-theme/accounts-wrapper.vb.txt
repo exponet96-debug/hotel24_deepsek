@@ -1,0 +1,17 @@
+        ''' <summary>
+        ''' Правая часть шапки: переключатель темы и значок посетителя.
+        '''
+        ''' Обёртка, а не сама разметка: шапка скопирована в каждой странице, и это
+        ''' единственное место, где кнопку можно добавить один раз на все. См.
+        ''' HotelsApp.ThemeToggle.
+        ''' </summary>
+        Public Shared Function HeaderAvatar() As String
+            Try
+                Return ThemeToggle.HeaderHtml() & HeaderAvatarCore()
+            Catch ex As Exception
+                ' Кнопка темы не стоит того, чтобы ронять из-за неё шапку на всех
+                ' страницах: без неё сайт работает как раньше.
+                Return HeaderAvatarCore()
+            End Try
+        End Function
+

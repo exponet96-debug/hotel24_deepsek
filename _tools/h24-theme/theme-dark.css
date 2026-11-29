@@ -1,0 +1,562 @@
+/* h24-theme-toggle — начало блока. По этой строке установщик находит уже
+   установленный блок и заменяет его целиком при повторном запуске. */
+
+/* ============================================================================
+   Переключатель темы «дарк / лайт» — кнопка и тёмная палитра.
+
+   Почему палитра здесь, а не в отдельном theme.css. footer.css подключён в <head>
+   всех страниц сайта, поэтому перекраска приходит раньше первой отрисовки. Отдельный
+   <link> пришлось бы вписывать в шесть десятков .aspx — ровно то, чего в проекте
+   избегают: правую часть шапки собирает одна функция (Accounts.HeaderAvatar), а не
+   страницы.
+
+   Включается атрибутом data-theme='dark' на <html>. Его ставит скрипт из
+   HotelsApp.ThemeToggle.BootScript() — он отдаётся вместе с кнопкой в шапке, то есть
+   в начале <body>, до содержимого страницы. Поэтому белого мигания при переходе нет.
+
+   Блок целиком заменяется при повторном запуске install.ps1: правки палитры делаются
+   здесь, а не руками на сервере.
+   ============================================================================ */
+
+/* ---- Кнопка -------------------------------------------------------------- */
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #475569;
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.theme-toggle:hover { border-color: #94a3b8; color: #0f172a; }
+
+.theme-toggle:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 2px;
+}
+
+.theme-toggle svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    display: block;
+    flex: none;
+}
+
+/* Показываем иконку ДЕЙСТВИЯ: в светлой теме — луну («сделай тёмной»), в тёмной —
+   солнце. Обе иконки есть в разметке всегда, переключает их только этот атрибут,
+   поэтому кнопка не мигает при загрузке и работает даже без скрипта.
+
+   Селекторы нарочно длиннее правила выше (.theme-toggle svg с display:block):
+   одиночный класс .theme-toggle-sun проиграл бы ему по весу, и обе иконки
+   показывались бы разом. */
+.theme-toggle .theme-toggle-moon { display: block; }
+.theme-toggle .theme-toggle-sun { display: none; }
+
+html[data-theme='dark'] .theme-toggle .theme-toggle-moon { display: none; }
+html[data-theme='dark'] .theme-toggle .theme-toggle-sun { display: block; }
+
+/* В мобильной панели слева от бургера рамку и заливку убираем — так же, как у значка
+   ИИ-помощника (.mobile-nav-actions .site-header-ai): три кнопки с рамками спорили бы. */
+.mobile-nav-actions .theme-toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    background: none;
+    color: #475569;
+}
+
+.mobile-nav-actions .theme-toggle svg {
+    width: 1.375rem;
+    height: 1.375rem;
+}
+
+html[data-theme='dark'] .mobile-nav-actions .theme-toggle { color: #b6c2d0; }
+
+/* Кнопка темы в самой шапке: базовая разметка задаёт ей белый фон и серую иконку —
+   в светлой шапке это правильно, в тёмной белый кружок выглядел бы чужим. */
+html[data-theme='dark'] .theme-toggle {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .theme-toggle:hover {
+    background: #22304a;
+    border-color: #4a5a6d;
+    color: #eef2f6;
+}
+
+/* ---- Страховка от невидимого текста -------------------------------------
+   Классы страниц часто задают цвет явно (color: #0f172a и подобные). Когда такой
+   блок перекрашивается в тёмный, текст остаётся тёмным на тёмном. Поэтому каждый
+   блок, который мы перекрасили, обязан сам отдавать светлый цвет потомкам: те, кому
+   цвет назначен классом, его сохранят, а наследованный — станет читаемым. */
+
+html[data-theme='dark'] #filtersPanel,
+html[data-theme='dark'] .sidebar,
+html[data-theme='dark'] .amenity-list,
+html[data-theme='dark'] .ya-search-bar,
+html[data-theme='dark'] .ya-search-wrap,
+html[data-theme='dark'] .sort-dropdown-list,
+html[data-theme='dark'] .mobile-nav-drawer,
+html[data-theme='dark'] .hotel-card { color: #e6eaef; }
+
+/* Нативные списки выбора рисует сама система: без этого пункты <select> остаются
+   светлыми с белым текстом, и выбранное значение не читается. */
+html[data-theme='dark'] option {
+    background-color: #1b2430;
+    color: #e6eaef;
+}
+
+/* Почти чёрный текст из утилит, которые не попали в список выше. */
+html[data-theme='dark'] .text-black,
+html[data-theme='dark'] .text-neutral-900,
+html[data-theme='dark'] .text-zinc-900 { color: #e9edf2; }
+
+html[data-theme='dark'] strong,
+html[data-theme='dark'] b { color: #f1f4f8; }
+
+/* ---- Тёмная палитра ------------------------------------------------------ */
+
+html[data-theme='dark'] {
+    color-scheme: dark;
+
+    --h24-bg: #0f1216;
+    --h24-surface: #151b23;
+    --h24-surface-2: #1b2430;
+    --h24-border: #2a3542;
+    --h24-text: #e6eaef;
+    --h24-muted: #93a1b1;
+}
+
+html[data-theme='dark'] body {
+    background: var(--h24-bg);
+    color: var(--h24-text);
+}
+
+/* Заголовки. В разметке цвет часто задан классом страницы (.home-section-title и
+   подобные, #0f172a), поэтому правило по тегу со старшинством от атрибута: иначе
+   тёмный текст остался бы тёмным на тёмном. */
+html[data-theme='dark'] h1,
+html[data-theme='dark'] h2,
+html[data-theme='dark'] h3,
+html[data-theme='dark'] h4,
+html[data-theme='dark'] h5,
+html[data-theme='dark'] h6 { color: #eef2f6; }
+
+html[data-theme='dark'] .subtitle { color: #9fb0c3; }
+
+/* ---- Шапка --------------------------------------------------------------- */
+
+html[data-theme='dark'] .site-header {
+    background: #121821;
+    border-bottom-color: var(--h24-border);
+    color: var(--h24-text);
+}
+
+/* Логотип: чёрная надпись на прозрачном фоне в тёмной теме не видна. invert гасит
+   светлоту (чёрное становится белым), hue-rotate(180deg) возвращает на место оттенок
+   красного бейджа — без него он стал бы бирюзовым. */
+html[data-theme='dark'] .site-logo-img,
+html[data-theme='dark'] .mobile-nav-logo img { filter: invert(1) hue-rotate(180deg); }
+
+html[data-theme='dark'] .site-header-ai {
+    background: #1c2431;
+    border-color: #33415a;
+    color: #a9bcff;
+}
+
+html[data-theme='dark'] .site-header-ai:hover {
+    background: #232e3e;
+    border-color: #44526b;
+}
+
+html[data-theme='dark'] .site-header-wishlist { color: #b6c2d0; }
+
+html[data-theme='dark'] .site-header-wishlist:hover {
+    background: #1c2431;
+    color: #ff7a7a;
+}
+
+html[data-theme='dark'] .site-header-promo {
+    background: #382a17;
+    border-color: #5b4326;
+    color: #ffcf8f;
+}
+
+html[data-theme='dark'] .site-header-promo:hover {
+    background: #46341c;
+    border-color: #6d512e;
+}
+
+html[data-theme='dark'] .site-header-user {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #b6c2d0;
+}
+
+html[data-theme='dark'] .site-header-user:hover {
+    border-color: #4a5a6d;
+    color: #ffffff;
+}
+
+html[data-theme='dark'] .site-header-user.is-signed {
+    background: #1b2c4a;
+    border-color: #2f4a75;
+    color: #8fb8ff;
+}
+
+html[data-theme='dark'] .site-header-user.is-signed:hover { background: #22385c; }
+
+/* ---- Подвал и мобильная панель ------------------------------------------ */
+
+html[data-theme='dark'] .site-footer {
+    background: #11161d;
+    border-top-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .site-footer-nav a { color: #9fb0c3; }
+html[data-theme='dark'] .site-footer-nav a:hover { color: #e6eaef; }
+html[data-theme='dark'] .site-footer-copy { color: #7d8b9c; }
+
+html[data-theme='dark'] .mobile-nav-bar {
+    background: #121821;
+    border-top-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .mobile-nav-drawer {
+    background: var(--h24-surface);
+    color: var(--h24-text);
+}
+
+html[data-theme='dark'] .mobile-nav-drawer-header { border-bottom-color: var(--h24-border); }
+
+html[data-theme='dark'] .mobile-nav-drawer-links a {
+    color: #cfd8e3;
+    border-bottom-color: #243040;
+}
+
+/* ---- Поля ввода ---------------------------------------------------------- */
+
+html[data-theme='dark'] input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+    background: var(--h24-surface-2);
+    color: var(--h24-text);
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder { color: #7d8b9c; }
+
+/* ---- Панель поиска (SearchForm.ascx) ------------------------------------
+   Плашка, в которой лежат вкладки разделов и сама форма. Белый фон у неё задан в
+   site.css, поэтому перекрашиваем и обёртку, и форму, и поля: у поля назначения
+   своя рамка и своя заливка. */
+
+html[data-theme='dark'] .ya-search-wrap { background: var(--h24-surface); }
+
+html[data-theme='dark'] .ya-search-bar {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+    box-shadow: none;
+}
+
+html[data-theme='dark'] .ya-field {
+    background: var(--h24-surface-2);
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] .ya-field input,
+html[data-theme='dark'] .ya-field select { background: transparent; }
+
+html[data-theme='dark'] .ya-field label,
+html[data-theme='dark'] .ya-search-bar label { color: var(--h24-muted); }
+
+/* Свёрнутая форма телефона (одна кнопка вместо полей). */
+html[data-theme='dark'] .ya-search-compact {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .ya-search-compact-sub { color: var(--h24-muted); }
+
+/* ---- Сайдбар фильтров (Search_yandex.aspx, <aside id="filtersPanel">) ---- */
+
+html[data-theme='dark'] #filtersPanel,
+html[data-theme='dark'] .sidebar {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] #filtersPanel h3,
+html[data-theme='dark'] .sidebar h3 { color: #eef2f6; }
+
+html[data-theme='dark'] .filter-group label { color: var(--h24-muted); }
+
+html[data-theme='dark'] .btn.btn-secondary {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .btn.btn-secondary:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+    color: #dbe6f3;
+}
+
+/* Выбранное место поиска внутри сайдбара. */
+html[data-theme='dark'] .location-selected {
+    background: #1a222c;
+    border-color: #33414f;
+}
+
+html[data-theme='dark'] .location-selected-name { color: var(--h24-text); }
+html[data-theme='dark'] .location-clear { color: #8fb8ff; }
+
+/* Группы фильтров: звёздность, удобства, расположение. Белая плашка у каждой группы
+   своя — это .amenity-list (см. Search_yandex.aspx:409 и Landing.aspx), поэтому
+   перекрашиваем именно её, а не .filter-group: у него фона нет.
+
+   Текст строк — отдельным правилом с более длинным селектором: общее правило
+   .filter-group label (0,2,2) перебило бы одиночный класс .amenity-checkbox-text
+   (0,2,1), и подписи остались бы серыми на тёмном. */
+html[data-theme='dark'] .amenity-list {
+    background: var(--h24-surface-2);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .filter-group .amenity-checkbox-text { color: #cfd8e3; }
+html[data-theme='dark'] .filter-group .amenity-count { color: #8fb8ff; }
+
+html[data-theme='dark'] .amenity-checkbox:hover { background: #22304a; }
+
+/* Квадратики флажков: снятый — тёмный с серой рамкой, отмеченный не трогаем (у него
+   своя заливка цветом бренда), поэтому :not(:checked). */
+html[data-theme='dark'] .filter-group .amenity-checkbox input[type='checkbox']:not(:checked) {
+    background-color: #16202b;
+    border-color: #4a5a6d;
+}
+
+html[data-theme='dark'] .filter-divider { border-color: var(--h24-border); }
+
+/* ---- Страницы-гиды (Weekend / Business / Hostels / Street) --------------
+   Вводный абзац .guide-lead и текст статьи .guide-body приходят с цветом из
+   site.css (#1e293b и подобные) — на тёмном фоне он не читается вовсе. Заголовки
+   внутри статьи закрывает общее правило для h1–h6, остальное — здесь. */
+
+html[data-theme='dark'] .guide,
+html[data-theme='dark'] .guide-lead,
+html[data-theme='dark'] .guide-body,
+html[data-theme='dark'] .guide-body p,
+html[data-theme='dark'] .guide-body li,
+html[data-theme='dark'] .guide-body dd,
+html[data-theme='dark'] .guide-cross,
+html[data-theme='dark'] .guide-wait,
+html[data-theme='dark'] .guide-cta p { color: #c2cedb; }
+
+/* Ссылки в тексте статьи: синие #2563eb на тёмном почти не видны. */
+html[data-theme='dark'] .guide-body a,
+html[data-theme='dark'] .guide-cross a,
+html[data-theme='dark'] .guide-lead a { color: #8fb8ff; }
+
+/* Заглушка «текст собирается»: светлые полоски на тёмном фоне выглядели бы вспышкой. */
+html[data-theme='dark'] .guide-skeleton-line { background: #232e3a; }
+
+/* Блок «Где остановиться» — карточка с собственной светлой заливкой. */
+html[data-theme='dark'] .guide-cta {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+/* Разделитель внутри статьи: оставляем заметным, но не белым. */
+html[data-theme='dark'] .guide hr,
+html[data-theme='dark'] .guide-body hr { border-top-color: #3a4757; }
+
+/* ---- Сортировка и панель сортировки ------------------------------------- */
+
+html[data-theme='dark'] .sort-dropdown-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .sort-dropdown-btn:hover { background: #22304a; }
+
+html[data-theme='dark'] .sort-dropdown-list {
+    background: var(--h24-surface);
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .sort-dropdown-list a,
+html[data-theme='dark'] .sort-dropdown-list button { color: #cfd8e3; }
+
+html[data-theme='dark'] .sort-panel-list { background: var(--h24-surface); }
+
+/* ---- Утилиты Tailwind, которыми свёрстаны карточки и панели --------------
+   site.css — собранный Tailwind, цвета в нём зашиты в утилиты, а не в переменные.
+   Поэтому самый дешёвый способ перекрасить карточки разом — переопределить те
+   утилиты, которыми они свёрстаны. Старшинство даёт атрибут на <html>, !important
+   не нужен. */
+
+html[data-theme='dark'] .bg-white { background-color: var(--h24-surface); }
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] .bg-gray-50 { background-color: #121820; }
+html[data-theme='dark'] .bg-slate-100,
+html[data-theme='dark'] .bg-gray-100 { background-color: #1a222c; }
+html[data-theme='dark'] .bg-slate-200,
+html[data-theme='dark'] .bg-gray-200 { background-color: #232e3a; }
+
+html[data-theme='dark'] .text-slate-900,
+html[data-theme='dark'] .text-gray-900 { color: #e9edf2; }
+html[data-theme='dark'] .text-slate-800,
+html[data-theme='dark'] .text-gray-800 { color: #e2e8ef; }
+html[data-theme='dark'] .text-slate-700,
+html[data-theme='dark'] .text-gray-700 { color: #c8d2dd; }
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-gray-600 { color: #b0bcc9; }
+html[data-theme='dark'] .text-slate-500,
+html[data-theme='dark'] .text-gray-500 { color: #93a1b1; }
+html[data-theme='dark'] .text-slate-400 { color: #7d8b9c; }
+
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-gray-200 { border-color: var(--h24-border); }
+html[data-theme='dark'] .border-slate-300 { border-color: #33414f; }
+
+html[data-theme='dark'] .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html[data-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--h24-border);
+}
+
+html[data-theme='dark'] .hover\:bg-slate-50:hover { background-color: #1a222c; }
+html[data-theme='dark'] .hover\:bg-white:hover { background-color: #1a222c; }
+
+/* ---- Отдельные компоненты ----------------------------------------------- */
+
+/* !important здесь не для красоты. Фон карточки приходит из site.css правилом с
+   более высоким старшинством, чем «атрибут + класс» (там участвует id-обёртка списка
+   и вариант .h-card), и без !важного карточка оставалась белой: имя отеля уже светлое,
+   а подложка под ним — нет. Это ровно та подложка, с которой сравнивать нечего. */
+html[data-theme='dark'] .hotel-card {
+    background-color: var(--h24-surface) !important;
+    border-color: var(--h24-border) !important;
+}
+
+/* Кнопка «На карте» внутри карточки: белая пилюля с синим текстом. На тёмной карточке
+   она оставалась бы единственным светлым пятном, поэтому перекрашена как остальные
+   вторичные кнопки. */
+html[data-theme='dark'] .hotel-card .map-pin-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #9dc4ff;
+}
+
+html[data-theme='dark'] .hotel-card .map-pin-btn:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+}
+
+/* ---- Карточка гостиницы (Landing.aspx:428, Search_yandex.aspx:641) ------
+   Имя отеля красится через var(--black-color) (footer.css:266) — переопределяем саму
+   переменную, а не правило: одна правка закрывает и выдачу, и лендинг, и карту. */
+
+html[data-theme='dark'] { --black-color: #e6eaef; }
+
+/* Адрес, строка удобств и «1 ночь, 1 взрослый» — свои классы, у каждого свой цвет
+   из site.css. */
+html[data-theme='dark'] .hotel-card .hotel-city,
+html[data-theme='dark'] .hotel-card .hotel-offer-info,
+html[data-theme='dark'] .hotel-card .hotel-stay-info { color: #b9c6d4; }
+
+/* Цена: фирменный зелёный #0B8457 на тёмном слишком тёмен, берём светлее на тон. */
+html[data-theme='dark'] .hotel-card .price { color: #35c88a; }
+
+/* Плашки внутри карточки были светлыми на светлом — на тёмной карточке они читаются,
+   но выглядят как вырезки из светлой темы, поэтому перекрашены по смыслу. */
+html[data-theme='dark'] .hotel-card .rating-pill {
+    background: #14301f;
+    color: #79e0a2;
+}
+
+html[data-theme='dark'] .hotel-card .hotel-type {
+    background: #1d2740;
+    color: #a9c2ff;
+}
+
+html[data-theme='dark'] .hotel-card .center-distance {
+    background: #3a2f16;
+    color: #ffd98a;
+}
+
+html[data-theme='dark'] .hotel-card .hotel-distance-line { color: #9fb0c3; }
+
+/* «Показать ещё» и пейджер под выдачей. */
+html[data-theme='dark'] .hotel-more-btn {
+    background: #1a222c;
+    border-color: #33414f;
+    color: #cfd8e3;
+}
+
+html[data-theme='dark'] .hotel-more-btn:hover {
+    background: #22304a;
+    border-color: #4a5f86;
+}
+
+/* ---- Шапка лендинга города (Landing.aspx:344-358) -----------------------
+   Под заголовком идёт блок SEO-абзацев .landing-seo-text, а если их нет —
+   .hero-snippet. Оба приходят с тёмным текстом из site.css, на тёмном фоне не
+   читаются. Ссылка внутри абзацев («Уже всё придумали за вас») синяя — на тёмном
+   её тоже надо поднять. */
+
+html[data-theme='dark'] .landing-seo-text,
+html[data-theme='dark'] .landing-seo-text p,
+html[data-theme='dark'] .hero-snippet { color: #c2cedb; }
+
+html[data-theme='dark'] .landing-seo-text a,
+html[data-theme='dark'] .hero-snippet a { color: #8fb8ff; }
+
+/* «Всего найдено: N» — счётчик под абзацами, был насыщенно-синим. */
+html[data-theme='dark'] .landing-results-count,
+html[data-theme='dark'] .pager-info { color: #8fb8ff; }
+
+html[data-theme='dark'] .active-filter-chip {
+    background: #1d2740;
+    color: #a9c2ff;
+}
+
+html[data-theme='dark'] .active-filter-chip:hover { background: #243154; }
+
+html[data-theme='dark'] #filtersPanel .amenity-group-title { color: #c8d2dd; }
+
+/* Плашки на главной: цвет задан инлайн-стилем страницы (Default.aspx), поэтому
+   переопределяем по классу с тем же старшинством от атрибута. */
+html[data-theme='dark'] .home-stats {
+    background: #14301f;
+    color: #79e0a2;
+}
+
+html[data-theme='dark'] .home-catalog-link {
+    border-color: var(--h24-border);
+    color: #c8d2dd;
+}
+
+html[data-theme='dark'] .home-catalog-link:hover {
+    border-color: #4a5a6d;
+    background: #1a222c;
+}
+
+/* h24-theme-toggle — конец блока. */

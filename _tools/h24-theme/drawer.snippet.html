@@ -1,0 +1,957 @@
+<%-- Выезжающая панель гостиницы. Ставится установщиком в Footer.ascx перед </footer>
+     и правится только в файле drawer.snippet.html комплекта.
+
+     Устройство панели — по образцу карточек объявлений: тёмная шапка с ценой,
+     полоса фактов, свёрнутые подробности, полноширинная галерея с точками, текст
+     и закреплённая нижняя полоса с действиями.
+
+     Зачем панель. Карточка в выдаче и на лендинге — это одна ссылка на страницу
+     гостиницы; человек, который ещё выбирает, уходил с выдачи целиком и терял
+     найденное. Панель показывает то же самое, не покидая список.
+
+     Чего она НЕ делает: не подменяет страницу гостиницы. Внизу есть кнопка
+     «Открыть страницу отеля», ведущая по той же ссылке, что и раньше. Ссылка в
+     карточке остаётся настоящей (<a>), поэтому роботы и переходы с зажатым
+     Ctrl/средней кнопкой работают как прежде.
+
+     Данные берутся из самой карточки в момент клика: сервер уже отрисовал название,
+     звёзды, адрес, расстояние, удобства и цену. --%>
+<script>
+(function () {
+    'use strict';
+
+    if (window.h24DrawerReady) { return; }
+    window.h24DrawerReady = true;
+
+    var panel = null;
+    var backdrop = null;
+    var lastFocus = null;
+    var currentCard = null;
+
+    // Кнопки внутри карточки, которые НЕ должны открывать панель.
+    var skipSelector = '.wishlist-heart, .map-pin-btn, .btn-availability, .hotel-gallery-arrow, .hotel-gallery-dot, .hotel-gallery-dots, .h24-drawer, .h24-drawer-backdrop';
+
+    var icons = {
+        bed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M4 11V7.5A1.5 1.5 0 0 1 5.5 6H10v5"/><path d="M4 11v7"/><path d="M20 11v7"/></svg>',
+        star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>',
+        pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s6.5-5.9 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.1 12 21 12 21z"/><circle cx="12" cy="10.3" r="2.4"/></svg>',
+        map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4.5-6 2.2v13l6-2.2 6 2.2 6-2.2v-13l-6 2.2z"/><path d="M9 4.5v13M15 6.7v13"/></svg>'
+    };
+
+    function make(tag, className) {
+        var node = document.createElement(tag);
+        if (className) { node.className = className; }
+        return node;
+    }
+
+    function plainText(node) {
+        if (!node) { return ''; }
+        return String(node.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    // Кэш полных наборов фотографий по hotel_id: повторный клик по той же карточке не
+    // должен снова ходить в партнёрский API.
+    var imageCache = {};
+
+    // Карточки гостиниц из того же ответа: адрес, звёзды, рейтинг с числом отзывов, время
+    // заезда и выезда, удобства по группам, что рядом. Отдельно от адресов фото: приходят
+    // одним ответом, но нужны в разных местах панели.
+    var hotelCache = {};
+
+    // Номера с тарифами из /hotels/hotel/offers: rooms[] → offers[]. Кэш на страницу:
+    // повторный клик по той же карточке не ходит к партнёру второй раз.
+    var roomsCache = {};
+
+    // Идентификатор гостиницы у партнёра. Отдельного атрибута в разметке нет, зато он есть
+    // в адресе карты (MapCardUrl строит /hotel/{id}?…) и в ссылке на страницу отеля.
+    // Не нашли — значит ссылки ведут к партнёру, и панель обойдётся фотографиями карточки.
+    function hotelIdOf(card) {
+        // 1. Явный атрибут карточки. Он есть в разметке (data-hotel-id) и не зависит от
+        //    того, куда ведёт ссылка: в части городов сайт строит свою страницу отеля
+        //    (/hotel/{id}), в остальных — ведёт к партнёру (UsesOwnHotelPageLinks), и из
+        //    такой ссылки идентификатор не достаётся вовсе.
+        var explicit = card.getAttribute('data-hotel-id') || '';
+        if (explicit) { return explicit.replace(/\s+/g, ''); }
+
+        // 2. Резерв: адрес карты и ссылка на карточку — MapCardUrl строит «/hotel/{id}?...».
+        var sources = [card.getAttribute('data-map-url') || ''];
+        var link = card.querySelector('.hotel-card-link');
+        if (link) { sources.push(link.getAttribute('href') || ''); }
+
+        for (var i = 0; i < sources.length; i++) {
+            var byPath = sources[i].match(/\/hotel\/([A-Za-z0-9_\-]+)/);
+            if (byPath) { return byPath[1]; }
+
+            // 3. У партнёрских ссылок идентификатор иногда идёт параметром.
+            var byQuery = sources[i].match(/[?&](?:hotel_id|hotelId)=([A-Za-z0-9_\-]+)/);
+            if (byQuery) { return byQuery[1]; }
+        }
+
+        return '';
+    }
+
+    // Полный набор фотографий — отдельным запросом к своей ручке. Она ходит в партнёрский
+    // API сама, поэтому OAuth-токен остаётся на сервере и в браузер не попадает.
+    function loadImages(card) {
+        var id = hotelIdOf(card);
+        if (!id || imageCache[id] !== undefined) { return; }
+
+        // null — «запрос уже идёт»: иначе повторный клик по карточке отправил бы второй.
+        imageCache[id] = null;
+
+        try {
+            fetch('/hotelimages.ashx?hotel_id=' + encodeURIComponent(id), { credentials: 'same-origin' })
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (data) {
+                    if (!data) { return; }
+
+                    var gotSomething = false;
+                    if (data.hotel) { hotelCache[id] = data.hotel; gotSomething = true; }
+                    if (data.urls && data.urls.length) {
+                        // Склеиваем с тем, что уже показано в карточке: главное фото остаётся
+                        // под своим адресом и берётся из кэша, а не качается в размере XXL.
+                        imageCache[id] = mergePhotos(cardPhotoUrls(card), data.urls);
+                        gotSomething = true;
+                    }
+                    if (!gotSomething) { return; }
+
+                    // Панель открыта на этой же карточке — перерисовываем: фотографий стало
+                    // больше, а адрес и удобства теперь из API. Человек только что открыл
+                    // панель, прокрутка ещё нулевая, так что это выглядит как догрузка.
+                    if (currentCard === card && panel && panel.classList.contains('is-open')) {
+                        open(card);
+                    }
+                })
+                .catch(function () { });
+        } catch (e) { }
+    }
+
+    // Деньги из партнёрского JSON: { value: "45000.00", currency: "RUB" }.
+    function formatMoney(node) {
+        if (!node || !node.value) { return ''; }
+        var amount = Number(node.value);
+        if (isNaN(amount)) { return ''; }
+        var text = amount.toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+        if (node.currency === 'RUB') { return text + ' ₽'; }
+        return text + ' ' + (node.currency || '');
+    }
+
+    function isoDay(offsetDays) {
+        var day = new Date();
+        day.setDate(day.getDate() + offsetDays);
+        var month = String(day.getMonth() + 1);
+        if (month.length < 2) { month = '0' + month; }
+        var date = String(day.getDate());
+        if (date.length < 2) { date = '0' + date; }
+        return day.getFullYear() + '-' + month + '-' + date;
+    }
+
+    function getJson(url) {
+        return fetch(url, { credentials: 'same-origin' })
+            .then(function (response) { return response.ok ? response.json() : null; });
+    }
+
+    // Идентификатор первого предложения в ответе. Структура ответа партнёра в документации
+    // не зафиксирована, поэтому ищем терпимо: объект со строковым id и признаками предложения.
+    // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
+    // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
+    function buildRooms(rooms) {
+        if (!rooms || !rooms.length) { return null; }
+
+        var available = [];
+        for (var i = 0; i < rooms.length; i++) {
+            if (rooms[i] && rooms[i].offers && rooms[i].offers.length) { available.push(rooms[i]); }
+        }
+        if (!available.length) { return null; }
+
+        var block = make('section', 'h24d-rooms');
+
+        var heading = make('h3', 'h24d-rooms-title');
+        heading.textContent = 'Номера и цены';
+        block.appendChild(heading);
+
+        var note = make('p', 'h24d-rooms-note');
+        note.textContent = available.length + ' ' +
+            (available.length === 1 ? 'номер' : (available.length < 5 ? 'номера' : 'номеров')) +
+            ' на 1 взрослого, 1 ночь. Цены — по данным партнёра.';
+        block.appendChild(note);
+
+        for (var r = 0; r < available.length; r++) {
+            var room = available[r];
+
+            var roomCard = make('div', 'h24d-room');
+
+            var roomName = make('div', 'h24d-room-name');
+            roomName.textContent = room.name || 'Номер';
+            roomCard.appendChild(roomName);
+
+            var metaBits = [];
+            if (room.area && room.area.value) {
+                // unit приходит кодом схемы (SQUARE_METERS), а не подписью.
+                var areaUnit = room.area.unit === 'SQUARE_METERS'
+                    ? 'кв. м' : (room.area.unit || 'кв. м');
+                metaBits.push(room.area.value + ' ' + areaUnit);
+            }
+
+            var bedGroups = room.bed_groups || [];
+            for (var bg = 0; bg < bedGroups.length; bg++) {
+                var bedConfig = (bedGroups[bg] && bedGroups[bg].configuration) || [];
+                for (var cf = 0; cf < bedConfig.length; cf++) {
+                    var bedItem = bedConfig[cf];
+                    if (!bedItem) { continue; }
+                    var bedName = bedItem.name_inflected_form || bedItem.name_initial_form || bedItem.bed_type;
+                    if (!bedName) { continue; }
+                    metaBits.push(bedItem.quantity > 1 ? bedItem.quantity + ' × ' + bedName : bedName);
+                }
+            }
+
+            if (metaBits.length) {
+                var meta = make('div', 'h24d-room-meta');
+                meta.textContent = metaBits.join(' · ');
+                roomCard.appendChild(meta);
+            }
+
+            var shown = room.offers.slice(0, 3);
+            for (var o = 0; o < shown.length; o++) {
+                var offer = shown[o] || {};
+                var rate = make('div', 'h24d-rate');
+
+                var priceNode = make('div', 'h24d-rate-price');
+                priceNode.textContent = formatMoney(offer.price) || '—';
+                rate.appendChild(priceNode);
+
+                var conditions = [];
+                if (offer.meal_type && offer.meal_type.name) { conditions.push(offer.meal_type.name); }
+                var refund = firstRefundText(offer.cancellation);
+                if (refund) { conditions.push(refund); }
+
+                if (conditions.length) {
+                    var conditionsNode = make('div', 'h24d-rate-note');
+                    conditionsNode.textContent = conditions.join(' · ');
+                    rate.appendChild(conditionsNode);
+                }
+
+                roomCard.appendChild(rate);
+            }
+
+            if (room.offers.length > shown.length) {
+                var rest = make('div', 'h24d-room-more');
+                rest.textContent = 'ещё ' + (room.offers.length - shown.length) + ' тариф(а) — на странице отеля';
+                roomCard.appendChild(rest);
+            }
+
+            block.appendChild(roomCard);
+        }
+
+        return block;
+    }
+
+    // Запасной поиск — на случай, если партнёр поменяет обёртку. Ищет объект со строковым
+    // id и признаками предложения (цена, питание, условия).
+    function findOfferId(node) {
+        var found = '';
+
+        (function walk(current) {
+            if (found || !current) { return; }
+
+            if (Object.prototype.toString.call(current) === '[object Array]') {
+                for (var i = 0; i < current.length && !found; i++) { walk(current[i]); }
+                return;
+            }
+            if (typeof current !== 'object') { return; }
+
+            var candidate = current.offer_id || current.offerId || current.id;
+            if (typeof candidate === 'string' && candidate.length >= 6 &&
+                (current.price !== undefined || current.rate !== undefined ||
+                 current.meal_type !== undefined || current.room !== undefined)) {
+                found = candidate;
+                return;
+            }
+
+            for (var key in current) {
+                if (Object.prototype.hasOwnProperty.call(current, key)) { walk(current[key]); }
+            }
+        })(node);
+
+        return found;
+    }
+
+    // Первое правило отмены в человеческом виде: дата, до которой отмена бесплатна.
+    // Принимает объект cancellation тарифа (offers[].cancellation), а не всё предложение.
+    function firstRefundText(cancellation) {
+        if (!cancellation || !cancellation.refund_rules) { return ''; }
+
+        var rules = cancellation.refund_rules;
+        for (var i = 0; i < rules.length; i++) {
+            var rule = rules[i] || {};
+            if (rule.type !== 'FULLY_REFUNDABLE') { continue; }
+            if (!rule.ends_at) { return 'Бесплатная отмена'; }
+
+            var until = new Date(rule.ends_at);
+            if (isNaN(until.getTime())) { return 'Бесплатная отмена'; }
+            return 'Бесплатная отмена до ' + until.toLocaleString('ru-RU', {
+                day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        return '';
+    }
+
+    // Предложение на «сегодня → завтра, 1 взрослый»: сначала список предложений по гостинице,
+    // затем карточка конкретного предложения — в ней цена за проживание, питание, условия
+    // отмены и номер. Два запроса только в первый раз, дальше работает кэш страницы.
+    function loadOffer(card) {
+        var id = hotelIdOf(card);
+        if (!id || roomsCache[id] !== undefined) { return; }
+        roomsCache[id] = null;
+
+        // Имена параметров — ровно как в документации партнёра и как их строит
+        // HotelsCommon ("checkin_date"/"checkout_date", не "checkin"/"checkout").
+        // affiliate_clid добавляет серверный прокси, здесь он не нужен.
+        var query = 'hotel_id=' + encodeURIComponent(id) +
+                    '&checkin_date=' + isoDay(0) +
+                    '&checkout_date=' + isoDay(1) +
+                    '&adults=1';
+
+        getJson('/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
+                '&query=' + encodeURIComponent(query))
+            .then(function (data) {
+                if (!data || !data.rooms || !data.rooms.length) { return; }
+
+                roomsCache[id] = data.rooms;
+                if (currentCard === card && panel && panel.classList.contains('is-open')) {
+                    open(card);
+                }
+            })
+            .catch(function () { });
+    }
+
+    // Фото, которые уже нарисованы в карточке списка. Они лежат в кэше браузера, поэтому
+    // панель показывает их первыми: главное фото не приходится тянуть заново.
+    function cardPhotoUrls(card) {
+        var out = [];
+        var seen = {};
+        var nodes = card.querySelectorAll('.hotel-photo img, .hotel-gallery-img');
+        for (var i = 0; i < nodes.length; i++) {
+            var src = nodes[i].getAttribute('src') || nodes[i].getAttribute('data-src') || '';
+            if (!src || seen[src]) { continue; }
+            seen[src] = 1;
+            out.push(src);
+            if (out.length >= 12) { break; }
+        }
+        return out;
+    }
+
+    function photoUrls(card) {
+        var known = imageCache[hotelIdOf(card)];
+        if (known && known.length) { return known; }
+        return cardPhotoUrls(card);
+    }
+
+    // Ключ сравнения снимков. У картинок Яндекса размер стоит последним сегментом адреса
+    // (…/2a0000…/S, /L, /XXL), поэтому один и тот же кадр в разных размерах — это РАЗНЫЕ
+    // адреса, и браузер считает их разными файлами. Сравниваем без сегмента размера; у
+    // адресов, которые размером не заканчиваются, ключ остаётся полным.
+    function photoKey(url) {
+        var clean = String(url || '').split('?')[0].replace(/\/+$/, '');
+        var cut = clean.lastIndexOf('/');
+        if (cut <= 0) { return clean; }
+
+        var lastSegment = clean.substring(cut + 1);
+        if (/^(xxxs|xxs|xs|s|m|l|xl|xxl|xxxl|orig)$/i.test(lastSegment)) {
+            return clean.substring(0, cut);
+        }
+        return clean;
+    }
+
+    // Склейка: сначала кадры из карточки (уже загружены), затем новые из API, без повторов.
+    function mergePhotos(fromCard, fromApi) {
+        var result = [];
+        var seen = {};
+
+        function append(list) {
+            if (!list) { return; }
+            for (var i = 0; i < list.length; i++) {
+                var url = list[i];
+                if (!url) { continue; }
+
+                var key = photoKey(url);
+                if (seen[key]) { continue; }
+
+                seen[key] = 1;
+                result.push(url);
+            }
+        }
+
+        append(fromCard);
+        append(fromApi);
+
+        return result;
+    }
+
+    function build() {
+        backdrop = make('div', 'h24-drawer-backdrop');
+
+        panel = make('aside', 'h24-drawer');
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'true');
+        panel.setAttribute('aria-label', 'Информация о гостинице');
+
+        document.body.appendChild(backdrop);
+        document.body.appendChild(panel);
+
+        backdrop.addEventListener('click', function () { close(); });
+    }
+
+    // Полоса фактов: три ячейки с иконкой, подписью и значением.
+    function fact(icon, label, value) {
+        var cell = make('div', 'h24d-fact');
+        var mark = make('span', 'h24d-fact-icon');
+        mark.innerHTML = icon || '';
+        cell.appendChild(mark);
+        var text = make('div', 'h24d-fact-text');
+        var caption = make('span', 'h24d-fact-label');
+        caption.textContent = label;
+        var strong = make('b', 'h24d-fact-value');
+        strong.textContent = value;
+        text.appendChild(caption);
+        text.appendChild(strong);
+        cell.appendChild(text);
+        return cell;
+    }
+
+    function open(card) {
+        if (!panel) { build(); }
+
+        currentCard = card;
+        lastFocus = document.activeElement;
+        panel.innerHTML = '';
+
+        var name = plainText(card.querySelector('.hotel-name'));
+        var rating = plainText(card.querySelector('.rating-pill'));
+        var type = plainText(card.querySelector('.hotel-type'));
+        var stars = plainText(card.querySelector('.stars'));
+        var city = plainText(card.querySelector('.hotel-city'));
+        var distance = plainText(card.querySelector('.center-distance'));
+        var price = plainText(card.querySelector('.price'));
+        var stay = plainText(card.querySelector('.hotel-stay-info'));
+        var link = card.querySelector('.hotel-card-link');
+        var mapButton = card.querySelector('.map-pin-btn');
+        var heart = card.querySelector('.wishlist-heart');
+
+        // Данные партнёрского API, если они уже приехали: адрес точнее, есть звёзды числом,
+        // рейтинг с числом отзывов, время заезда и выезда, удобства. Пока не приехали —
+        // работает всё то, что дала разметка карточки.
+        var api = hotelCache[hotelIdOf(card)] || null;
+        var amenityLines = [];
+        var stayNote = '';
+
+        if (api) {
+            if (api.Name) { name = api.Name; }
+            if (api.Address) { city = api.Address; }
+
+            if (api.Stars > 0) {
+                var drawn = '';
+                for (var s = 0; s < api.Stars; s++) { drawn += '★'; }
+                stars = drawn;
+            }
+
+            if (api.TotalReviewsCount > 0) {
+                var ratingText = api.Rating ? String(api.Rating) : rating;
+                rating = ratingText ? ratingText + ' · ' + api.TotalReviewsCount : api.TotalReviewsCount + ' отзывов';
+            }
+
+            if (api.CheckInFrom || api.CheckOutUntil) {
+                stayNote = 'Заезд';
+                if (api.CheckInFrom) { stayNote += ' с ' + api.CheckInFrom; }
+                if (api.CheckOutUntil) { stayNote += ', выезд до ' + api.CheckOutUntil; }
+            }
+
+            // Что рядом: первой строкой — метро, если партнёр его отдал. Дальше удобства,
+            // до двенадцати пунктов: панель читают, а не изучают.
+            var features = api.LocationFeatures || [];
+            for (var f = 0; f < features.length; f++) {
+                if (features[f].FeatureType === 'METRO' && features[f].Name) {
+                    var metres = features[f].DistanceMeters;
+                    amenityLines.push('Метро ' + features[f].Name + (metres ? ' — ' + metres + ' м' : ''));
+                    break;
+                }
+            }
+
+            var groups = api.AmenityGroups || [];
+            for (var g = 0; g < groups.length; g++) {
+                var items = groups[g].Amenities || [];
+                for (var a = 0; a < items.length; a++) {
+                    if (items[a].Id === 'UNKNOWN' || !items[a].Name) { continue; }
+                    if (amenityLines.length >= 12) { break; }
+                    amenityLines.push(items[a].Name);
+                }
+            }
+        }
+
+        // Номера и тарифы выводятся отдельным блоком ниже (buildRooms), а не строками в
+        // подробностях: тарифов у гостиницы бывает много, и в списке подробностей они бы
+        // утонули между адресом и удобствами.
+
+        // ---- Шапка: назад, цена, избранное ----
+        var head = make('div', 'h24d-head');
+
+        var back = make('button', 'h24d-back');
+        back.type = 'button';
+        back.setAttribute('aria-label', 'Закрыть');
+        back.innerHTML =
+            '<svg class="h24d-i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>' +
+            '<svg class="h24d-i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+        // Закрытие кнопкой отматывает историю назад — иначе каждый открытый раз оставлял бы
+        // в ней лишнюю запись, и «назад» пришлось бы нажимать дважды.
+        back.addEventListener('click', function () { close(); });
+        head.appendChild(back);
+
+        var priceBox = make('div', 'h24d-price');
+        var priceValue = make('span', 'h24d-price-value');
+        priceValue.textContent = price || 'Цена уточняется';
+        priceBox.appendChild(priceValue);
+        if (stay) {
+            var priceNote = make('span', 'h24d-price-note');
+            priceNote.textContent = stay;
+            priceBox.appendChild(priceNote);
+        }
+
+        // Город в шапке показывается только на компьютере (см. media-query): в мобильной
+        // полосе он не помещается рядом с ценой.
+        var locationText = (api && (api.SettlementName || api.CountryName)) || '';
+        if (locationText) {
+            var locationNode = make('span', 'h24d-loc');
+            locationNode.textContent = locationText;
+            priceBox.appendChild(locationNode);
+        }
+
+        head.appendChild(priceBox);
+
+        var fav = make('button', 'h24d-fav');
+        fav.type = 'button';
+        fav.setAttribute('aria-label', 'В избранное');
+        fav.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+        if (heart) {
+            fav.addEventListener('click', function () {
+                // Отмечаем через настоящую кнопку карточки: у неё уже есть вся логика
+                // (браузер, вход, /favorites.ashx). Своя копия разошлась бы с ней.
+                try { heart.click(); } catch (e) { }
+                var on = heart.getAttribute('aria-pressed') === 'true';
+                fav.classList.toggle('is-on', on);
+                fav.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            try { fav.setAttribute('aria-pressed', heart.getAttribute('aria-pressed') === 'true' ? 'true' : 'false'); } catch (e) { }
+        } else {
+            fav.hidden = true;
+        }
+        head.appendChild(fav);
+        panel.appendChild(head);
+
+        // ---- Полоса фактов ----
+        var facts = make('div', 'h24d-facts');
+        if (type) { facts.appendChild(fact(icons.bed, 'Тип', type)); }
+        if (stars) { facts.appendChild(fact(icons.star, 'Звёзды', stars)); }
+        if (distance) { facts.appendChild(fact(icons.pin, 'Расстояние', distance)); }
+        if (facts.childNodes.length) { panel.appendChild(facts); }
+
+        // ---- Подробности: свёрнуты по умолчанию ----
+        var details = [];
+        if (city) { details.push(city); }
+        var offers = card.querySelectorAll('.hotel-offer-info');
+        for (var i = 0; i < offers.length; i++) {
+            var value = plainText(offers[i]);
+            if (value) { details.push(value); }
+        }
+
+        // Удобства и «что рядом» из API — после строк карточки и без повторов.
+        for (var m = 0; m < amenityLines.length; m++) {
+            if (details.indexOf(amenityLines[m]) < 0) { details.push(amenityLines[m]); }
+        }
+
+        var more = null;
+        var detailsBox = null;
+        if (details.length) {
+            more = make('button', 'h24d-more');
+            more.type = 'button';
+            more.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg><span>Показать подробности</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>';
+            more.setAttribute('aria-expanded', 'false');
+
+            detailsBox = make('div', 'h24d-details');
+            detailsBox.hidden = true;
+            for (var d = 0; d < details.length; d++) {
+                var line = make('p');
+                line.textContent = details[d];
+                detailsBox.appendChild(line);
+            }
+
+            more.addEventListener('click', function () {
+                var willOpen = detailsBox.hidden;
+                detailsBox.hidden = !willOpen;
+                more.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                more.querySelector('span').textContent = willOpen ? 'Свернуть' : 'Показать подробности';
+            });
+
+            panel.appendChild(more);
+            panel.appendChild(detailsBox);
+        }
+
+        // ---- Галерея ----
+        var photos = photoUrls(card);
+        if (photos.length) {
+            var band = make('div', 'h24d-band');
+            var bandTitle = make('span', 'h24d-band-title');
+            bandTitle.textContent = 'Фотографии';
+            band.appendChild(bandTitle);
+            var bandCount = make('span', 'h24d-count');
+            bandCount.textContent = photos.length > 1 ? '1 / ' + photos.length : '';
+            band.appendChild(bandCount);
+            panel.appendChild(band);
+
+            var gallery = make('div', 'h24d-gallery');
+            gallery.setAttribute('tabindex', '0');
+            gallery.setAttribute('aria-label', 'Фотографии гостиницы');
+            for (var p = 0; p < photos.length; p++) {
+                var img = make('img', 'h24d-photo');
+                img.src = photos[p];
+                img.alt = (name || 'Гостиница') + ' — фото ' + (p + 1);
+                img.loading = p === 0 ? 'eager' : 'lazy';
+                gallery.appendChild(img);
+            }
+            panel.appendChild(gallery);
+
+            if (photos.length > 1) {
+                var prev = make('button', 'h24d-arrow h24d-prev');
+                prev.type = 'button';
+                prev.setAttribute('aria-label', 'Предыдущее фото');
+                prev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>';
+                var next = make('button', 'h24d-arrow h24d-next');
+                next.type = 'button';
+                next.setAttribute('aria-label', 'Следующее фото');
+                next.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
+
+                var stripWrap = make('div', 'h24d-gallery-wrap');
+                // Обёртка нужна ради стрелок поверх ленты: у самой ленты overflow-x.
+                panel.appendChild(stripWrap);
+                panel.removeChild(gallery);
+                stripWrap.appendChild(gallery);
+                stripWrap.appendChild(prev);
+                stripWrap.appendChild(next);
+
+                // Точки — только когда снимков немного. Партнёр отдаёт до шестидесяти, и
+                // при таком числе полоса превращалась в «штрих-код» из неразличимых чёрточек,
+                // по которым всё равно не попасть. В этом случае навигация остаётся стрелками
+                // и счётчиком в полосе раздела.
+                var maxDots = 10;
+                var dots = null;
+                if (photos.length <= maxDots) {
+                    dots = make('div', 'h24d-dots');
+                    panel.appendChild(dots);
+                }
+
+                var step = function () {
+                    var nodes = gallery.querySelectorAll('.h24d-photo');
+                    if (nodes.length > 1) { return nodes[1].offsetLeft - nodes[0].offsetLeft; }
+                    return gallery.clientWidth;
+                };
+                var sync = function () {
+                    var nodes = gallery.querySelectorAll('.h24d-photo');
+                    var index = Math.round(gallery.scrollLeft / Math.max(1, step()));
+                    if (index < 0) { index = 0; }
+                    if (index > nodes.length - 1) { index = nodes.length - 1; }
+                    if (dots) {
+                        var items = dots.children;
+                        for (var k = 0; k < items.length; k++) {
+                            items[k].className = k === index ? 'h24d-dot is-active' : 'h24d-dot';
+                        }
+                    }
+                    bandCount.textContent = (index + 1) + ' / ' + nodes.length;
+                };
+
+                if (dots) {
+                    for (var q = 0; q < photos.length; q++) {
+                        var dot = make('button', 'h24d-dot');
+                        dot.type = 'button';
+                        dot.setAttribute('aria-label', 'Фото ' + (q + 1));
+                        (function (index) {
+                            dot.addEventListener('click', function () {
+                                gallery.scrollTo({ left: index * step(), behavior: 'smooth' });
+                            });
+                        })(q);
+                        dots.appendChild(dot);
+                    }
+                }
+
+                prev.addEventListener('click', function () {
+                    gallery.scrollBy({ left: -step(), behavior: 'smooth' });
+                });
+                next.addEventListener('click', function () {
+                    gallery.scrollBy({ left: step(), behavior: 'smooth' });
+                });
+                gallery.addEventListener('scroll', function () {
+                    window.requestAnimationFrame(sync);
+                }, { passive: true });
+
+                sync();
+            }
+        }
+
+        // ---- Текст ----
+        var textBox = make('div', 'h24d-text');
+        // Время заезда и выезда из API точнее, чем «1 ночь, 1 взрослый» из карточки:
+        // показываем его, а условие проживания остаётся в шапке рядом с ценой.
+        var noteText = stayNote || stay;
+        if (noteText) {
+            var note = make('p', 'h24d-note');
+            note.textContent = noteText;
+            textBox.appendChild(note);
+        }
+        var nameNode = make('h2', 'h24d-name');
+        nameNode.textContent = name || 'Гостиница';
+        textBox.appendChild(nameNode);
+        if (rating) {
+            var ratingNode = make('span', 'h24d-rating');
+            ratingNode.textContent = rating;
+            nameNode.appendChild(ratingNode);
+        }
+        if (city) {
+            var cityNode = make('p', 'h24d-desc');
+            cityNode.textContent = city;
+            textBox.appendChild(cityNode);
+        }
+        panel.appendChild(textBox);
+
+        // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
+        // и панель тогда перерисовывается.
+        var roomsBlock = buildRooms(roomsCache[hotelIdOf(card)]);
+        if (roomsBlock) { panel.appendChild(roomsBlock); }
+
+        // ---- Нижняя полоса действий ----
+        var foot = make('div', 'h24d-foot');
+        var footIcons = make('div', 'h24d-foot-icons');
+
+        if (mapButton) {
+            var mapNode;
+            if (mapButton.tagName === 'A' && mapButton.getAttribute('href')) {
+                mapNode = make('a', 'h24d-map');
+                mapNode.href = mapButton.getAttribute('href');
+            } else {
+                mapNode = make('button', 'h24d-map');
+                mapNode.type = 'button';
+                mapNode.addEventListener('click', function () {
+                    try { mapButton.click(); } catch (e) { }
+                });
+            }
+            mapNode.innerHTML = icons.map + '<span>На карте</span>';
+            footIcons.appendChild(mapNode);
+        }
+        if (footIcons.childNodes.length) { foot.appendChild(footIcons); }
+
+        if (link && link.getAttribute('href')) {
+            var cta = make('a', 'h24d-cta');
+            cta.href = link.getAttribute('href');
+            cta.innerHTML = '<span>Открыть страницу отеля</span>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
+            foot.appendChild(cta);
+        }
+        if (foot.childNodes.length) { panel.appendChild(foot); }
+
+        // ---- Вкладки левой сцены: фото и карта ----
+        // Видны только на компьютере (на телефоне лента остаётся частью карточки, и полосу
+        // прячет CSS). Карта — виджет Яндекса в iframe: точка ставится по координатам
+        // гостиницы из API, отдельный ключ не нужен. Панорам, как в образце, у нас нет,
+        // поэтому вкладок две.
+        var tabsBar = make('div', 'h24d-tabs');
+        var tabPhotos = make('button', 'h24d-tab is-active');
+        tabPhotos.type = 'button';
+        tabPhotos.textContent = 'Фото';
+        var tabMap = make('button', 'h24d-tab');
+        tabMap.type = 'button';
+        tabMap.textContent = 'Карта';
+        tabsBar.appendChild(tabPhotos);
+        tabsBar.appendChild(tabMap);
+
+        var mapBox = make('div', 'h24d-map-box');
+        mapBox.hidden = true;
+
+        var latitude = api ? Number(api.Latitude) : 0;
+        var longitude = api ? Number(api.Longitude) : 0;
+        var hasPoint = !isNaN(latitude) && !isNaN(longitude) && latitude !== 0 && longitude !== 0;
+
+        // Координат нет (партнёр не ответил) — вкладка «Карта» бесполезна, не показываем.
+        if (!hasPoint) { tabMap.hidden = true; }
+
+        var photoParts = [];
+        if (band) { photoParts.push(band); }
+        if (stripWrap) { photoParts.push(stripWrap); }
+        if (gallery) { photoParts.push(gallery); }
+        if (dots) { photoParts.push(dots); }
+
+        var setStageMode = function (mode) {
+            var isMap = mode === 'map';
+
+            for (var i = 0; i < photoParts.length; i++) {
+                photoParts[i].hidden = isMap;
+            }
+            mapBox.hidden = !isMap;
+
+            tabPhotos.className = isMap ? 'h24d-tab' : 'h24d-tab is-active';
+            tabMap.className = isMap ? 'h24d-tab is-active' : 'h24d-tab';
+
+            // Карта создаётся при первом переключении: пока вкладку не открыли, iframe
+            // не грузится вовсе и не тянет сторонний скрипт.
+            if (isMap && !mapBox.firstChild) {
+                var frame = make('iframe', 'h24d-map-frame');
+                var point = encodeURIComponent(longitude + ',' + latitude);
+                frame.src = 'https://yandex.ru/map-widget/v1/?ll=' + point + '&z=16&pt=' + point + ',pm2blm';
+                frame.title = 'Гостиница на карте';
+                frame.loading = 'lazy';
+                frame.setAttribute('allowfullscreen', 'true');
+                mapBox.appendChild(frame);
+            }
+        };
+
+        tabPhotos.addEventListener('click', function () { setStageMode('photos'); });
+        tabMap.addEventListener('click', function () { setStageMode('map'); });
+
+        // Фотографий нет, а координаты есть — сразу открываем карту, иначе сцена пустая.
+        if (!photos.length) {
+            tabsBar.hidden = !hasPoint;
+            if (hasPoint) { setStageMode('map'); }
+        }
+
+        panel.appendChild(mapBox);
+        panel.appendChild(tabsBar);
+
+        // Раскладка. На компьютере фотографии уходят в левую половину экрана, а карточка —
+        // в правую. На телефоне обе обёртки «растворяются» (display: contents), дети снова
+        // становятся детьми панели, и порядок остаётся прежним: шапка, факты, подробности,
+        // фото, текст, действия. Поэтому разметку панели не приходится держать в двух видах.
+        var stage = make('div', 'h24d-stage');
+        var stack = make('div', 'h24d-stack');
+        var stageParts = {
+            'h24d-band': 1,
+            'h24d-gallery-wrap': 1,
+            'h24d-gallery': 1,
+            'h24d-dots': 1,
+            'h24d-tabs': 1,
+            'h24d-map-box': 1
+        };
+
+        // Снимок списка детей: children — живая коллекция, и обход по ней во время
+        // перемещения узлов пропускал бы элементы.
+        var moving = [].slice.call(panel.children);
+        for (var m = 0; m < moving.length; m++) {
+            var child = moving[m];
+            var goesToStage = false;
+            for (var part in stageParts) {
+                if (child.classList && child.classList.contains(part)) {
+                    goesToStage = true;
+                    break;
+                }
+            }
+            (goesToStage ? stage : stack).appendChild(child);
+        }
+
+        panel.appendChild(stage);
+        panel.appendChild(stack);
+
+        document.documentElement.classList.add('h24-drawer-open');
+
+        // Обязательное чтение layout перед показом. Панель создаётся в момент ПЕРВОГО
+        // клика, и без этого браузер не успевает зафиксировать её закрытое состояние
+        // (transform: translateX(102%)): класс is-open вешается в том же кадре, до
+        // отрисовки «до», и переходить не с чего — панель появляется рывком, без выезда.
+        // Чтение offsetWidth заставляет посчитать стили немедленно, и transition
+        // отрабатывает как обычно. На повторных открытиях это лишняя, но безвредная работа.
+        void panel.offsetWidth;
+
+        panel.classList.add('is-open');
+        backdrop.classList.add('is-open');
+
+        // Запись в истории: без неё «Назад» уводил бы со страницы, а не закрывал панель.
+        // Флаг __hotelDrawerOpen — сигнал обработчикам страницы не перерисовывать выдачу
+        // (см. close() и правку в landing.js / Search_yandex.aspx).
+        if (!drawerPushed) {
+            try {
+                history.pushState({ h24Drawer: 1 }, '');
+                drawerPushed = true;
+                window.__hotelDrawerOpen = true;
+            } catch (e) { }
+        }
+
+        // Фокус в панель: иначе Tab продолжает ходить по странице под ней.
+        var focusTarget = panel.querySelector('.h24d-back') || panel;
+        try { focusTarget.focus(); } catch (e) { }
+
+        // Полный набор фотографий — следом, не задерживая открытие: карточка обычно несёт
+        // один-три снимка, а партнёр отдаёт все. Приедет — панель перерисуется.
+        loadImages(card);
+
+        // Предложение на «сегодня → завтра, 1 взрослый»: два запроса, ответ тоже
+        // перерисовывает панель. Без него панель остаётся с тем, что дала карточка.
+        loadOffer(card);
+    }
+
+    // Панель добавляет свою запись в историю, чтобы «Назад» закрывал её, а не листал
+    // выдачу. Без защиты это ломало страницу: landing.js и Search_yandex.aspx на КАЖДЫЙ
+    // popstate зовут ajaxNavigate(window.location.href, false) и перерисовывают таблицу
+    // результатов — то есть любой «Назад» выглядел как перезагрузка выдачи.
+    //
+    // Защита сделана тем же приёмом, что уже есть у карты во весь экран
+    // (__hotelMapOverlayOpen в map-fullscreen-claude.js): глобальный флаг, который
+    // обработчики страницы проверяют перед своим ajaxNavigate. Флаг снимается асинхронно,
+    // в следующем тике: их слушатель мог быть зарегистрирован и позже нашего, и ему нужно
+    // увидеть флаг ещё поднятым.
+    var drawerPushed = false;
+
+    function close(fromHistory) {
+        if (!panel) { return; }
+
+        panel.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        document.documentElement.classList.remove('h24-drawer-open');
+        currentCard = null;
+
+        if (lastFocus && lastFocus.focus) {
+            try { lastFocus.focus(); } catch (e) { }
+        }
+
+        if (!fromHistory && drawerPushed) {
+            // Отматываем нашу запись. Флаг намеренно оставляем поднятым: popstate от этого
+            // же back() не должен запустить перерисовку выдачи — снимет его обработчик ниже.
+            drawerPushed = false;
+            try { history.back(); } catch (e) { window.__hotelDrawerOpen = false; }
+            return;
+        }
+
+        drawerPushed = false;
+        window.__hotelDrawerOpen = false;
+    }
+
+    window.addEventListener('popstate', function () {
+        if (panel && panel.classList.contains('is-open')) { close(true); }
+        drawerPushed = false;
+        window.setTimeout(function () { window.__hotelDrawerOpen = false; }, 0);
+    }, false);
+
+    // Открытие по клику. Слушаем документ, а не каждую карточку: карточки
+    // дорисовываются после поиска и подгрузки страниц.
+    document.addEventListener('click', function (event) {
+        if (event.defaultPrevented) { return; }
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        if (!event.target || !event.target.closest) { return; }
+        if (event.target.closest(skipSelector)) { return; }
+
+        var card = event.target.closest('.hotel-card');
+        if (!card) { return; }
+
+        event.preventDefault();
+        open(card);
+    }, false);
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' || event.keyCode === 27) { close(); }
+    }, false);
+})();
+</script>
