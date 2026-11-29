@@ -888,6 +888,14 @@ html[data-theme='dark'] .h24d-map {
     .h24-drawer {
         display: flex;
         flex-direction: column;
+
+        /* Во всю ширину экрана. Раньше стоял min(30rem, 100vw): на телефоне 360-430 px
+           это и было 100%, а на аппаратах и планшетах шире 480 px панель оставляла
+           полосу фона справа. 100% от вьюпорта, а не 100vw — чтобы не ловить сдвиг
+           от полосы прокрутки. */
+        width: 100%;
+        max-width: none;
+        border-left: 0;
     }
 
     .h24-drawer > * { flex: 0 0 auto; }
