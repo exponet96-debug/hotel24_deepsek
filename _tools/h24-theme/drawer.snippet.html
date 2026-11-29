@@ -128,9 +128,15 @@
                     var gotSomething = false;
                     if (data.hotel) { hotelCache[id] = data.hotel; gotSomething = true; }
                     if (data.urls && data.urls.length) {
-                        // Склеиваем с тем, что уже показано в карточке: главное фото остаётся
-                        // под своим адресом и берётся из кэша, а не качается в размере XXL.
-                        imageCache[id] = mergePhotos(cardPhotoUrls(card), data.urls);
+                        // Первый кадр списка партнёра — тот же снимок, что уже показан из
+                        // карточки, только под другим адресом (другой размер и даже другой
+                        // путь у avatars.mds.yandex.net). Склеивали — и в ленте появлялись
+                        // два одинаковых кадра подряд. Поэтому список берём со второго.
+                        var fromCard = cardPhotoUrls(card);
+                        var fromApi = data.urls;
+                        if (fromCard.length && fromApi.length > 1) { fromApi = fromApi.slice(1); }
+
+                        imageCache[id] = mergePhotos(fromCard, fromApi);
                         gotSomething = true;
                     }
                     if (!gotSomething) { return; }
