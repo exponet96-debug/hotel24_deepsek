@@ -1666,16 +1666,25 @@
         panel.classList.add('is-open');
         backdrop.classList.add('is-open');
 
-        // Запись в истории: без неё «Назад» уводил бы со страницы, а не закрывал панель.
+        // Адрес меняем на /hotel/{id} БЕЗ перезагрузки: pushState/replaceState, никакого
+        // location.href — страница и выдача остаются как были, меняется только адресная
+        // строка. По «Назад» браузер вернёт исходный адрес и закроет панель.
         // Флаг __hotelDrawerOpen — сигнал обработчикам страницы не перерисовывать выдачу
         // (см. close() и правку в landing.js / Search_yandex.aspx).
-        if (!drawerPushed) {
-            try {
-                history.pushState({ h24Drawer: 1 }, '');
+        var drawerId = hotelIdOf(card);
+        var drawerPath = drawerId ? '/hotel/' + encodeURIComponent(drawerId) : '';
+
+        try {
+            if (!drawerPushed) {
+                history.pushState({ h24Drawer: drawerId || 1 }, '', drawerPath || undefined);
                 drawerPushed = true;
                 window.__hotelDrawerOpen = true;
-            } catch (e) { }
-        }
+            } else if (drawerPath && location.pathname !== drawerPath) {
+                // Переключение между гостиницами при открытой панели: заменяем запись, а не
+                // добавляем. Иначе «Назад» листало бы открытые карточки по одной.
+                history.replaceState({ h24Drawer: drawerId }, '', drawerPath);
+            }
+        } catch (e) { }
 
         // Фокус в панель: иначе Tab продолжает ходить по странице под ней.
         var focusTarget = panel.querySelector('.h24d-back') || panel;
