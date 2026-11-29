@@ -1535,7 +1535,7 @@
             // Карта создаётся при первом переключении: пока вкладку не открыли, API
             // не грузится вовсе. Ключ — тот же, что на остальных страницах сайта.
             if (isMap && !mapBox.firstChild) {
-                var mapNode = make('div', 'h24d-map');
+                var mapNode = make('div', 'h24d-map-canvas');
                 mapNode.setAttribute('role', 'application');
                 mapNode.setAttribute('aria-label', 'Гостиница на карте');
                 mapBox.appendChild(mapNode);
