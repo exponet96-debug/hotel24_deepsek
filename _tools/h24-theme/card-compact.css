@@ -1165,4 +1165,46 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
 
 html[data-theme='dark'] .h24d-room-photo { background: #1a222c; }
 
+/* ---- Скелетон блока номеров --------------------------------------------
+   Пока ответ партнёра в пути, на месте списка — его будущая форма: заголовок, две
+   строки с описанием и цена. Переливание своё: готовый .skeleton-block из footer.css
+   светло-серый и на тёмной панели вспыхивал бы. */
+
+.h24d-rooms--loading .h24d-room { padding: .5rem 0; border-top: 0; }
+
+.h24d-skel {
+    background: linear-gradient(90deg, #e8eef5 25%, #f4f8fc 37%, #e8eef5 63%);
+    background-size: 400% 100%;
+    border-radius: .375rem;
+    animation: h24-skel 1.4s ease infinite;
+}
+
+@keyframes h24-skel {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+}
+
+.h24d-skel-line { height: .75rem; margin-bottom: .5rem; }
+.h24d-skel-line.is-title { width: 42%; height: 1rem; }
+.h24d-skel-line.is-note { width: 62%; }
+.h24d-skel-line.is-room { width: 70%; height: .875rem; }
+.h24d-skel-line.is-meta { width: 38%; }
+.h24d-skel-line.is-price { width: 28%; height: .875rem; margin-bottom: 0; }
+
+.h24d-skel-photo {
+    flex: 0 0 auto;
+    width: 6.5rem;
+    height: 4.25rem;
+    border-radius: .5rem;
+}
+
+html[data-theme='dark'] .h24d-skel {
+    background: linear-gradient(90deg, #1c2531 25%, #243040 37%, #1c2531 63%);
+    background-size: 400% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .h24d-skel { animation: none; }
+}
+
 /* h24-card-compact — конец блока. */

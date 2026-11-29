@@ -189,6 +189,33 @@
 
     // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
     // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
+    // Скелетон блока номеров: пока ответ партнёра не пришёл, показываем форму будущего
+    // блока вместо пустоты. Иначе панель прыгала: сначала ничего, потом сразу готовый список.
+    function buildRoomsSkeleton() {
+        var block = make('section', 'h24d-rooms h24d-rooms--loading');
+        block.setAttribute('aria-hidden', 'true');
+
+        block.appendChild(make('div', 'h24d-skel h24d-skel-line is-title'));
+        block.appendChild(make('div', 'h24d-skel h24d-skel-line is-note'));
+
+        for (var i = 0; i < 2; i++) {
+            var roomCard = make('div', 'h24d-room');
+            roomCard.appendChild(make('div', 'h24d-skel h24d-skel-line is-room'));
+            roomCard.appendChild(make('div', 'h24d-skel h24d-skel-line is-meta'));
+
+            var strip = make('div', 'h24d-room-photos');
+            for (var p = 0; p < 3; p++) {
+                strip.appendChild(make('div', 'h24d-skel h24d-skel-photo'));
+            }
+            roomCard.appendChild(strip);
+
+            roomCard.appendChild(make('div', 'h24d-skel h24d-skel-line is-price'));
+            block.appendChild(roomCard);
+        }
+
+        return block;
+    }
+
     function buildRooms(rooms) {
         if (!rooms || !rooms.length) { return null; }
 
@@ -374,14 +401,17 @@
         getJson('/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
                 '&query=' + encodeURIComponent(query))
             .then(function (data) {
-                if (!data || !data.rooms || !data.rooms.length) { return; }
-
-                roomsCache[id] = data.rooms;
+                // Пустой ответ тоже считается «загружено»: иначе скелетон висел бы вечно,
+                // ожидая данных, которых не будет.
+                roomsCache[id] = (data && data.rooms) ? data.rooms : [];
                 if (currentCard === card && panel && panel.classList.contains('is-open')) {
                     open(card);
                 }
             })
-            .catch(function () { });
+            .catch(function () {
+                // Ошибка — тоже «загружено, пусто»: скелетон убираем, блок просто не появится.
+                roomsCache[id] = [];
+            });
     }
 
     // Фото, которые уже нарисованы в карточке списка. Они лежат в кэше браузера, поэтому
@@ -781,7 +811,13 @@
 
         // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
         // и панель тогда перерисовывается.
-        var roomsBlock = buildRooms(roomsCache[hotelIdOf(card)]);
+        // Пока ответ партнёра в пути (undefined — ещё не спрашивали, null — запрос идёт),
+        // показываем скелетон: иначе панель сначала пустая, а потом сразу список.
+        var cachedRooms = roomsCache[hotelIdOf(card)];
+        var roomsBlock = buildRooms(cachedRooms);
+        if (!roomsBlock && (cachedRooms === undefined || cachedRooms === null)) {
+            roomsBlock = buildRoomsSkeleton();
+        }
         if (roomsBlock) { panel.appendChild(roomsBlock); }
 
         // ---- Нижняя полоса действий ----
