@@ -826,6 +826,10 @@
 
         var finish = function () {
             priceQueue[id] = false;
+
+            // Последняя попытка подбора: цены по всем окнам уже известны, и если раньше
+            // решение принять было нельзя (номера ещё грузились), сейчас самое время.
+            tryFallback(card, id);
         };
 
         var step = function () {
@@ -913,6 +917,7 @@
     var YMAPS_KEY = 'f4c1980d-6b6d-4195-adb1-cadd74595273';
     var ymapsLoading = false;
     var ymapsWaiters = [];
+    var mapInstance = null;
 
     function withYmaps(callback) {
         if (window.ymaps && window.ymaps.Map) { callback(); return; }
@@ -1717,13 +1722,13 @@
                 mapBox.appendChild(mapNode);
 
                 withYmaps(function () {
-                    var map = new window.ymaps.Map(mapNode, {
+                    mapInstance = new window.ymaps.Map(mapNode, {
                         center: [latitude, longitude],
                         zoom: 16,
                         controls: ['zoomControl', 'trafficControl', 'fullscreenControl']
                     });
 
-                    map.geoObjects.add(new window.ymaps.Placemark([latitude, longitude], {
+                    mapInstance.geoObjects.add(new window.ymaps.Placemark([latitude, longitude], {
                         hintContent: name || 'Гостиница'
                     }, {
                         preset: 'islands#blueIcon'
@@ -1731,9 +1736,17 @@
 
                     // Контейнер мог получить размеры уже после создания карты.
                     setTimeout(function () {
-                        try { map.container.fitToViewport(); } catch (e) { }
+                        try { mapInstance.container.fitToViewport(); } catch (e) { }
                     }, 80);
                 });
+            }
+
+            // Карта переживает переключение вкладок: её не пересоздаём, а подгоняем по
+            // размеру — иначе после возврата на вкладку оставалась чёрная полоса.
+            if (isMap && mapInstance) {
+                setTimeout(function () {
+                    try { mapInstance.container.fitToViewport(); } catch (e) { }
+                }, 60);
             }
         };
 
