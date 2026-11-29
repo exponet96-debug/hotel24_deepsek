@@ -1632,4 +1632,16 @@ html[data-theme='dark'] .h24d-rooms-empty-note {
     color: #aebbca;
 }
 
+/* ---- Кнопки ИИ-помощника убраны из правого нижнего угла -----------------
+   Владелец попросил убрать их отовсюду. Правило лежит в общем блоке стилей, поэтому
+   действует на всех страницах сразу: .chat-fab стоит в разметке Landing.aspx и
+   Search_yandex.aspx, .as-button приходит из assistant.css и показывается скриптом.
+   display: none !important, а не удаление разметки: у #assistantButton есть обработчики
+   в скрипте лендинга, и вырезать элемент — значит ломать их. */
+
+.chat-fab,
+.chat-fab-bubble,
+.as-button,
+#assistantButton { display: none !important; }
+
 /* h24-card-compact — конец блока. */
