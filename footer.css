@@ -4751,4 +4751,65 @@ html[data-theme='dark'] .h24d-skel {
     .h24d-skel { animation: none; }
 }
 
+/* ---- Полоса фактов: та же плашка, что у названия ------------------------
+   Три ячейки (тип, звёзды, расстояние) шли полосой во всю ширину с одной нижней
+   границей. Рядом с плашкой названия это читалось как элемент из другого набора,
+   поэтому здесь тот же язык: подложка, рамка, скругление и отступы от краёв. */
+
+.h24d-facts {
+    margin: .5rem .75rem 0;
+    background: #f6f9fc;
+    border: 1px solid #e6edf5;
+    border-radius: .875rem;
+    overflow: hidden;
+}
+
+.h24d-fact + .h24d-fact { border-left: 1px solid #e6edf5; }
+
+html[data-theme='dark'] .h24d-facts {
+    background: #1a222c;
+    border-color: #2a3542;
+}
+
+html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
+
+/* ---- Кнопки на полосе фотографий ---------------------------------------
+   Две квадратные кнопки справа, как в образце: «открыть кадр» и «на весь экран».
+   Счётчик стоит рядом с ними в своей группе, чтобы название по-прежнему было
+   по центру полосы, а не смещалось влево. */
+
+.h24d-band-right {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+}
+
+.h24d-band-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .4);
+    border-radius: .25rem;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease;
+}
+
+.h24d-band-btn svg { width: 1.125rem; height: 1.125rem; }
+.h24d-band-btn:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .8); }
+.h24d-band-btn[hidden] { display: none !important; }
+
+/* Полноэкранный режим: панель занимает весь экран, фон под фото тёмный. */
+.h24-drawer:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    background: #0b1017;
+}
+.h24-drawer:fullscreen .h24d-stage { background: #0b1017; }
+
 /* h24-card-compact — конец блока. */

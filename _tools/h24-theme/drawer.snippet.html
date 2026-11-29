@@ -691,9 +691,31 @@
             var bandTitle = make('span', 'h24d-band-title');
             bandTitle.textContent = 'Фотографии';
             band.appendChild(bandTitle);
+
+            // Правая группа: счётчик и две квадратные кнопки, как в образце.
+            var bandRight = make('div', 'h24d-band-right');
+
             var bandCount = make('span', 'h24d-count');
             bandCount.textContent = photos.length > 1 ? '1 / ' + photos.length : '';
-            band.appendChild(bandCount);
+            bandRight.appendChild(bandCount);
+
+            // Открыть текущий кадр отдельной вкладкой — в полном размере.
+            var expandBtn = make('button', 'h24d-band-btn');
+            expandBtn.type = 'button';
+            expandBtn.setAttribute('aria-label', 'Открыть фото в новой вкладке');
+            expandBtn.setAttribute('title', 'Открыть фото');
+            expandBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 14.5 4 20M4 20v-5M4 20h5"/><path d="M14.5 9.5 20 4M20 4v5M20 4h-5"/></svg>';
+            bandRight.appendChild(expandBtn);
+
+            // Панель на весь экран и обратно.
+            var fullBtn = make('button', 'h24d-band-btn');
+            fullBtn.type = 'button';
+            fullBtn.setAttribute('aria-label', 'На весь экран');
+            fullBtn.setAttribute('title', 'На весь экран');
+            fullBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+            bandRight.appendChild(fullBtn);
+
+            band.appendChild(bandRight);
             panel.appendChild(band);
 
             var gallery = make('div', 'h24d-gallery');
@@ -707,6 +729,44 @@
                 gallery.appendChild(img);
             }
             panel.appendChild(gallery);
+
+            // Кнопки полосы. Обработчики вешаем здесь, где лента уже собрана.
+            var currentPhotoUrl = function () {
+                var photoNodes = gallery.querySelectorAll('.h24d-photo');
+                if (!photoNodes.length) { return ''; }
+
+                var stepPx = photoNodes.length > 1
+                    ? (photoNodes[1].offsetLeft - photoNodes[0].offsetLeft)
+                    : gallery.clientWidth;
+                var photoIndex = Math.round(gallery.scrollLeft / Math.max(1, stepPx));
+                if (photoIndex < 0) { photoIndex = 0; }
+                if (photoIndex > photoNodes.length - 1) { photoIndex = photoNodes.length - 1; }
+
+                return photoNodes[photoIndex].src || '';
+            };
+
+            expandBtn.addEventListener('click', function () {
+                var photoUrl = currentPhotoUrl();
+                if (photoUrl) { window.open(photoUrl, '_blank', 'noopener'); }
+            });
+
+            fullBtn.addEventListener('click', function () {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                    return;
+                }
+
+                if (!panel.requestFullscreen) {
+                    // Браузер не умеет полноэкранный режим — кнопка просто не нужна.
+                    fullBtn.hidden = true;
+                    return;
+                }
+
+                try {
+                    var request = panel.requestFullscreen();
+                    if (request && request.catch) { request.catch(function () { }); }
+                } catch (e) { }
+            });
 
             if (photos.length > 1) {
                 var prev = make('button', 'h24d-arrow h24d-prev');
