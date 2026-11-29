@@ -263,6 +263,40 @@
 
     // Идентификатор первого предложения в ответе. Структура ответа партнёра в документации
     // не зафиксирована, поэтому ищем терпимо: объект со строковым id и признаками предложения.
+    // Фото номера. Партнёр отдаёт их так же, как фото отеля: шаблон с подстановкой размера
+    // (…/%s) и рядом список размеров. Для превью берём L (около 300 px), иначе M, иначе
+    // самый крупный — тянуть XXL в полоску 100 px незачем.
+    function pickTemplateSize(image) {
+        var sizes = (image && image.sizes) || [];
+        var best = '';
+        var bestWidth = -1;
+
+        for (var i = 0; i < sizes.length; i++) {
+            var size = sizes[i] || {};
+            var name = size.size || '';
+            if (name === 'L') { return 'L'; }
+            if (name === 'M' && best !== 'M') { best = 'M'; }
+
+            var width = Number(size.width) || 0;
+            if (width > bestWidth) { bestWidth = width; best = best ? best : name; }
+        }
+
+        return best || 'L';
+    }
+
+    function roomPhotoUrls(room) {
+        var out = [];
+        var images = (room && room.images) || [];
+
+        for (var i = 0; i < images.length && out.length < 8; i++) {
+            var template = images[i] && images[i].url_template;
+            if (!template || template.indexOf('%s') < 0) { continue; }
+            out.push(template.replace('%s', pickTemplateSize(images[i])));
+        }
+
+        return out;
+    }
+
     // Блок «Номера и цены»: все номера, у которых есть тарифы. У каждого — площадь,
     // кровати и до трёх тарифов (цена, питание, условия отмены). Схема hotels/hotel/offers.
     function buildRooms(rooms) {
@@ -319,6 +353,30 @@
                 var meta = make('div', 'h24d-room-meta');
                 meta.textContent = metaBits.join(' · ');
                 roomCard.appendChild(meta);
+            }
+
+            // Фотолента номера: до восьми кадров, каждый открывается в новой вкладке
+            // в полном размере — рассматривать номер в панели шириной 4 см смысла нет.
+            var roomPhotos = roomPhotoUrls(room);
+            if (roomPhotos.length) {
+                var photoStrip = make('div', 'h24d-room-photos');
+
+                for (var rp = 0; rp < roomPhotos.length; rp++) {
+                    var photoLink = make('a', 'h24d-room-photo-link');
+                    photoLink.href = roomPhotos[rp];
+                    photoLink.target = '_blank';
+                    photoLink.rel = 'noopener nofollow';
+
+                    var photoThumb = make('img', 'h24d-room-photo');
+                    photoThumb.src = roomPhotos[rp];
+                    photoThumb.alt = (room.name || 'Номер') + ' — фото ' + (rp + 1);
+                    photoThumb.loading = 'lazy';
+
+                    photoLink.appendChild(photoThumb);
+                    photoStrip.appendChild(photoLink);
+                }
+
+                roomCard.appendChild(photoStrip);
             }
 
             var shown = room.offers.slice(0, 3);
@@ -829,15 +887,7 @@
             cityNode.textContent = city;
             textBox.appendChild(cityNode);
         }
-        // Название и адрес ставим сразу под шапкой, перед блоком фактов: это первое, что
-        // читают в панели, и искать его после фотографий приходилось прокруткой.
-        // На телефоне порядок по-прежнему задаёт CSS (order), там всё остаётся как было.
-        var factsBlock = panel.querySelector('.h24d-facts');
-        if (factsBlock && factsBlock.parentNode === panel) {
-            panel.insertBefore(textBox, factsBlock);
-        } else {
-            panel.appendChild(textBox);
-        }
+        panel.appendChild(textBox);
 
         // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
         // и панель тогда перерисовывается.

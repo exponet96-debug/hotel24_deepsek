@@ -4667,4 +4667,38 @@ html[data-theme='dark'] .h24d-room-name { color: #e6eaef; }
 html[data-theme='dark'] .h24d-rate-price { color: #eef2f6; }
 html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
 
+/* ---- Фотолента номера ---------------------------------------------------
+   Превью под описанием номера: полоска с горизонтальной прокруткой, каждый кадр —
+   ссылка на полный размер в новой вкладке. */
+
+.h24d-room-photos {
+    display: flex;
+    gap: .375rem;
+    margin-top: .5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.h24d-room-photos::-webkit-scrollbar { display: none; }
+
+.h24d-room-photo-link {
+    flex: 0 0 auto;
+    display: block;
+    border-radius: .5rem;
+    overflow: hidden;
+    line-height: 0;
+}
+
+.h24d-room-photo {
+    display: block;
+    width: 6.5rem;
+    height: 4.25rem;
+    object-fit: cover;
+    background: #eef2f7;
+    transition: transform .2s ease;
+}
+.h24d-room-photo-link:hover .h24d-room-photo { transform: scale(1.04); }
+
+html[data-theme='dark'] .h24d-room-photo { background: #1a222c; }
+
 /* h24-card-compact — конец блока. */
