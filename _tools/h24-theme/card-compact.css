@@ -1419,13 +1419,24 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     object-position: center;
 }
 
+/* Кнопка ⤡ — увеличение кадра ВНУТРИ области просмотра: вдвое, с прокруткой сцены.
+   Раньше включался «натуральный размер» (object-fit: none), и фото шириной 500 px
+   на большом экране наоборот уменьшалось — кнопка выглядела нерабочей, а возврат
+   не давал видимой разницы. */
+.h24d-viewer.is-zoomed .h24d-viewer-stage {
+    display: block;
+    overflow: auto;
+}
+
 .h24d-viewer.is-zoomed .h24d-viewer-photo {
-    width: auto;
+    width: 200%;
     height: auto;
     max-width: none;
     max-height: none;
-    object-fit: none;
+    cursor: zoom-out;
 }
+
+.h24d-viewer-photo { cursor: zoom-in; }
 
 /* Шапка — прозрачное затемнение поверх фото. */
 .h24d-viewer-bar {

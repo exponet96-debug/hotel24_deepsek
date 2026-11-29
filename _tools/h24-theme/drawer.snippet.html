@@ -269,7 +269,16 @@
         viewer.querySelector('.is-prev').addEventListener('click', function () { viewerStep(-1); });
         viewer.querySelector('.is-next').addEventListener('click', function () { viewerStep(1); });
 
-        viewer.querySelector('[data-act="zoom"]').addEventListener('click', function () {
+        var zoomBtn = viewer.querySelector('[data-act="zoom"]');
+        zoomBtn.addEventListener('click', function () {
+            var zoomed = viewer.classList.toggle('is-zoomed');
+            zoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+            zoomBtn.setAttribute('title', zoomed ? 'Обычный размер' : 'Увеличить');
+            zoomBtn.setAttribute('aria-label', zoomed ? 'Обычный размер' : 'Увеличить');
+        });
+
+        // Клик по самому снимку — тот же переключатель: привычнее, чем искать кнопку.
+        viewer.querySelector('.h24d-viewer-photo').addEventListener('click', function () {
             viewer.classList.toggle('is-zoomed');
         });
 
@@ -343,6 +352,11 @@
         var many = viewerUrls.length > 1;
         viewer.querySelector('.is-prev').hidden = !many;
         viewer.querySelector('.is-next').hidden = !many;
+
+        // Новый кадр — с начала, даже если предыдущий был увеличен и прокручен.
+        var stage = viewer.querySelector('.h24d-viewer-stage');
+        stage.scrollTop = 0;
+        stage.scrollLeft = 0;
     }
 
     function openViewer(urls, index, title) {
@@ -354,7 +368,15 @@
         viewerIndex = (typeof index === 'number' && index >= 0 && index < urls.length) ? index : 0;
         viewerTitle = title || 'Фотографии';
 
+        // Каждый показ начинается с обычного масштаба и с подписями «Увеличить» на кнопке.
         viewer.classList.remove('is-zoomed');
+        var zoomReset = viewer.querySelector('[data-act="zoom"]');
+        if (zoomReset) {
+            zoomReset.setAttribute('aria-pressed', 'false');
+            zoomReset.setAttribute('title', 'Увеличить');
+            zoomReset.setAttribute('aria-label', 'Увеличить');
+        }
+
         renderViewer();
 
         viewer.classList.add('is-open');
