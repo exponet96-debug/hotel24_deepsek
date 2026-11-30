@@ -1254,13 +1254,14 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 2;
+    z-index: 4;
     display: flex;
     gap: .375rem;
     padding: 1rem .75rem .875rem;
     overflow-x: auto;
     background: linear-gradient(0deg, rgba(0, 0, 0, .72), rgba(0, 0, 0, 0));
     scrollbar-width: none;
+    pointer-events: auto;
 }
 .h24d-viewer-thumbs::-webkit-scrollbar { display: none; }
 

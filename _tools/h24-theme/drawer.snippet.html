@@ -361,6 +361,22 @@
             closeViewer();
         });
 
+        // Один обработчик на всю полосу миниатюр. Раньше слушатель висел на каждой кнопке,
+        // а renderViewer пересоздаёт их на каждый показ — клик по «свежей» кнопке не срабатывал.
+        viewer.querySelector('.h24d-viewer-thumbs').addEventListener('click', function (event) {
+            var thumb = event.target && event.target.closest
+                ? event.target.closest('.h24d-viewer-thumb') : null;
+            if (!thumb) { return; }
+
+            event.stopPropagation();
+
+            var index = Number(thumb.getAttribute('data-index'));
+            if (isNaN(index) || index < 0 || index >= viewerUrls.length) { return; }
+
+            viewerIndex = index;
+            renderViewer();
+        });
+
         document.addEventListener('keydown', function (event) {
             if (!viewer || !viewer.classList.contains('is-open')) { return; }
 
@@ -401,20 +417,14 @@
                 thumb.type = 'button';
                 thumb.className = 'h24d-viewer-thumb' + (i === viewerIndex ? ' is-active' : '');
                 thumb.setAttribute('aria-label', 'Фото ' + (i + 1));
+                // Индекс в атрибуте: обработчик один, на полосе, и берёт номер отсюда.
+                thumb.setAttribute('data-index', String(i));
 
                 var thumbImg = document.createElement('img');
                 thumbImg.src = viewerUrls[i];
                 thumbImg.alt = '';
                 thumbImg.loading = 'lazy';
                 thumb.appendChild(thumbImg);
-
-                (function (index) {
-                    thumb.addEventListener('click', function (event) {
-                        event.stopPropagation();
-                        viewerIndex = index;
-                        renderViewer();
-                    });
-                })(i);
 
                 thumbs.appendChild(thumb);
             }
