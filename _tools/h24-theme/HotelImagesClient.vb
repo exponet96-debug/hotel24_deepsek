@@ -383,14 +383,29 @@ Namespace HotelsApp
                 End If
             End If
 
+            ' Ручка брони требует заголовки посетителя, иначе отвечает 400:
+            ' "The following headers are required: X-User-IP, X-User-Agent, X-Ya-Session-Key".
+            ' Передаём их от настоящего клиента: партнёр по ним отличает сессии и считает
+            ' антифрод. Подставлять адрес сервера нельзя — это исказило бы его статистику.
+            Dim bookingCall As Boolean = path.Trim("/"c).ToLowerInvariant().StartsWith("hotels/booking/")
+
+            Dim extra As New Dictionary(Of String, String)()
+            If bookingCall Then
+                extra("X-User-IP") = ClientIpForPartner()
+                extra("X-User-Agent") = ClientUserAgent()
+                extra("X-Ya-Session-Key") = PartnerSessionKey()
+            End If
+
+            ' Кэш — только для общих ответов. У карточки предложения в ответе есть данные
+            ' посетителя (итоги его брони), и отдавать её другому человеку нельзя.
             Dim cacheKey As String = "partner_json|" & path & "|" & query
             Dim cached As String = TryCast(HttpRuntime.Cache(cacheKey), String)
-            If cached IsNot Nothing Then Return cached
+            If Not bookingCall AndAlso cached IsNot Nothing Then Return cached
 
             Dim url As String = ApiHost & "/" & path
             If Not String.IsNullOrEmpty(query) Then url = url & "?" & query
 
-            Dim body As String = RequestUrl(url, token)
+            Dim body As String = RequestUrl(url, token, extra)
             If body Is Nothing Then Return Nothing
 
             ' Предложения меняются, но не посекундно: полчаса — разумный компромисс между
@@ -465,6 +480,14 @@ Namespace HotelsApp
                 request.Accept = "application/json"
                 request.UserAgent = "hotel24.ru"
 
+                ' Те же заголовки посетителя, что уходят в боевом запросе: без них ручка
+                ' брони отвечает 400, и диагностика показывала бы не ту причину.
+                If path.Trim("/"c).ToLowerInvariant().StartsWith("hotels/booking/") Then
+                    request.Headers.Add("X-User-IP", ClientIpForPartner())
+                    request.Headers.Add("X-Ya-Session-Key", PartnerSessionKey())
+                    request.UserAgent = ClientUserAgent()
+                End If
+
                 Try
                     Using response As HttpWebResponse = CType(request.GetResponse(), HttpWebResponse)
                         report.Append("status: ").AppendLine(CInt(response.StatusCode).ToString())
@@ -496,8 +519,75 @@ Namespace HotelsApp
             Return report.ToString()
         End Function
 
+        ''' <summary>Адрес посетителя для партнёра: тот же, что видит остальной сайт.</summary>
+        Private Shared Function ClientIpForPartner() As String
+            Dim context As HttpContext = HttpContext.Current
+
+            If context Is Nothing Then Return "127.0.0.1"
+
+            Dim forwarded As String = context.Request.ServerVariables("HTTP_X_FORWARDED_FOR")
+
+            If Not String.IsNullOrEmpty(forwarded) Then
+                Dim first As String = forwarded.Split(","c)(0).Trim()
+                If first.Length > 0 Then Return first
+            End If
+
+            Dim address As String = context.Request.UserHostAddress
+            If String.IsNullOrEmpty(address) Then Return "127.0.0.1"
+
+            Return address
+        End Function
+
+        ''' <summary>User-Agent посетителя: партнёр смотрит на него в антифроде.</summary>
+        Private Shared Function ClientUserAgent() As String
+            Dim context As HttpContext = HttpContext.Current
+
+            If context Is Nothing Then Return "hotel24.ru"
+
+            Dim agent As String = context.Request.UserAgent
+            If String.IsNullOrEmpty(agent) Then Return "hotel24.ru"
+
+            Return agent
+        End Function
+
+        ''' <summary>
+        ''' Ключ сессии для партнёра (X-Ya-Session-Key). Один на браузер: по нему партнёр
+        ''' связывает поиск и бронь в одну сессию, поэтому каждый запрос с новым ключом
+        ''' выглядел бы как новый посетитель. Лежит в cookie месяц.
+        ''' </summary>
+        Private Shared Function PartnerSessionKey() As String
+            Const CookieName As String = "h24_ya_sk"
+
+            Dim context As HttpContext = HttpContext.Current
+
+            If context Is Nothing Then Return Guid.NewGuid().ToString("N")
+
+            Dim existing As HttpCookie = context.Request.Cookies(CookieName)
+            If existing IsNot Nothing AndAlso Not String.IsNullOrEmpty(existing.Value) AndAlso
+               existing.Value.Length >= 16 Then
+                Return existing.Value
+            End If
+
+            Dim key As String = Guid.NewGuid().ToString("N")
+
+            Try
+                context.Response.Cookies.Add(New HttpCookie(CookieName, key) With {
+                    .HttpOnly = True,
+                    .Path = "/",
+                    .SameSite = SameSiteMode.Lax,
+                    .Expires = DateTime.UtcNow.AddDays(30),
+                    .Secure = context.Request.IsSecureConnection
+                })
+            Catch ex As Exception
+                ' Cookie не поставилась — ключ всё равно вернём: бронь важнее, чем сессия.
+            End Try
+
+            Return key
+        End Function
+
         ''' <summary>Один GET с OAuth-токеном. Nothing — сеть или HTTP подвели.</summary>
-        Private Shared Function RequestUrl(url As String, token As String) As String
+        Private Shared Function RequestUrl(url As String, token As String,
+                                           Optional extra As Dictionary(Of String, String) = Nothing) As String
             Dim request As HttpWebRequest = Nothing
             Try
                 request = CType(WebRequest.Create(url), HttpWebRequest)
@@ -507,6 +597,17 @@ Namespace HotelsApp
                 request.Headers.Add("Authorization", "OAuth " & token)
                 request.Accept = "application/json"
                 request.UserAgent = "hotel24.ru"
+
+                If extra IsNot Nothing Then
+                    For Each pair As KeyValuePair(Of String, String) In extra
+                        ' User-Agent задаётся свойством, остальные — заголовками.
+                        If String.Equals(pair.Key, "X-User-Agent", StringComparison.OrdinalIgnoreCase) Then
+                            request.UserAgent = pair.Value
+                        Else
+                            request.Headers.Add(pair.Key, pair.Value)
+                        End If
+                    Next
+                End If
 
                 Using response As HttpWebResponse = CType(request.GetResponse(), HttpWebResponse)
                     If response.StatusCode <> HttpStatusCode.OK Then Return Nothing
