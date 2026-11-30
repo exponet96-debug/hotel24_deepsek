@@ -1749,7 +1749,18 @@
         var type = plainText(card.querySelector('.hotel-type'));
         var stars = plainText(card.querySelector('.stars'));
         var city = plainText(card.querySelector('.hotel-city'));
-        var distance = plainText(card.querySelector('.center-distance'));
+        // Расстояние до объекта лендинга ищем среди ВСЕХ .center-distance и берём первое
+        // непустое: в карточке их два — «до центра» (на лендинге с объектом он пустой)
+        // и «до улицы/метро». Раньше брали первый, то есть пустой, и плашка не появлялась.
+        var distance = '';
+        var distanceNodes = card.querySelectorAll('.center-distance');
+        for (var dn = 0; dn < distanceNodes.length; dn++) {
+            var distanceText = plainText(distanceNodes[dn]);
+            if (!distanceText) { continue; }
+            if (distanceNodes[dn].offsetParent === null) { continue; }
+            distance = distanceText;
+            break;
+        }
         var price = plainText(card.querySelector('.price'));
         var stay = plainText(card.querySelector('.hotel-stay-info'));
         var link = card.querySelector('.hotel-card-link');
