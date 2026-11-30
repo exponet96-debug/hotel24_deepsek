@@ -110,6 +110,26 @@
         return '';
     }
 
+    // На компьютере лента в панели занимает полэкрана, но не 4K-монитор целиком:
+    // полноразмерные кадры (XXL/orig) — это лишние мегабайты и память декодирования.
+    // Подменяем сегмент размера на /L. Адреса без сегмента размера не трогаем.
+    function isDesktopWidth() {
+        try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return true; }
+    }
+
+    function gallerySizeUrl(url) {
+        if (!isDesktopWidth()) { return url; }
+
+        var clean = String(url || '');
+        var cut = clean.lastIndexOf('/');
+        if (cut <= 0) { return url; }
+
+        var lastSegment = clean.substring(cut + 1);
+        if (!/^(xxxs|xxs|xs|s|m|l|xl|xxl|xxxl|orig)$/i.test(lastSegment)) { return url; }
+
+        return clean.substring(0, cut) + '/L';
+    }
+
     // Полный набор фотографий — отдельным запросом к своей ручке. Она ходит в партнёрский
     // API сама, поэтому OAuth-токен остаётся на сервере и в браузер не попадает.
     function loadImages(card) {
@@ -2668,7 +2688,9 @@
                     this.classList.add('is-broken');
                 });
 
-                img.src = photos[p];
+                // На компьютере берём размер /L: полноэкранная лента тут не нужна, а вес
+                // и память декодирования у XXL в разы больше.
+                img.src = gallerySizeUrl(photos[p]);
 
                 // Кадр уже в кэше (первый снимок приходит из карточки списка) — снимаем
                 // заглушку сразу, не дожидаясь события: иначе при перерисовке панели он на
