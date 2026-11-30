@@ -1433,6 +1433,65 @@
         document.head.appendChild(script);
     }
 
+    // Подставить выбранные даты и гостей в адрес партнёра. Повторяет серверный
+    // HotelsCommon.WithYandexStay: у Яндекса это checkinDate/checkoutDate/adults, у
+    // Островка свои имена и формат — чужие параметры туда не подмешиваем.
+    // Наша страница гостиницы понимает checkin/checkout/adults.
+    function withStayDates(href, state) {
+        if (!href || !state) { return href; }
+
+        var checkin = isoFromDate(state.start);
+        var checkout = isoFromDate(addDays(state.start, state.nights));
+        var adults = String(state.adults || 1);
+
+        var hotelAt = href.indexOf('/hotel/');
+        if (hotelAt >= 0 && href.indexOf('travel.yandex.ru') < 0) {
+            var ownBase = href.split('#')[0].split('?')[0];
+            return ownBase + '?checkin=' + checkin + '&checkout=' + checkout + '&adults=' + adults;
+        }
+
+        if (href.indexOf('travel.yandex.ru') < 0) { return href; }
+
+        var fragment = '';
+        var head = href;
+
+        var hashAt = head.indexOf('#');
+        if (hashAt >= 0) {
+            fragment = head.substring(hashAt);
+            head = head.substring(0, hashAt);
+        }
+
+        var query = '';
+        var askAt = head.indexOf('?');
+        if (askAt >= 0) {
+            query = head.substring(askAt + 1);
+            head = head.substring(0, askAt);
+        }
+
+        // Старые значения этих трёх параметров убираем, остальное (партнёрская метка,
+        // erid) сохраняем как есть.
+        var kept = [];
+        if (query) {
+            var pairs = query.split('&');
+            for (var i = 0; i < pairs.length; i++) {
+                if (!pairs[i]) { continue; }
+
+                var name = pairs[i].split('=')[0].toLowerCase();
+                if (name === 'checkindate' || name === 'checkoutdate' || name === 'adults') { continue; }
+
+                kept.push(pairs[i]);
+            }
+        }
+
+        if (head.charAt(head.length - 1) !== '/') { head += '/'; }
+
+        kept.push('checkinDate=' + checkin);
+        kept.push('checkoutDate=' + checkout);
+        kept.push('adults=' + adults);
+
+        return head + '?' + kept.join('&') + fragment;
+    }
+
     function goToPartner(link, card) {
         if (!link) { return; }
 
@@ -2597,7 +2656,9 @@
 
         if (link && link.getAttribute('href')) {
             var cta = make('a', 'h24d-cta');
-            cta.href = link.getAttribute('href');
+            // Кнопка ведёт к партнёру на ВЫБРАННЫЕ даты и с выбранным числом гостей:
+            // иначе человек видел там другие цены и был бы прав, что виноват сайт.
+            cta.href = withStayDates(link.getAttribute('href'), searchOf(hotelIdOf(card)));
             cta.innerHTML = '<span>Забронировать</span>' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
             foot.appendChild(cta);
