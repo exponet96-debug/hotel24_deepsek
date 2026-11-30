@@ -1178,6 +1178,7 @@
 
             // Даты — в хранилище и в поля формы: по ним фильтры строят адрес выдачи.
             persistStay();
+            updateListDatesBanner();
 
             // Список пересчитываем фоном — панель при этом не закрываем: человек продолжает
             // смотреть выбранную гостиницу, а под ним уже новые даты.
@@ -1666,6 +1667,7 @@
     function rebindCurrentCard() {
         // Список перерисовался — в его полях и кнопках могли остаться прежние даты.
         persistStay();
+        updateListDatesBanner();
 
         if (!panel || !panel.classList.contains('is-open') || !currentCard) { return; }
 
@@ -1712,6 +1714,33 @@
                 holders[h].setAttribute('data-' + name, stay[name]);
             }
         }
+    }
+
+    // ---- Плашка «список на выбранные даты» ----------------------------------
+    // Человек меняет даты в карточке — список пересчитывается фоном, и без подписи
+    // непонятно, что цены в нём уже на новые сутки. Плашка живёт ПЕРЕД #ajaxRegion:
+    // сам регион перерисовывается, и всё внутри него исчезало бы.
+    function updateListDatesBanner() {
+        var region = document.getElementById('ajaxRegion');
+        if (!region || !region.parentNode) { return; }
+
+        var banner = document.querySelector('.h24-list-dates');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.className = 'h24-list-dates';
+            region.parentNode.insertBefore(banner, region);
+        }
+
+        var state = searchOf();
+
+        var nightsText = state.nights + ' ' +
+            (state.nights === 1 ? 'ночь' : (state.nights < 5 ? 'ночи' : 'ночей'));
+        var guestsText = state.adults + ' ' +
+            (state.adults === 1 ? 'взрослый' : 'взрослых');
+
+        banner.textContent = 'Цены и наличие мест — на ' +
+            formatDayMonth(state.start) + ' — ' + formatDayMonth(addDays(state.start, state.nights)) +
+            ' · ' + nightsText + ', ' + guestsText;
     }
 
     function goToPartner(link, card) {
@@ -3156,6 +3185,9 @@
     //    страницы — meta price-currency: Landing.aspx выводит её только для фида Островка.
     var ostrovokPage = !!document.querySelector('meta[name="price-currency"]');
     var interceptCards = !ostrovokPage && !/^\/online\/?$/i.test(location.pathname);
+
+    // Подпись «на какие даты список» — сразу при загрузке страницы, если карточки есть.
+    updateListDatesBanner();
 
     // Фаза перехвата (true) и stopPropagation нужны там, где перехватываем: у страницы
     // выдачи свой обработчик карточки, и для клика мимо ссылки он делает window.open на
