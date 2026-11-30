@@ -590,8 +590,10 @@
         title.textContent = 'Цены на соседние даты';
         block.appendChild(title);
 
+        var scroller = make('div', 'h24d-rates-scroller');
+
         var strip = make('div', 'h24d-rates-strip');
-        block.appendChild(strip);
+        scroller.appendChild(strip);
 
         var active = activeWindow(id);
         var chosen = userWindowOf(id);
@@ -642,6 +644,58 @@
 
             strip.appendChild(cardNode);
         }
+
+        // Затемнение по краям и стрелки: полоса прокручивается, и без них непонятно,
+        // что за краем есть ещё даты. Крайние тени и стрелки гаснут у краёв списка.
+        var fadeLeft = make('span', 'h24d-rates-fade is-left');
+        var fadeRight = make('span', 'h24d-rates-fade is-right');
+        scroller.appendChild(fadeLeft);
+        scroller.appendChild(fadeRight);
+
+        var prevBtn = make('button', 'h24d-rates-arrow is-prev');
+        prevBtn.type = 'button';
+        prevBtn.setAttribute('aria-label', 'Предыдущие даты');
+        prevBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>';
+
+        var nextBtn = make('button', 'h24d-rates-arrow is-next');
+        nextBtn.type = 'button';
+        nextBtn.setAttribute('aria-label', 'Следующие даты');
+        nextBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
+
+        scroller.appendChild(prevBtn);
+        scroller.appendChild(nextBtn);
+
+        // Шаг — 80% видимой ширины: листать по одной карточке на широком экране долго.
+        var shiftStrip = function (direction) {
+            var stepPx = Math.max(8.25 * 16, Math.round(strip.clientWidth * 0.8));
+            if (strip.scrollBy) {
+                strip.scrollBy({ left: direction * stepPx, behavior: 'smooth' });
+            } else {
+                strip.scrollLeft += direction * stepPx;
+            }
+        };
+
+        prevBtn.addEventListener('click', function () { shiftStrip(-1); });
+        nextBtn.addEventListener('click', function () { shiftStrip(1); });
+
+        var syncStrip = function () {
+            var max = strip.scrollWidth - strip.clientWidth;
+            var left = strip.scrollLeft;
+
+            prevBtn.hidden = left <= 2;
+            nextBtn.hidden = (max <= 2) || (left >= max - 2);
+
+            scroller.classList.toggle('is-at-start', left <= 2);
+            scroller.classList.toggle('is-at-end', max <= 2 || left >= max - 2);
+        };
+
+        strip.addEventListener('scroll', syncStrip, { passive: true });
+        // Первый пересчёт — после вставки в документ, иначе ширина нулевая.
+        window.setTimeout(syncStrip, 0);
+
+        block.appendChild(scroller);
 
         return block;
     }
