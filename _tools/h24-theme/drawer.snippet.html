@@ -1843,9 +1843,18 @@
         var finalValue = finalAmount ? Number(finalAmount.value) : 0;
         if (!finalValue) { return null; }
 
+        var baseValue = totals.base ? Number(totals.base.value) : 0;
+        var strikeValue = totals.strike_through ? Number(totals.strike_through.value) : 0;
+
+        // В ответе партнёра strike_through не всегда больше final: в разобранном примере
+        // там стояла та же сумма, что и к оплате, а цена без скидки лежала в base. Берём
+        // наибольшую из двух — она и есть «было».
+        var before = Math.max(strikeValue, baseValue);
+        if (before <= finalValue) { before = 0; }
+
         return {
             finalValue: finalValue,
-            strikeValue: totals.strike_through ? Number(totals.strike_through.value) : 0,
+            strikeValue: before,
             discountValue: totals.discount ? Number(totals.discount.value) : 0
         };
     }
