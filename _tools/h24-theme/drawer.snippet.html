@@ -1069,13 +1069,18 @@
 
         if (raw && raw.location) {
             var loc = raw.location;
-            var parts = [];
+            var city = (loc.settlement && loc.settlement.name) ? loc.settlement.name : '';
+            var street = loc.address || '';
 
-            if (loc.settlement && loc.settlement.name) { parts.push(loc.settlement.name); }
-            if (loc.address) { parts.push(loc.address); }
-            address = parts.join(', ');
-
-            if (!address && loc.country_name) { address = loc.country_name; }
+            // Партнёр обычно уже включает город в address («Москва, Тверская улица, 26/1»),
+            // поэтому второй раз его не добавляем.
+            if (city && street) {
+                address = (street.toLowerCase().indexOf(city.toLowerCase()) === 0)
+                    ? street
+                    : city + ', ' + street;
+            } else {
+                address = street || city || loc.country_name || '';
+            }
         }
 
         if (raw && raw.location_features && raw.location_features.length) {
@@ -1083,9 +1088,15 @@
                 var feature = raw.location_features[f] || {};
                 if (!feature.name) { continue; }
 
+                var featureType = String(feature.type || '').toUpperCase();
+
+                // OTHER — это «1,8 км до центра» и подобное: в списке «что рядом» оно
+                // рядом с метро смотрится странно.
+                if (featureType === 'OTHER') { continue; }
+
                 features.push({
                     name: feature.name,
-                    type: String(feature.type || '').toUpperCase(),
+                    type: featureType,
                     distance: Number(feature.distance_meters) || 0,
                     color: (feature.metro_line && feature.metro_line.color) || ''
                 });
@@ -1119,8 +1130,15 @@
             block.appendChild(addressNode);
         }
 
-        // Ближайшее сверху: у партнёра порядок произвольный.
-        features.sort(function (a, b) { return a.distance - b.distance; });
+        // Метро — первым, дальше остальное по удалённости: до метро идут пешком, а
+        // автобусная остановка в 89 метрах нужна реже (проверено на живом ответе API,
+        // где «ост. Глазная больница» оказывалась выше «м. Маяковская»).
+        features.sort(function (a, b) {
+            var aMetro = a.type === 'METRO' ? 0 : 1;
+            var bMetro = b.type === 'METRO' ? 0 : 1;
+            if (aMetro !== bMetro) { return aMetro - bMetro; }
+            return a.distance - b.distance;
+        });
 
         var shown = Math.min(features.length, 6);
         if (shown) {
