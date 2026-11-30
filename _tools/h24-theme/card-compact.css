@@ -1221,9 +1221,50 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     background: none;
     overflow: hidden;
     line-height: 0;
-    /* Лупу убрали: превью — просто картинка, не кнопка. */
-    cursor: default;
+    /* Курсор «палец» без лупы: по клику открывается просмотрщик, но без намека на зум. */
+    cursor: pointer;
 }
+
+/* Полоса миниатюр внизу просмотрщика — как у партнёра. */
+.h24d-viewer-thumbs {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    gap: .375rem;
+    padding: 1rem .75rem .875rem;
+    overflow-x: auto;
+    background: linear-gradient(0deg, rgba(0, 0, 0, .72), rgba(0, 0, 0, 0));
+    scrollbar-width: none;
+}
+.h24d-viewer-thumbs::-webkit-scrollbar { display: none; }
+
+.h24d-viewer-thumb {
+    flex: 0 0 auto;
+    width: 4.5rem;
+    height: 3.25rem;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: .375rem;
+    background: none;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: .6;
+    transition: opacity .15s ease, border-color .15s ease;
+}
+.h24d-viewer-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.h24d-viewer-thumb:hover { opacity: .9; }
+.h24d-viewer-thumb.is-active { opacity: 1; border-color: #fed42b; }
+
+/* Точки больше не используются — полосу заменили миниатюры. */
+.h24d-viewer-dots { display: none; }
 
 .h24d-room-photo {
     display: block;

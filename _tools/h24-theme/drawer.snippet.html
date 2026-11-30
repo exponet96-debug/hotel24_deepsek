@@ -346,7 +346,9 @@
             '<button type="button" class="h24d-viewer-arrow is-next" aria-label="Следующее фото">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>' +
             '</button>' +
-            '<div class="h24d-viewer-dots"></div>';
+            // Полоса миниатюр внизу, как у партнёра: по ней видно, сколько кадров и где ты.
+            '<div class="h24d-viewer-thumbs"></div>' +
+            '<div class="h24d-viewer-dots" hidden></div>';
 
         viewer.addEventListener('click', function (event) {
             var target = event.target;
@@ -411,30 +413,35 @@
         viewer.querySelector('.h24d-viewer-count').textContent =
             (viewerIndex + 1) + ' / ' + viewerUrls.length;
 
-        // Счётчик нужен только когда точек нет — при точках номер кадра и так виден.
-        viewer.querySelector('.h24d-viewer-count').hidden =
-            (viewerUrls.length > 1 && viewerUrls.length <= 20);
+        // Счётчик в шапке нужен только когда миниатюр нет.
+        viewer.querySelector('.h24d-viewer-count').hidden = (viewerUrls.length > 1);
 
-        var dots = viewer.querySelector('.h24d-viewer-dots');
-        dots.innerHTML = '';
+        // Полоса миниатюр внизу: видно, сколько кадров и какой открыт.
+        var thumbs = viewer.querySelector('.h24d-viewer-thumbs');
+        thumbs.innerHTML = '';
 
-        // Точки — как в образце, но только когда кадров немного: на 60 фото это была бы
-        // полоса в ширину экрана.
-        if (viewerUrls.length > 1 && viewerUrls.length <= 20) {
+        if (viewerUrls.length > 1) {
             for (var i = 0; i < viewerUrls.length; i++) {
-                var dot = document.createElement('button');
-                dot.type = 'button';
-                dot.className = 'h24d-viewer-dot' + (i === viewerIndex ? ' is-active' : '');
-                dot.setAttribute('aria-label', 'Фото ' + (i + 1));
+                var thumb = document.createElement('button');
+                thumb.type = 'button';
+                thumb.className = 'h24d-viewer-thumb' + (i === viewerIndex ? ' is-active' : '');
+                thumb.setAttribute('aria-label', 'Фото ' + (i + 1));
+
+                var thumbImg = document.createElement('img');
+                thumbImg.src = viewerUrls[i];
+                thumbImg.alt = '';
+                thumbImg.loading = 'lazy';
+                thumb.appendChild(thumbImg);
 
                 (function (index) {
-                    dot.addEventListener('click', function () {
+                    thumb.addEventListener('click', function (event) {
+                        event.stopPropagation();
                         viewerIndex = index;
                         renderViewer();
                     });
                 })(i);
 
-                dots.appendChild(dot);
+                thumbs.appendChild(thumb);
             }
         }
 
@@ -442,10 +449,9 @@
         viewer.querySelector('.is-prev').hidden = !many;
         viewer.querySelector('.is-next').hidden = !many;
 
-        // Новый кадр — с начала, даже если предыдущий был увеличен и прокручен.
-        var stage = viewer.querySelector('.h24d-viewer-stage');
-        stage.scrollTop = 0;
-        stage.scrollLeft = 0;
+        // Новый кадр — подложка под кадром (клик по ней закрывает просмотрщик).
+        viewer.querySelector('.h24d-viewer-stage').scrollTop = 0;
+        viewer.querySelector('.h24d-viewer-stage').scrollLeft = 0;
     }
 
     function openViewer(urls, index, title) {
@@ -2037,10 +2043,18 @@
                 var photoStrip = make('div', 'h24d-room-photos');
 
                 for (var rp = 0; rp < roomPhotos.length; rp++) {
-                    // Превью больше не кнопка: лупу и переход с фото убрали, это просто
-                    // картинка номера. Переход — только кнопкой «Выбрать» у тарифа.
-                    var photoBox = make('div', 'h24d-room-photo-link');
-                    photoBox.setAttribute('aria-hidden', 'true');
+                    // Превью — кнопка без лупы: по клику открывается просмотрщик с фото
+                    // номера, как у партнёра. Курсор обычный «палец», не увеличительное стекло.
+                    var photoBox = make('button', 'h24d-room-photo-link');
+                    photoBox.type = 'button';
+                    photoBox.setAttribute('aria-label',
+                        (room.name || 'Номер') + ' — открыть фото ' + (rp + 1));
+
+                    (function (index) {
+                        photoBox.addEventListener('click', function () {
+                            openViewer(roomPhotos, index, room.name || 'Номер');
+                        });
+                    })(rp);
 
                     var photoThumb = make('img', 'h24d-room-photo is-loading');
                     photoThumb.alt = (room.name || 'Номер') + ' — фото ' + (rp + 1);
