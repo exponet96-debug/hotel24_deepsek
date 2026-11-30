@@ -482,10 +482,13 @@ Namespace HotelsApp
 
                 ' Те же заголовки посетителя, что уходят в боевом запросе: без них ручка
                 ' брони отвечает 400, и диагностика показывала бы не ту причину.
+                '
+                ' X-User-Agent — ИМЕННО заголовок с приставкой X-, а не свойство UserAgent:
+                ' свойство отправляет обычный User-Agent, и партнёр такого заголовка не видит.
                 If path.Trim("/"c).ToLowerInvariant().StartsWith("hotels/booking/") Then
                     request.Headers.Add("X-User-IP", ClientIpForPartner())
+                    request.Headers.Add("X-User-Agent", ClientUserAgent())
                     request.Headers.Add("X-Ya-Session-Key", PartnerSessionKey())
-                    request.UserAgent = ClientUserAgent()
                 End If
 
                 Try
@@ -600,12 +603,10 @@ Namespace HotelsApp
 
                 If extra IsNot Nothing Then
                     For Each pair As KeyValuePair(Of String, String) In extra
-                        ' User-Agent задаётся свойством, остальные — заголовками.
-                        If String.Equals(pair.Key, "X-User-Agent", StringComparison.OrdinalIgnoreCase) Then
-                            request.UserAgent = pair.Value
-                        Else
-                            request.Headers.Add(pair.Key, pair.Value)
-                        End If
+                        ' Всё уходит заголовками, включая X-User-Agent: свойство UserAgent
+                        ' отправляет обычный User-Agent, а партнёру нужен именно заголовок
+                        ' с приставкой X- — иначе ручка брони отвечает 400.
+                        request.Headers.Add(pair.Key, pair.Value)
                     Next
                 End If
 
