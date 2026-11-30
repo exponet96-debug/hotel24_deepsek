@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Data
@@ -18,24 +18,18 @@ Imports HotelsApp
 ''' каждый — с адресом страницы и временем. Это и позволяет сверить клики с отчётом о заказах
 ''' из Яндекс Путешествий, который показывает /stat.
 '''
-''' Доступ — как у /stat: только с адресов из AllowedIps, остальным 404 без тела. Не 403,
-''' потому что отказ подтвердил бы, что по адресу что-то есть, а 404 не говорит ничего.
-''' Проверка по Request.UserHostAddress — адресу, с которого реально пришло соединение;
-''' заголовкам вроде X-Forwarded-For не верим, их подделывает кто угодно одной строкой.
-'''
-''' Список адресов СВОЙ, а не общий со Stat.aspx, и это осознанно: страницы разные, и право
-''' смотреть заказы не обязано совпадать с правом смотреть клики. Совпадают сейчас — и пусть,
-''' зато разводятся без переделки.
+''' Доступ — как у /stat и /charts: только учётная запись владельца (OwnerEmail, сейчас
+''' hotel24@yandex.ru). Ограничения по IP больше нет. Вошедшему под другой почтой — 404
+''' без тела, не 403: отказ подтвердил бы, что по адресу что-то есть.
 '''
 ''' Счётчиков на странице нет: служебная страница для одного человека.
 ''' </summary>
 Public Class ClicksPage
     Inherits System.Web.UI.Page
 
-    ''' <summary>Адреса, с которых страница открывается — из общего списка адресов
-    ''' владельца (HotelsApp.OwnerAccess.Ips). Поле своё: понадобится развести права по
-    ''' страницам — здесь пишется свой массив.</summary>
-    Private Shared ReadOnly AllowedIps As String() = OwnerAccess.Ips
+    ''' <summary>Почта учётной записи, которой открыта страница — то же правило, что у
+    ''' Stat.aspx и Charts.aspx: доступ по владельцу, а не по адресу.</summary>
+    Private Const OwnerEmail As String = "hotel24@yandex.ru"
 
     ''' <summary>Строк на странице. Десять по просьбе владельца: страницу видно целиком, без
     ''' прокрутки, а до нужного дня довозит листалка. Менять здесь — остальное подстроится,
@@ -81,11 +75,7 @@ Public Class ClicksPage
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
         If Not IsAllowedClient() Then
-            Response.Clear()
-            Response.StatusCode = 404
-            Response.StatusDescription = "Not Found"
-            Response.TrySkipIisCustomErrors = True
-            Response.End()
+            DenyAccess()
             Return
         End If
 
@@ -411,14 +401,37 @@ Public Class ClicksPage
     ''' однозначно, и городить разбор подсетей ради одного адреса незачем.
     ''' </summary>
     Private Function IsAllowedClient() As Boolean
-        Dim ip As String = Request.UserHostAddress
+        Dim account As AccountRow = Accounts.Current()
 
-        If String.IsNullOrEmpty(ip) Then
+        If account Is Nothing Then
             Return False
         End If
 
-        Return AllowedIps.Contains(ip.Trim())
+        Dim email As String = ""
+
+        If Not String.IsNullOrEmpty(account.Email) Then
+            email = account.Email.Trim()
+        End If
+
+        Return String.Equals(email, OwnerEmail, StringComparison.OrdinalIgnoreCase)
     End Function
+
+    ''' <summary>
+    ''' Отказать в доступе. Не вошедшему — на страницу входа, вошедшему под другой почтой —
+    ''' 404 без тела. Ровно так же на /stat и /charts.
+    ''' </summary>
+    Private Sub DenyAccess()
+        If Accounts.Current() Is Nothing Then
+            Response.Redirect("/login", True)
+            Return
+        End If
+
+        Response.Clear()
+        Response.StatusCode = 404
+        Response.StatusDescription = "Not Found"
+        Response.TrySkipIisCustomErrors = True
+        Response.End()
+    End Sub
 
     Protected Function Q(key As String) As String
         Dim value As String = Request.QueryString(key)
