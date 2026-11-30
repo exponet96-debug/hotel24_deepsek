@@ -1652,12 +1652,25 @@ html[data-theme='dark'] .h24d-rooms-empty-note {
 .h24d-room {
     margin: .75rem 0 0;
     padding: .875rem;
-    border: 1px solid #e6edf5;
+    border: 1px solid #cfd9e4;
     border-radius: .875rem;
     background: #fbfcfe;
     box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
-.h24d-room:first-of-type { margin-top: .5rem; border-top: 1px solid #e6edf5; }
+.h24d-room:first-of-type { margin-top: .5rem; border-top: 1px solid #cfd9e4; }
+
+/* Свечение при наведении — только там, где есть настоящий курсор: на телефоне hover
+   «залипает» после тапа, и карточка осталась бы подсвеченной. */
+@media (hover: hover) {
+    .h24d-room:hover {
+        border-color: #7d93ad;
+        box-shadow:
+            0 0 0 1px rgba(29, 78, 216, .18),
+            0 8px 22px rgba(29, 78, 216, .16);
+        transform: translateY(-1px);
+    }
+}
 
 .h24d-room-name {
     font-size: 1rem;
@@ -1700,11 +1713,20 @@ html[data-theme='dark'] .h24d-rooms-empty-note {
 }
 
 html[data-theme='dark'] .h24d-room {
-    border-color: #2a3542;
+    border-color: #384756;
     background: #1a222c;
     box-shadow: none;
 }
-html[data-theme='dark'] .h24d-room:first-of-type { border-top-color: #2a3542; }
+html[data-theme='dark'] .h24d-room:first-of-type { border-top-color: #384756; }
+
+@media (hover: hover) {
+    html[data-theme='dark'] .h24d-room:hover {
+        border-color: #5b7290;
+        box-shadow:
+            0 0 0 1px rgba(125, 184, 239, .22),
+            0 8px 22px rgba(0, 0, 0, .45);
+    }
+}
 html[data-theme='dark'] .h24d-room-name { color: #f2f5f9; }
 html[data-theme='dark'] .h24d-room-meta,
 html[data-theme='dark'] .h24d-room-more { color: #9aa9b8; }
