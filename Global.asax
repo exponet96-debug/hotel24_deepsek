@@ -342,9 +342,11 @@
     ' Языки, по которым посетитель считается своим. Сравнение по коду языка до дефиса,
     ' то есть "ru" покрывает и ru-RU, и ru-KZ, и ru-BY.
     '
-    ' ru русский, be белорусский, uk украинский, kk казахский — у сайта есть и
-    ' казахстанский поддомен (kz.hotel24.ru), и содержимое по Белоруссии.
-    Const RussianLanguageMarkers As String = "ru,be,uk,kk"
+    ' ru русский, be белорусский, uk украинский — у сайта есть содержимое по Белоруссии.
+    ' kk (казахский) отсюда УБРАН по правилу владельца: Казахстан пропускается только через
+    ' заслонку (ChallengedCountries), а по языку казахстанские локали отсекает проверка "kz"
+    ' в PrefersRussian. Вернуть kk — значит снова пускать казахстанский трафик даром.
+    Const RussianLanguageMarkers As String = "ru,be,uk"
 
     ' Те же списки множествами, по тем же причинам, что и BlockedCountrySet.
     Shared ReadOnly BlockedCountryExceptRussianSpeakersSet As HashSet(Of String) =
@@ -3348,6 +3350,35 @@
     End Sub
 
     Function PrefersRussian(Optional languageMarkers As String = RussianLanguageMarkers) As Boolean
+        ' Правило владельца для пропуска по языку:
+        '   Accept-Language like '%ru%' and Accept-Language not like '%kz%'
+        '
+        ' Отдельная проверка ДО разбора по кодам: нужно исключить казахстанские локали
+        ' целиком. В заголовке они выглядят как ru-KZ или kk-KZ, и оба содержат "kz",
+        ' поэтому одной подстроки достаточно — разбирать коды тут нечего.
+        '
+        ' Порядок именно такой: сначала "kz" (отказ), потом "ru". Иначе ru-KZ прошёл бы
+        ' по первому же совпадению.
+        Dim raw As String = ""
+
+        Try
+            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
+        Catch ex As Exception
+            raw = ""
+        End Try
+
+        If Not String.IsNullOrEmpty(raw) Then
+            Dim lowerRaw As String = raw.Trim().ToLowerInvariant()
+
+            If lowerRaw.IndexOf("kz", StringComparison.Ordinal) >= 0 Then
+                Return False
+            End If
+
+            If lowerRaw.IndexOf("ru", StringComparison.Ordinal) >= 0 Then
+                Return True
+            End If
+        End If
+
         Dim languages As String() = Nothing
 
         Try
