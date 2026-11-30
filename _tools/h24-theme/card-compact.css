@@ -1221,7 +1221,8 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     background: none;
     overflow: hidden;
     line-height: 0;
-    cursor: zoom-in;
+    /* Лупу убрали: превью — просто картинка, не кнопка. */
+    cursor: default;
 }
 
 .h24d-room-photo {
@@ -2425,19 +2426,25 @@ html[data-theme='dark'] .h24d-dp-price { color: #93a1b1; }
 html[data-theme='dark'] .h24d-dp-foot { border-top-color: #26313c; }
 html[data-theme='dark'] .h24d-dp-summary { color: #c2cedb; }
 
-/* Номер и тариф кликабельны: ведут на бронирование у партнёра. */
-.h24d-room.is-clickable { cursor: pointer; }
-.h24d-room.is-clickable:hover { border-color: #7d93ad; }
-.h24d-room.is-clickable:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
-
-.h24d-rate.is-clickable {
+/* Кнопка «Выбрать» у каждого тарифа: единственный путь к бронированию номера. */
+.h24d-rate-book {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: .375rem .875rem;
+    border: 0;
+    border-radius: 999px;
+    background: #fed42b;
+    color: #111827;
+    font-family: inherit;
+    font-size: .75rem;
+    font-weight: 700;
     cursor: pointer;
-    border-radius: .5rem;
-    transition: background .15s ease;
+    transition: background .18s ease;
 }
-.h24d-rate.is-clickable:hover { background: #f1f5fb; }
-.h24d-rate.is-clickable:hover .h24d-rate-price { text-decoration: underline; }
+.h24d-rate-book:hover { background: #f3c500; }
+.h24d-rate-book:active { background: #e6b900; }
+.h24d-rate-book:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
 
-html[data-theme='dark'] .h24d-rate.is-clickable:hover { background: #212c39; }
+html[data-theme='dark'] .h24d-rate-book { color: #111827; }
 
 /* h24-card-compact — конец блока. */

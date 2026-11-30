@@ -1997,29 +1997,9 @@
         for (var r = 0; r < available.length; r++) {
             var room = available[r];
 
-            // Первая ссылка на бронирование этого номера: партнёр отдаёт её в каждом
-            // предложении (booking_url), с уже вписанными офером и датами.
-            var roomBookingUrl = firstBookingUrl(room);
-
+            // Клик по самому блоку номера убран: переход к партнёру теперь только у кнопки
+            // «Выбрать» на конкретном тарифе — там выбраны и цена, и условия.
             var roomCard = make('div', 'h24d-room');
-
-            if (roomBookingUrl) {
-                roomCard.className = 'h24d-room is-clickable';
-                roomCard.setAttribute('role', 'link');
-                roomCard.setAttribute('tabindex', '0');
-                roomCard.setAttribute('aria-label', (room.name || 'Номер') + ' — перейти к бронированию');
-
-                roomCard.addEventListener('click', function () {
-                    goBooking(roomBookingUrl);
-                });
-                roomCard.addEventListener('keydown', function (event) {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        goBooking(roomBookingUrl);
-                    }
-                });
-            }
-
             var roomName = make('div', 'h24d-room-name');
             roomName.textContent = room.name || 'Номер';
             roomCard.appendChild(roomName);
@@ -2057,20 +2037,10 @@
                 var photoStrip = make('div', 'h24d-room-photos');
 
                 for (var rp = 0; rp < roomPhotos.length; rp++) {
-                    var photoLink = make('button', 'h24d-room-photo-link');
-                    photoLink.type = 'button';
-                    photoLink.setAttribute('aria-label',
-                        (room.name || 'Номер') + ' — фото ' + (rp + 1) + ', открыть у партнёра');
-
-                    (function (bookingUrl) {
-                        photoLink.addEventListener('click', function (event) {
-                            // Блок номера тоже ловит клик: без остановки было бы два перехода.
-                            event.stopPropagation();
-
-                            if (bookingUrl) { goBooking(bookingUrl); }
-                            else { goToPartner(link, card); }
-                        });
-                    })(roomBookingUrl);
+                    // Превью больше не кнопка: лупу и переход с фото убрали, это просто
+                    // картинка номера. Переход — только кнопкой «Выбрать» у тарифа.
+                    var photoBox = make('div', 'h24d-room-photo-link');
+                    photoBox.setAttribute('aria-hidden', 'true');
 
                     var photoThumb = make('img', 'h24d-room-photo is-loading');
                     photoThumb.alt = (room.name || 'Номер') + ' — фото ' + (rp + 1);
@@ -2089,8 +2059,8 @@
                     photoThumb.src = roomPhotos[rp];
                     if (photoThumb.complete) { photoThumb.classList.remove('is-loading'); }
 
-                    photoLink.appendChild(photoThumb);
-                    photoStrip.appendChild(photoLink);
+                    photoBox.appendChild(photoThumb);
+                    photoStrip.appendChild(photoBox);
                 }
 
                 roomCard.appendChild(photoStrip);
@@ -2101,18 +2071,8 @@
                 var offer = shown[o] || {};
                 var rate = make('div', 'h24d-rate');
 
-                // Каждый тариф ведёт на бронирование именно этого предложения.
-                if (offer.booking_url) {
-                    rate.className = 'h24d-rate is-clickable';
-
-                    (function (bookingUrl) {
-                        rate.addEventListener('click', function (event) {
-                            event.stopPropagation();
-                            goBooking(bookingUrl);
-                        });
-                    })(offer.booking_url);
-                }
-
+                // Клик по всему тарифу убран: переход к партнёру делает кнопка «Выбрать»,
+                // чтобы не уводить человека случайным нажатием на строку.
                 var priceNode = make('div', 'h24d-rate-price');
                 priceNode.textContent = formatMoney(offer.price) || '—';
                 rate.appendChild(priceNode);
@@ -2137,6 +2097,23 @@
                     }
 
                     rate.appendChild(conditionsNode);
+                }
+
+                // Кнопка «Выбрать»: ведёт на бронирование именно этого тарифа.
+                if (offer.booking_url) {
+                    var bookBtn = make('button', 'h24d-rate-book');
+                    bookBtn.type = 'button';
+                    bookBtn.textContent = 'Выбрать';
+                    bookBtn.setAttribute('aria-label',
+                        'Выбрать тариф ' + (formatMoney(offer.price) || '') + (mealName ? ', ' + mealName : ''));
+
+                    (function (bookingUrl) {
+                        bookBtn.addEventListener('click', function () {
+                            goBooking(bookingUrl);
+                        });
+                    })(offer.booking_url);
+
+                    rate.appendChild(bookBtn);
                 }
 
                 roomCard.appendChild(rate);
