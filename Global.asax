@@ -1619,6 +1619,33 @@
                 Dim isRussia As Boolean = Not String.IsNullOrEmpty(country) AndAlso _
                     String.Equals(country.Trim(), RussiaCountryCode, StringComparison.OrdinalIgnoreCase)
 
+                ' ---- Заслонка для прихода из Google без русского языка из-за границы ----
+                '
+                ' Правило владельца: Accept-Language без ru, Referer с google, адрес не из
+                ' России — капча. Такой заход выглядит как обычный посетитель, но приходит
+                ' пачками с чужих адресов, а страну и язык перебор подделывает по-разному;
+                ' капча не отказывает живому человеку и отсекает автоматический перебор.
+                '
+                ' Стоит ДО правил по странам. Иначе американец, пришедший из Google, проходил
+                ' бы по исключению для поисковых переходов (CameFromSearchEngine) и капчу не
+                ' увидел бы вовсе — правило было бы мёртвым.
+                '
+                ' Работает при выключенной общей заслонке: третий параметр RespondChallenge
+                ' (ignoreSwitch) для этого и добавлен, иначе общий выключатель гасил бы её
+                ' раньше, чем она начнёт собираться.
+                '
+                ' Уже прошедшего не трогаем: подписанная cookie живёт сутки, и без этой
+                ' проверки человек попадал бы на капчу на каждой странице сайта.
+                If Not isRussia AndAlso _
+                   Not IsCrawlerBypassAgent() AndAlso _
+                   Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
+                   IsGoogleReferer() AndAlso _
+                   Not LanguageHeaderHasRussian() AndAlso _
+                   AcceptsHtml() Then
+                    RespondChallenge(clientIp, False, True)
+                    Exit Sub
+                End If
+
                 If Not String.IsNullOrEmpty(country) Then
 
                     ' Жёсткий список стран. Русскоязычный проходит и сюда — решение
@@ -3324,6 +3351,89 @@
         Return False
     End Function
 
+    ''' <summary>
+    ''' Пришёл ли посетитель со страницы Google. Нужно одному правилу: приход из Google
+    ''' без русского языка из-за границы показывается через капчу.
+    '''
+    ''' Метка сравнивается с доменной частью целиком (google.com, www.google.com,
+    ''' google.de и прочие), поэтому notgoogle.ru под правило не попадёт.
+    ''' </summary>
+    Function IsGoogleReferer() As Boolean
+        Try
+            Dim referer As String = Request.ServerVariables("HTTP_REFERER")
+
+            If String.IsNullOrEmpty(referer) Then
+                Return False
+            End If
+
+            Dim host As String = referer.Trim().ToLowerInvariant()
+            Dim scheme As Integer = host.IndexOf("://", StringComparison.Ordinal)
+
+            If scheme >= 0 Then
+                host = host.Substring(scheme + 3)
+            End If
+
+            Dim tail As Integer = host.IndexOfAny(New Char() { "/"c, "?"c, "#"c })
+
+            If tail >= 0 Then
+                host = host.Substring(0, tail)
+            End If
+
+            For Each label As String In host.Split("."c)
+                If label = "google" Then
+                    Return True
+                End If
+            Next
+        Catch ex As Exception
+            System.Diagnostics.Trace.WriteLine("Google referer check error: " & ex.Message)
+        End Try
+
+        Return False
+    End Function
+
+    ''' <summary>
+    ''' Просит ли клиент HTML-страницу, а не данные. Заслонка отдаёт разметку, и подменять
+    ''' ею ответ ручки (JSON в yandexapi.ashx, картинку, файл стилей) нельзя: посетитель
+    ''' получил бы вместо данных страницу проверки. Заодно это отсекает запросы картинок и
+    ''' скриптов самой страницы — у них Accept другой.
+    ''' </summary>
+    Function AcceptsHtml() As Boolean
+        Dim accept As String = ""
+
+        Try
+            accept = Request.ServerVariables("HTTP_ACCEPT")
+        Catch ex As Exception
+            accept = ""
+        End Try
+
+        If String.IsNullOrEmpty(accept) Then
+            Return False
+        End If
+
+        Return accept.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
+    End Function
+
+    ''' <summary>
+    ''' Есть ли в заголовке Accept-Language русский язык — по той же подстроке "ru", что и
+    ''' правило владельца «not like RU». Отдельная функция, а не PrefersRussian: у той же
+    ''' логики свои исключения (be, kz), и здесь они были бы лишними.
+    ''' </summary>
+    Function LanguageHeaderHasRussian() As Boolean
+        Dim raw As String = ""
+
+        Try
+            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
+        Catch ex As Exception
+            raw = ""
+        End Try
+
+        If String.IsNullOrEmpty(raw) Then
+            Return False
+        End If
+
+        Return raw.Trim().ToLowerInvariant().IndexOf("ru", StringComparison.Ordinal) >= 0
+    End Function
+
     ''' Выдана ли уже отметка «свой».
     Function HasOwnVisitorCookie() As Boolean
         Try
@@ -3618,8 +3728,13 @@
     ''' Тогда счётчик показов не ведётся: при проверке её открывают подряд много раз, и
     ''' на четвёртый она вместо капчи выдавала бы "включите cookie" — то есть мешала бы
     ''' ровно тому, ради чего её открывают.</param>
-    Sub RespondChallenge(clientIp As String, Optional forced As Boolean = False)
-        If Not BrowserChallenge.CaptchaEnabled Then
+    ''' <param name="ignoreSwitch">True — показать заслонку даже при выключенном общем
+    ''' выключателе (BrowserChallenge.CaptchaEnabled = False). Нужно точечным правилам:
+    ''' владелец выключил заслонку целиком, но отдельный случай (приход из Google без
+    ''' русского языка из-за границы) должен её показывать.</param>
+    Sub RespondChallenge(clientIp As String, Optional forced As Boolean = False,
+                         Optional ignoreSwitch As Boolean = False)
+        If Not BrowserChallenge.CaptchaEnabled AndAlso Not ignoreSwitch Then
             Return
         End If
 
