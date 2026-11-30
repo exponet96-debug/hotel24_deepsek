@@ -1066,12 +1066,9 @@
 
             if (currentCard === card) { open(card); }
 
-            // Список гостиниц на странице пересчитываем под новые даты: на странице отеля
-            // списка нет, там обновление карточки уже сделано выше.
-            if (hasResultCards()) {
-                close();
-                refreshResultsList();
-            }
+            // Список пересчитываем фоном — панель при этом не закрываем: человек продолжает
+            // смотреть выбранную гостиницу, а под ним уже новые даты.
+            refreshResultsList();
         };
 
         // Календарь открывается из единого поля диапазона и возвращает готовые даты.
@@ -1524,21 +1521,36 @@
         return path + '?' + kept.join('&') + hash;
     }
 
-    // Пересчитать список. Если у страницы есть свой ajaxNavigate — без перезагрузки,
-    // иначе обычным переходом (лучше перезагрузка, чем устаревшие цены).
+    // Пересчитать список ФОНОМ: панель остаётся открытой, адрес и прокрутка не меняются.
+    // Полный переход не годится — он закрыл бы карточку, из которой человек только что
+    // выбрал даты. Если у страницы нет ajaxNavigate, просто ничего не делаем.
     function refreshResultsList() {
         if (!hasResultCards()) { return; }
+        if (typeof window.ajaxNavigate !== 'function') { return; }
 
         var url = withSearchDates(location.pathname + location.search);
 
-        if (typeof window.ajaxNavigate === 'function') {
-            try {
-                window.ajaxNavigate(url, true);
-                return;
-            } catch (e) { }
+        try {
+            // false — не менять адрес, true — не прыгать к списку.
+            window.ajaxNavigate(url, false, true);
+        } catch (e) {
+            return;
         }
 
-        window.location.href = url;
+        // #ajaxRegion перерисовывается, и карточка, на которой открыта панель, отсоединяется
+        // от документа. Привязываем панель к новой карточке с тем же id: иначе следующие
+        // запросы (номера, фото) искали бы ссылку в мёртвом узле.
+        window.setTimeout(rebindCurrentCard, 900);
+    }
+
+    function rebindCurrentCard() {
+        if (!panel || !panel.classList.contains('is-open') || !currentCard) { return; }
+
+        var id = hotelIdOf(currentCard);
+        if (!id) { return; }
+
+        var fresh = document.querySelector('.hotel-card[data-hotel-id="' + id + '"]');
+        if (fresh) { currentCard = fresh; }
     }
 
     function goToPartner(link, card) {
