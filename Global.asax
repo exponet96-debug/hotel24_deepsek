@@ -1786,9 +1786,14 @@
                 ' Подтверждённый робот исключён, хотя по robots.txt эти адреса ему и так
                 ' обходить незачем: пусть лишнее исключение будет, чем однажды окажется,
                 ' что мы отказали Яндексу.
+                ' Исключение по правилу владельца: язык браузера русский, а Referer пустой —
+                ' пропускаем. Так выглядит человек, который открыл ссылку из мессенджера,
+                ' из закладки или вставил адрес в строку: перехода нет, cookie ещё нет, а
+                ' посетитель живой. Раньше он получал 403 на первом же заходе.
                 If IsCatalogPath(path) AndAlso _
                    HasNoCookies() AndAlso _
                    HasCatalogFilterParam() AndAlso _
+                   Not IsRussianLanguageWithoutReferer(isRussia) AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -1811,6 +1816,7 @@
                 If CityKey().Length > 0 AndAlso _
                    HasNoCookies() AndAlso _
                    HasCityFilterParam() AndAlso _
+                   Not IsRussianLanguageWithoutReferer(isRussia) AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -3393,6 +3399,40 @@
         End Try
 
         Return False
+    End Function
+
+    ''' <summary>
+    ''' Русский язык браузера, ПУСТОЙ Referer и адрес из России — по правилу владельца
+    ''' такого посетителя пропускаем.
+    '''
+    ''' Все три условия обязательны, и каждое на своём месте:
+    '''   язык — отличает человека с русским браузером от перебора;
+    '''   пустой Referer — так выглядит заход по закладке, из мессенджера или адреса,
+    '''     вставленного руками; перехода нет, cookie ещё нет, а посетитель живой;
+    '''   российский адрес — заходы из-за границы с пустым Referer остаются под прежними
+    '''     правилами: именно так ходит перебор, и ослаблять их незачем.
+    '''
+    ''' <param name="isRussia">Результат проверки страны у вызывающего: считать её второй раз
+    ''' (а это запрос к базе) незачем.</param>
+    ''' </summary>
+    Function IsRussianLanguageWithoutReferer(isRussia As Boolean) As Boolean
+        If Not isRussia Then
+            Return False
+        End If
+
+        If Not LanguageHeaderHasRussian() Then
+            Return False
+        End If
+
+        Dim referer As String = ""
+
+        Try
+            referer = Request.ServerVariables("HTTP_REFERER")
+        Catch ex As Exception
+            referer = ""
+        End Try
+
+        Return String.IsNullOrEmpty(referer) OrElse referer.Trim().Length = 0
     End Function
 
     ''' <summary>
