@@ -2202,7 +2202,11 @@
                 ' привязка к своему адресу завела бы в Global.asax второй список своих
                 ' адресов — и он однажды разошёлся бы с тем, что в Stat.aspx.vb.
                 If IsGuardedByChallenge(path) AndAlso Request.QueryString("challenge") = "1" Then
-                    RespondChallenge(clientIp, True)
+                    ' ignoreSwitch — переключатель ?challenge=1 сделан затем, чтобы заслонку
+                    ' можно было увидеть и проверить, и работать он должен и при выключенном
+                    ' общем выключателе. Иначе после CaptchaEnabled = False проверить её
+                    ' вид стало бы нечем.
+                    RespondChallenge(clientIp, True, True)
                     Exit Sub
                 End If
 
