@@ -1065,6 +1065,13 @@
             priceQueue[id] = false;
 
             if (currentCard === card) { open(card); }
+
+            // Список гостиниц на странице пересчитываем под новые даты: на странице отеля
+            // списка нет, там обновление карточки уже сделано выше.
+            if (hasResultCards()) {
+                close();
+                refreshResultsList();
+            }
         };
 
         // Календарь открывается из единого поля диапазона и возвращает готовые даты.
@@ -1467,6 +1474,71 @@
         kept.push('adults=' + adults);
 
         return head + '?' + kept.join('&') + fragment;
+    }
+
+    // ---- Обновление списка гостиниц под новые даты --------------------------
+    // Страницы выдачи и лендинги принимают даты параметрами checkin/checkout/adults.
+    // После смены дат в карточке список надо пересчитать, иначе он остаётся на старых
+    // сутках и человек видит цены, которых уже нет.
+
+    function hasResultCards() {
+        return !!document.querySelector('.hotel-card');
+    }
+
+    // Подставляет выбранные даты в адрес текущей страницы, сохраняя прочие параметры.
+    function withSearchDates(base) {
+        var state = searchOf();
+
+        var checkin = isoFromDate(state.start);
+        var checkout = isoFromDate(addDays(state.start, state.nights));
+        var adults = String(state.adults || 1);
+
+        var hash = '';
+        var hashAt = base.indexOf('#');
+        if (hashAt >= 0) {
+            hash = base.substring(hashAt);
+            base = base.substring(0, hashAt);
+        }
+
+        var askAt = base.indexOf('?');
+        var path = askAt >= 0 ? base.substring(0, askAt) : base;
+        var query = askAt >= 0 ? base.substring(askAt + 1) : '';
+
+        var kept = [];
+        if (query) {
+            var pairs = query.split('&');
+            for (var i = 0; i < pairs.length; i++) {
+                if (!pairs[i]) { continue; }
+
+                var name = pairs[i].split('=')[0].toLowerCase();
+                if (name === 'checkin' || name === 'checkout' || name === 'adults') { continue; }
+
+                kept.push(pairs[i]);
+            }
+        }
+
+        kept.push('checkin=' + checkin);
+        kept.push('checkout=' + checkout);
+        kept.push('adults=' + adults);
+
+        return path + '?' + kept.join('&') + hash;
+    }
+
+    // Пересчитать список. Если у страницы есть свой ajaxNavigate — без перезагрузки,
+    // иначе обычным переходом (лучше перезагрузка, чем устаревшие цены).
+    function refreshResultsList() {
+        if (!hasResultCards()) { return; }
+
+        var url = withSearchDates(location.pathname + location.search);
+
+        if (typeof window.ajaxNavigate === 'function') {
+            try {
+                window.ajaxNavigate(url, true);
+                return;
+            } catch (e) { }
+        }
+
+        window.location.href = url;
     }
 
     function goToPartner(link, card) {
