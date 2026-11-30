@@ -1084,6 +1084,13 @@
             applyRange(current.start, addDays(current.start, current.nights));
         });
 
+        // Число взрослых — такой же параметр поиска, как даты: меняем и применяем сразу,
+        // не дожидаясь «Найти». Пересчёт цен, номеров и фоновое обновление списка те же.
+        guests.addEventListener('change', function () {
+            var current = searchOf(id);
+            applyRange(current.start, addDays(current.start, current.nights));
+        });
+
         return block;
     }
 
