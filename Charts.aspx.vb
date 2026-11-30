@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Data
@@ -17,20 +17,24 @@ Imports HotelsApp
 ''' (период, партнёр), и на одной странице два набора кнопок начинают путать: неясно, что
 ''' к чему относится. Здесь же место для следующих графиков, а их будет больше.
 '''
-''' Доступ — как у /stat и /clicks: только с адресов из AllowedIps, остальным 404 без
-''' тела. Не 403, потому что отказ подтвердил бы, что по адресу что-то есть.
+''' Доступ — как у /stat: только учётная запись владельца (OwnerEmail, сейчас
+''' hotel24@yandex.ru). Ограничения по IP больше нет; вошедшему под другой почтой — 404
+''' без тела. Не 403, потому что отказ подтвердил бы, что по адресу что-то есть.
 '''
 ''' Счётчиков на странице нет: служебная страница для одного человека.
 ''' </summary>
 Public Class ChartsPage
     Inherits System.Web.UI.Page
 
-    ''' <summary>Адреса, с которых страница открывается. Поле своё, а не общее со
-    ''' Stat.aspx: страницы разные, и право смотреть одну не обязано совпадать с правом
-    ''' смотреть другую — понадобится развести, здесь пишется свой массив. А вот сам
-    ''' адрес владельца берётся из общего списка (HotelsApp.OwnerAccess.Ips), чтобы не
-    ''' дописывать его в четырёх местах и не забыть в одном.</summary>
-    Private Shared ReadOnly AllowedIps As String() = OwnerAccess.Ips
+    ''' <summary>Почта учётной записи, которой открыта страница — то же правило, что у
+    ''' Stat.aspx: доступ по владельцу, а не по адресу.</summary>
+    Private Const OwnerEmail As String = "hotel24@yandex.ru"
+
+    ''' <summary>Адреса владельца. На допуск к странице они больше НЕ влияют (см.
+    ''' IsAllowedClient), но нужны графикам: IisLogReader.BuildHostsByHour не считает
+    ''' заходы с этих адресов, иначе собственные проверки владельца искажали бы картину.
+    ''' Список общий с Global.asax (HotelsApp.OwnerAccess.Ips).</summary>
+    Private Shared ReadOnly OwnerIps As String() = OwnerAccess.Ips
 
     ''' <summary>Разные адреса по часам за выбранные сутки.</summary>
     Protected HostsStats As IisHostsByHourStats = Nothing
@@ -151,11 +155,7 @@ Public Class ChartsPage
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
         If Not IsAllowedClient() Then
-            Response.Clear()
-            Response.StatusCode = 404
-            Response.StatusDescription = "Not Found"
-            Response.TrySkipIisCustomErrors = True
-            Response.End()
+            DenyAccess()
             Return
         End If
 
@@ -163,12 +163,12 @@ Public Class ChartsPage
         ResolveChartDay2()
         ResolveChartStatus()
 
-        ' Свой адрес из свода исключаем тем же списком, по которому пускают на страницу:
-        ' смотреть в нём на себя бессмысленно.
-        HostsStats = IisLogReader.BuildHostsByHour(ChartDay, ChartStatus, AllowedIps)
+        ' Свой адрес из свода исключаем тем же списком, по которому раньше пускали на
+        ' страницу: смотреть в нём на себя бессмысленно.
+        HostsStats = IisLogReader.BuildHostsByHour(ChartDay, ChartStatus, OwnerIps)
 
         ' Вторые сутки тем же вызовом и с тем же отбором — см. ChartDay2.
-        HostsStats2 = IisLogReader.BuildHostsByHour(ChartDay2, ChartStatus, AllowedIps)
+        HostsStats2 = IisLogReader.BuildHostsByHour(ChartDay2, ChartStatus, OwnerIps)
 
         ChartScaleMax = Math.Max(If(HostsStats Is Nothing, 0, HostsStats.MaxHosts),
                                  If(HostsStats2 Is Nothing, 0, HostsStats2.MaxHosts))
@@ -688,18 +688,43 @@ Public Class ChartsPage
     End Function
 
     ''' <summary>
-    ''' Пускать ли этого посетителя. Сравнение точное, по строке: адрес у IPv4 записывается
-    ''' однозначно, и городить разбор подсетей ради одного адреса незачем.
+    ''' Пускать ли этого посетителя. То же правило, что у Stat.aspx: решает учётная запись
+    ''' владельца (OwnerEmail), а не адрес. Почта сверяется без учёта регистра и пробелов
+    ''' по краям, пустая почта не роняет страницу.
     ''' </summary>
     Private Function IsAllowedClient() As Boolean
-        Dim ip As String = Request.UserHostAddress
+        Dim account As AccountRow = Accounts.Current()
 
-        If String.IsNullOrEmpty(ip) Then
+        If account Is Nothing Then
             Return False
         End If
 
-        Return AllowedIps.Contains(ip.Trim())
+        Dim email As String = ""
+
+        If Not String.IsNullOrEmpty(account.Email) Then
+            email = account.Email.Trim()
+        End If
+
+        Return String.Equals(email, OwnerEmail, StringComparison.OrdinalIgnoreCase)
     End Function
+
+    ''' <summary>
+    ''' Отказать в доступе. Не вошедшему — на страницу входа: он не знает, что страница
+    ''' есть, а после входа вернётся сюда же. Вошедшему под другой почтой — 404 без тела,
+    ''' чтобы не подтверждать существование служебной страницы. Ровно так же на /stat.
+    ''' </summary>
+    Private Sub DenyAccess()
+        If Accounts.Current() Is Nothing Then
+            Response.Redirect("/login", True)
+            Return
+        End If
+
+        Response.Clear()
+        Response.StatusCode = 404
+        Response.StatusDescription = "Not Found"
+        Response.TrySkipIisCustomErrors = True
+        Response.End()
+    End Sub
 
     Protected Function Q(key As String) As String
         Dim value As String = Request.QueryString(key)
