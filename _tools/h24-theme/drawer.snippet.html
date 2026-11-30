@@ -249,7 +249,7 @@
 
         var line = make('p', 'h24d-rooms-note');
         line.textContent = noRoomsLead(id) + ' — показываем номера на ' +
-            windowRangeLabel(activeWindow(id)) + '. Возможно, подойдёт соседняя дата.';
+            windowRangeLabel(activeWindow(id), searchOf(id).start) + '. Возможно, подойдёт соседняя дата.';
         block.insertBefore(line, block.firstChild);
 
         return block;
@@ -506,15 +506,62 @@
         return typeof stored === 'number' ? stored : 0;
     }
 
-    function windowDates(index) {
-        return { checkin: isoDay(index), checkout: isoDay(index + 1) };
+    // ---- Состояние поиска: даты и гости -------------------------------------
+    // По умолчанию «сегодня → завтра, 1 взрослый». Блок «Даты и гости» меняет это,
+    // и тогда и номера, и полоса «соседние даты» считаются от выбранной даты заезда.
+    var searchState = {};
+
+    function todayDate() {
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
     }
 
-    function windowRangeLabel(index) {
-        var from = new Date();
-        from.setDate(from.getDate() + index);
-        var to = new Date();
-        to.setDate(to.getDate() + index + 1);
+    function addDays(date, days) {
+        var copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        copy.setDate(copy.getDate() + days);
+        return copy;
+    }
+
+    function isoFromDate(date) {
+        var month = String(date.getMonth() + 1);
+        if (month.length < 2) { month = '0' + month; }
+        var day = String(date.getDate());
+        if (day.length < 2) { day = '0' + day; }
+        return date.getFullYear() + '-' + month + '-' + day;
+    }
+
+    function parseIsoDay(text) {
+        var parts = String(text || '').split('-');
+        if (parts.length !== 3) { return null; }
+
+        var year = Number(parts[0]);
+        var month = Number(parts[1]);
+        var day = Number(parts[2]);
+        if (!year || !month || !day) { return null; }
+
+        return new Date(year, month - 1, day);
+    }
+
+    function searchOf(hotelId) {
+        var state = searchState[hotelId];
+        if (!state) {
+            state = { start: todayDate(), nights: 1, adults: 1 };
+            searchState[hotelId] = state;
+        }
+        return state;
+    }
+
+    function windowDates(index, hotelId) {
+        var start = searchOf(hotelId).start;
+        return {
+            checkin: isoFromDate(addDays(start, index)),
+            checkout: isoFromDate(addDays(start, index + 1))
+        };
+    }
+
+    function windowRangeLabel(index, startDate) {
+        var from = addDays(startDate || todayDate(), index);
+        var to = addDays(startDate || todayDate(), index + 1);
 
         var head = String(from.getDate());
         if (from.getMonth() !== to.getMonth() || from.getDate() > 25) {
@@ -524,20 +571,31 @@
         return head + ' — ' + to.getDate() + ' ' + MONTHS_SHORT[to.getMonth()];
     }
 
-    function windowWeekdays(index) {
-        var from = new Date();
-        from.setDate(from.getDate() + index);
-        var to = new Date();
-        to.setDate(to.getDate() + index + 1);
+    function windowWeekdays(index, startDate) {
+        var from = addDays(startDate || todayDate(), index);
+        var to = addDays(startDate || todayDate(), index + 1);
         return WEEKDAYS_SHORT[from.getDay()] + ' — ' + WEEKDAYS_SHORT[to.getDay()];
     }
 
     function offerUrl(hotelId, index) {
-        var dates = windowDates(index);
+        var dates = windowDates(index, hotelId);
         var query = 'hotel_id=' + encodeURIComponent(hotelId) +
                     '&checkin_date=' + dates.checkin +
                     '&checkout_date=' + dates.checkout +
-                    '&adults=1';
+                    '&adults=' + searchOf(hotelId).adults;
+
+        return '/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
+               '&query=' + encodeURIComponent(query);
+    }
+
+    // Номера запрашиваем на выбранный диапазон целиком, а не на одно окно: человек мог
+    // выбрать и три ночи, и неделю.
+    function roomsOfferUrl(hotelId) {
+        var state = searchOf(hotelId);
+        var query = 'hotel_id=' + encodeURIComponent(hotelId) +
+                    '&checkin_date=' + isoFromDate(state.start) +
+                    '&checkout_date=' + isoFromDate(addDays(state.start, state.nights)) +
+                    '&adults=' + state.adults;
 
         return '/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
                '&query=' + encodeURIComponent(query);
@@ -580,6 +638,84 @@
         if (target) { target.textContent = priceTextFor(hotelId, index); }
     }
 
+    // ---- Блок «Даты и гости» ------------------------------------------------
+    // Поля дат и числа гостей плюс кнопка «Найти». По нажатию пересчитываются и цены
+    // на соседние даты, и номера: оба кэша сбрасываются, панель перерисовывается.
+    function buildSearchForm(card) {
+        var id = hotelIdOf(card);
+        if (!id) { return null; }
+
+        var state = searchOf(id);
+
+        var block = make('section', 'h24d-search');
+
+        var title = make('h3', 'h24d-search-title');
+        title.textContent = 'Даты и гости';
+        block.appendChild(title);
+
+        var row = make('div', 'h24d-search-row');
+
+        var checkin = make('input', 'h24d-field is-date');
+        checkin.type = 'date';
+        checkin.value = isoFromDate(state.start);
+        checkin.setAttribute('aria-label', 'Дата заезда');
+        row.appendChild(checkin);
+
+        var checkout = make('input', 'h24d-field is-date');
+        checkout.type = 'date';
+        checkout.value = isoFromDate(addDays(state.start, state.nights));
+        checkout.setAttribute('aria-label', 'Дата выезда');
+        row.appendChild(checkout);
+
+        var guests = make('select', 'h24d-field is-guests');
+        guests.setAttribute('aria-label', 'Гости');
+
+        var guestWords = ['взрослый', 'взрослых', 'взрослых', 'взрослых'];
+        for (var g = 1; g <= 4; g++) {
+            var option = document.createElement('option');
+            option.value = String(g);
+            option.textContent = g + ' ' + guestWords[g - 1];
+            if (g === state.adults) { option.selected = true; }
+            guests.appendChild(option);
+        }
+        row.appendChild(guests);
+
+        var go = make('button', 'h24d-search-go');
+        go.type = 'button';
+        go.textContent = 'Найти';
+        row.appendChild(go);
+
+        block.appendChild(row);
+
+        go.addEventListener('click', function () {
+            var from = parseIsoDay(checkin.value);
+            if (!from) { return; }
+
+            var to = parseIsoDay(checkout.value);
+            var nights = 1;
+            if (to && to > from) {
+                nights = Math.round((to.getTime() - from.getTime()) / 86400000);
+            }
+
+            searchState[id] = {
+                start: from,
+                nights: nights,
+                adults: Number(guests.value) || 1
+            };
+
+            userWindow[id] = 0;
+            windowIndex[id] = 0;
+            fallbackNote[id] = false;
+            fallbackDone[id] = false;
+            roomsCache[id] = undefined;
+            priceCache[id] = undefined;
+
+            if (currentCard === card) { open(card); }
+        });
+
+        return block;
+    }
+
     function buildRateStrip(card) {
         var id = hotelIdOf(card);
         if (!id) { return null; }
@@ -597,6 +733,7 @@
 
         var active = activeWindow(id);
         var chosen = userWindowOf(id);
+        var stripStart = searchOf(id).start;
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
             var isCurrent = (i === active);
@@ -604,7 +741,7 @@
             var cardNode = make('button', 'h24d-rate-card' + (isCurrent ? ' is-current' : ''));
             cardNode.type = 'button';
             cardNode.setAttribute('aria-label',
-                'Даты ' + windowRangeLabel(i) + ', ' + priceTextFor(id, i));
+                'Даты ' + windowRangeLabel(i, stripStart) + ', ' + priceTextFor(id, i));
 
             if (isUser) {
                 var badge = make('span', 'h24d-rate-badge');
@@ -613,7 +750,7 @@
             }
 
             var dates = make('span', 'h24d-rate-dates');
-            dates.textContent = windowRangeLabel(i);
+            dates.textContent = windowRangeLabel(i, stripStart);
             cardNode.appendChild(dates);
 
             var priceNode = make('span', 'h24d-rate-min');
@@ -621,22 +758,30 @@
             cardNode.appendChild(priceNode);
 
             var days = make('span', 'h24d-rate-days');
-            days.textContent = windowWeekdays(i);
+            days.textContent = windowWeekdays(i, stripStart);
             cardNode.appendChild(days);
 
             (function (index) {
                 cardNode.addEventListener('click', function () {
                     if (index === activeWindow(id) && !fallbackNote[id]) { return; }
 
-                    // Пользователь выбрал даты сам: это и есть «его» окно, автоподбор снимаем.
-                    userWindow[id] = index;
-                    windowIndex[id] = index;
+                    // Клик по дате — это выбор окна на одну ночь, начиная с неё. Дальше всё
+                    // считается от нового заезда: и полоса дат, и номера.
+                    var current = searchOf(id);
+                    searchState[id] = {
+                        start: addDays(current.start, index),
+                        nights: 1,
+                        adults: current.adults
+                    };
+
+                    userWindow[id] = 0;
+                    windowIndex[id] = 0;
                     fallbackNote[id] = false;
                     fallbackDone[id] = false;
 
-                    // Номера зависят от дат: сбрасываем их кэш, и open() запросит номера
-                    // уже на выбранное окно.
+                    // Цены и номера зависят от дат — оба кэша сбрасываем.
                     roomsCache[id] = undefined;
+                    priceCache[id] = undefined;
 
                     if (currentCard === card) { open(card); }
                 });
@@ -1558,10 +1703,10 @@
         if (!id || roomsCache[id] !== undefined) { return; }
         roomsCache[id] = null;
 
-        // Даты берутся из выбранного окна: по умолчанию сегодня→завтра, но клик по
-        // карточке «Цены на соседние даты» переключает окно и номера приходят уже на него.
+        // Даты и число гостей — из блока «Даты и гости»: по умолчанию сегодня→завтра и
+        // один взрослый, но человек мог выбрать свои.
         // affiliate_clid добавляет серверный прокси, здесь он не нужен.
-        getJson(offerUrl(id, activeWindow(id)))
+        getJson(roomsOfferUrl(id), 9000)
             .then(function (data) {
                 // Пустой ответ тоже считается «загружено»: иначе скелетон висел бы вечно,
                 // ожидая данных, которых не будет.
@@ -2003,7 +2148,10 @@
         // Пока ответ партнёра в пути (undefined — ещё не спрашивали, null — запрос идёт),
         // показываем скелетон: иначе панель сначала пустая, а потом сразу список.
         // Полоса «Цены на соседние даты» — над номерами: выбранные даты определяют,
-        // какие номера показываются ниже.
+        // какие номера показываются ниже. Перед ней — блок «Даты и гости».
+        var searchBlock = buildSearchForm(card);
+        if (searchBlock) { panel.appendChild(searchBlock); }
+
         var ratesBlock = buildRateStrip(card);
         if (ratesBlock) { panel.appendChild(ratesBlock); }
 
