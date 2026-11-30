@@ -1487,6 +1487,22 @@
             Dim ownerBypass As Boolean = OwnerAccess.IsOwnerRequest(Request) AndAlso _
                                          Request.QueryString("challenge") <> "1"
 
+            ' Правило владельца: русский язык браузера + ПУСТОЙ Referer + российский адрес —
+            ' ни одного отказа 403 на сайте.
+            '
+            ' Так заходит человек по закладке, из мессенджера или вставленным в строку
+            ' адресом: перехода нет, cookie ещё нет, а посетитель живой. Правило поведения
+            ' (перебор по городам, холодный фильтр) отличает его от автомата плохо, поэтому
+            ' для этой тройки условий отказы снимаются все сразу — кроме закрытых сетей и
+            ' запрещённых обходчиков: это решения о конкретных адресах и конкретном ПО,
+            ' а не догадка о поведении.
+            '
+            ' Считается один раз и стоит здесь, до всех правил: страна берётся из того же
+            ' кэша, что и ниже, а обращение к базе случается только когда язык и Referer
+            ' уже совпали.
+            Dim russianNoReferer As Boolean = Not ownerBypass AndAlso _
+                IsRussianLanguageWithoutReferer(clientIp)
+
             ' Сети, закрытые на всём сайте (BlockedIpPrefixes). Проверка стоит первой из
             ' всех: она не ходит ни в базу, ни в DNS — это сравнение строк, и дальше
             ' тянуть такой запрос по цепочке ограничителей незачем.
@@ -1552,7 +1568,7 @@
 
                 ' Перебор с подменой User-Agent — тоже только память, поэтому сразу
                 ' после ограничения частоты и до обращений к базе и DNS.
-                If Not isFriendlyBot AndAlso IsUserAgentRotator(clientIp) Then
+                If Not russianNoReferer AndAlso Not isFriendlyBot AndAlso IsUserAgentRotator(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.ContentType = "text/plain"
@@ -1603,7 +1619,7 @@
                 ' Проверка робота сидит ВНУТРИ, а не здесь, намеренно: робот не должен
                 ' получать отметку вовсе, иначе он держался бы на одном подтверждении по
                 ' DNS, и первая же осечка закрыла бы Googlebot накопленной им же отметкой.
-                If IsCityHopper(clientIp) Then
+                If Not russianNoReferer AndAlso IsCityHopper(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.ContentType = "text/plain"
@@ -1743,7 +1759,7 @@
                 '
                 ' Поисковые роботы проходят: отказывать им на главной значило бы
                 ' выбросить сайт из выдачи, а приходят они и с неожиданных адресов.
-                If IsHomeBlockedPath(path) AndAlso _
+                If Not russianNoReferer AndAlso IsHomeBlockedPath(path) AndAlso _
                    IsHomeEntryBlocked(clientIp, country) AndAlso _
                    Not IsHomeBlockExemptHost() AndAlso _
                    Not IsCrawlerBypassAgent() Then
@@ -1793,7 +1809,7 @@
                 If IsCatalogPath(path) AndAlso _
                    HasNoCookies() AndAlso _
                    HasCatalogFilterParam() AndAlso _
-                   Not IsRussianLanguageWithoutReferer(isRussia) AndAlso _
+                   Not russianNoReferer AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -1816,7 +1832,7 @@
                 If CityKey().Length > 0 AndAlso _
                    HasNoCookies() AndAlso _
                    HasCityFilterParam() AndAlso _
-                   Not IsRussianLanguageWithoutReferer(isRussia) AndAlso _
+                   Not russianNoReferer AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -3412,27 +3428,25 @@
     '''   российский адрес — заходы из-за границы с пустым Referer остаются под прежними
     '''     правилами: именно так ходит перебор, и ослаблять их незачем.
     '''
-    ''' <param name="isRussia">Результат проверки страны у вызывающего: считать её второй раз
-    ''' (а это запрос к базе) незачем.</param>
+    ''' <param name="clientIp">Адрес посетителя: по нему ищется страна. Кэш страны общий
+    ''' с остальной цепочкой, поэтому второго обращения к базе не будет.</param>
     ''' </summary>
-    Function IsRussianLanguageWithoutReferer(isRussia As Boolean) As Boolean
-        If Not isRussia Then
-            Return False
-        End If
-
+    Function IsRussianLanguageWithoutReferer(clientIp As String) As Boolean
         If Not LanguageHeaderHasRussian() Then
             Return False
         End If
 
-        Dim referer As String = ""
+        If Not RefererIsEmpty() Then
+            Return False
+        End If
 
-        Try
-            referer = Request.ServerVariables("HTTP_REFERER")
-        Catch ex As Exception
-            referer = ""
-        End Try
+        Dim country As String = GetCountryCached(clientIp)
 
-        Return String.IsNullOrEmpty(referer) OrElse referer.Trim().Length = 0
+        If String.IsNullOrEmpty(country) Then
+            Return False
+        End If
+
+        Return String.Equals(country.Trim(), RussiaCountryCode, StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
