@@ -625,6 +625,10 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+
+    /* Высота зарезервирована заранее: пока первый кадр не пришёл, лента занимает то же
+       место, и содержимое панели не прыгает при его появлении. */
+    min-height: 15rem;
 }
 .h24d-gallery::-webkit-scrollbar { display: none; }
 
