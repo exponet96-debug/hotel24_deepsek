@@ -1753,7 +1753,6 @@
         // рейтинг с числом отзывов, время заезда и выезда, удобства. Пока не приехали —
         // работает всё то, что дала разметка карточки.
         var api = hotelCache[hotelIdOf(card)] || null;
-        var amenityLines = [];
         var stayNote = '';
 
         if (api) {
@@ -1775,27 +1774,6 @@
                 stayNote = 'Заезд';
                 if (api.CheckInFrom) { stayNote += ' с ' + api.CheckInFrom; }
                 if (api.CheckOutUntil) { stayNote += ', выезд до ' + api.CheckOutUntil; }
-            }
-
-            // Что рядом: первой строкой — метро, если партнёр его отдал. Дальше удобства,
-            // до двенадцати пунктов: панель читают, а не изучают.
-            var features = api.LocationFeatures || [];
-            for (var f = 0; f < features.length; f++) {
-                if (features[f].FeatureType === 'METRO' && features[f].Name) {
-                    var metres = features[f].DistanceMeters;
-                    amenityLines.push('Метро ' + features[f].Name + (metres ? ' — ' + metres + ' м' : ''));
-                    break;
-                }
-            }
-
-            var groups = api.AmenityGroups || [];
-            for (var g = 0; g < groups.length; g++) {
-                var items = groups[g].Amenities || [];
-                for (var a = 0; a < items.length; a++) {
-                    if (items[a].Id === 'UNKNOWN' || !items[a].Name) { continue; }
-                    if (amenityLines.length >= 12) { break; }
-                    amenityLines.push(items[a].Name);
-                }
             }
         }
 
@@ -1858,25 +1836,10 @@
         head.appendChild(fav);
         panel.appendChild(head);
 
-        // ---- Подробности: свёрнуты по умолчанию ----
         // Полосы фактов (Тип · Звёзды · Расстояние) больше нет: звёзды и тип переехали
         // в блок названия — по просьбе владельца, чтобы не занимать строку в панели.
-        var details = [];
-        if (city) { details.push(city); }
-        var offers = card.querySelectorAll('.hotel-offer-info');
-        for (var i = 0; i < offers.length; i++) {
-            var value = plainText(offers[i]);
-            if (value) { details.push(value); }
-        }
-
-        // Удобства и «что рядом» из API — после строк карточки и без повторов.
-        for (var m = 0; m < amenityLines.length; m++) {
-            if (details.indexOf(amenityLines[m]) < 0) { details.push(amenityLines[m]); }
-        }
-
-        // Кнопки «Показать подробности» больше нет: всё, что она раскрывала (адрес,
-        // удобства, что рядом), теперь в отдельных блоках ниже — «Удобства» и «Расположение».
-        // Сами строки details не собираем, чтобы не тащить мёртвый код.
+        // Кнопки «Показать подробности» тоже нет: адрес и что рядом теперь в отдельных
+        // блоках «Удобства» и «Расположение», собранных из /hotels/hotel/.
 
         // ---- Галерея ----
         var photos = photoUrls(card);
