@@ -48,6 +48,19 @@ Public Class YandexApiHandler
         Dim path As String = If(context.Request.QueryString("path"), String.Empty)
         Dim query As String = If(context.Request.QueryString("query"), String.Empty)
 
+        ' Диагностика для владельца: ?debug=1 показывает, что именно ответил партнёр —
+        ' адрес, статус и начало ответа. Иначе не отличить неверный путь от отказа в правах.
+        If context.Request.QueryString("debug") = "1" Then
+            If Not OwnerAccess.IsOwnerRequest(context.Request) Then
+                WriteError(context)
+                Return
+            End If
+
+            context.Response.ContentType = "text/plain; charset=utf-8"
+            context.Response.Write(HotelImagesClient.DiagnosePartnerRequest(path, query))
+            Return
+        End If
+
         Dim body As String = HotelImagesClient.FetchPartnerJson(path, query)
         If body Is Nothing Then
             WriteError(context)

@@ -335,6 +335,7 @@
         // Номера только что появились — если цены соседних дат уже загружены, динамика
         // добавляется сразу, а не ждёт следующего ответа партнёра.
         updateRoomTrends(hotelIdOf(card));
+        loadRateTotals(card);
     }
 
     // ---- Перерисовки только после выезда ------------------------------------
@@ -1822,6 +1823,117 @@
             '</svg>';
     }
 
+    // ---- Скидка в тарифе ----------------------------------------------------
+    // Источник — /hotels/booking/offers/{id}: в нём есть rate.hotel.totals с final,
+    // strike_through и discount. В списке предложений этих полей нет, поэтому скидка
+    // доезжает отдельным запросом и рисуется, когда придёт.
+    var bookingTotals = {};
+    var bookingQueue = {};
+
+    function bookingOfferUrl(offerId) {
+        return '/yandexapi.ashx?path=' + encodeURIComponent('hotels/booking/offers/' + offerId);
+    }
+
+    // Итоги брони в удобном виде. null — полей нет или ответ пустой.
+    function totalsOf(data) {
+        var totals = data && data.rate && data.rate.hotel && data.rate.hotel.totals;
+        if (!totals) { return null; }
+
+        var finalAmount = totals['final'] || totals.base;
+        var finalValue = finalAmount ? Number(finalAmount.value) : 0;
+        if (!finalValue) { return null; }
+
+        return {
+            finalValue: finalValue,
+            strikeValue: totals.strike_through ? Number(totals.strike_through.value) : 0,
+            discountValue: totals.discount ? Number(totals.discount.value) : 0
+        };
+    }
+
+    // По одному запросу на самый дешёвый тариф первых шести номеров: больше — это уже
+    // десяток обращений к партнёру на одно открытие панели.
+    function loadRateTotals(card) {
+        var id = hotelIdOf(card);
+        if (!id || bookingQueue[id]) { return; }
+
+        var rooms = roomsCache[id];
+        if (!Array.isArray(rooms) || !rooms.length) { return; }
+
+        var pending = [];
+
+        for (var i = 0; i < rooms.length && pending.length < 6; i++) {
+            var offers = (rooms[i] && rooms[i].offers) || [];
+            var best = null;
+
+            for (var o = 0; o < offers.length; o++) {
+                var value = offers[o] && offers[o].price ? Number(offers[o].price.value) : 0;
+                if (value && (!best || value < best.price)) { best = { id: offers[o].id, price: value }; }
+            }
+
+            if (best && best.id && bookingTotals[best.id] === undefined) { pending.push(best.id); }
+        }
+
+        if (!pending.length) { renderRateTotals(id); return; }
+
+        bookingQueue[id] = true;
+
+        var step = function () {
+            if (!pending.length) {
+                bookingQueue[id] = false;
+                renderRateTotals(id);
+                return;
+            }
+
+            var offerId = pending.shift();
+
+            getJson(bookingOfferUrl(offerId), 9000)
+                .then(function (data) {
+                    bookingTotals[offerId] = totalsOf(data);
+                    renderRateTotals(id);
+                    step();
+                })
+                .catch(function () {
+                    // Отрицательный результат тоже запоминаем: иначе на каждую перерисовку
+                    // панели запрос к партнёру повторялся бы заново.
+                    bookingTotals[offerId] = null;
+                    step();
+                });
+        };
+
+        step();
+    }
+
+    function renderRateTotals(hotelId) {
+        if (!panel || !currentCard || hotelIdOf(currentCard) !== hotelId) { return; }
+
+        var rows = panel.querySelectorAll('.h24d-rate[data-offer-id]');
+
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var totals = bookingTotals[row.getAttribute('data-offer-id')];
+            if (!totals) { continue; }
+
+            var priceNode = row.querySelector('.h24d-rate-price');
+            if (!priceNode) { continue; }
+
+            var percent = totals.strikeValue > totals.finalValue
+                ? Math.round((totals.strikeValue - totals.finalValue) / totals.strikeValue * 100)
+                : 0;
+
+            var html = formatMoney({ value: totals.finalValue });
+
+            if (percent > 0) {
+                html += ' <s class="h24d-rate-old">' + formatMoney({ value: totals.strikeValue }) + '</s>' +
+                        '<span class="h24d-rate-discount">−' + percent + '%</span>';
+            } else if (totals.discountValue > 0) {
+                html += '<span class="h24d-rate-discount">−' +
+                        formatMoney({ value: totals.discountValue }) + '</span>';
+            }
+
+            priceNode.innerHTML = html;
+        }
+    }
+
     function goToPartner(link, card) {
         if (!link) { return; }
 
@@ -2440,6 +2552,8 @@
             for (var o = 0; o < shown.length; o++) {
                 var offer = shown[o] || {};
                 var rate = make('div', 'h24d-rate');
+                // По этому id приезжает скидка (см. loadRateTotals) — она в другом ответе.
+                if (offer.id) { rate.setAttribute('data-offer-id', offer.id); }
 
                 // Клик по всему тарифу убран: переход к партнёру делает кнопка «Выбрать»,
                 // чтобы не уводить человека случайным нажатием на строку.
@@ -3030,6 +3144,7 @@
         if (roomsBlock) {
             panel.appendChild(roomsBlock);
             updateRoomTrends(hotelIdOf(card));
+            loadRateTotals(card);
         }
 
         // ---- Нижняя полоса действий ----

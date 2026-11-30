@@ -427,6 +427,75 @@ Namespace HotelsApp
             Return False
         End Function
 
+        ''' <summary>
+        ''' Диагностика одного пути из белого списка: что именно ответил партнёр.
+        '''
+        ''' Нужна потому, что FetchPartnerJson на любой не-200 отдаёт Nothing, и снаружи
+        ''' не отличить «неверный адрес» от «нет прав» и «партнёр ругается на параметры».
+        ''' Открывается только владельцу (см. yandexapi.ashx, ?debug=1); тело режется:
+        ''' ответы партнёра бывают на сотни килобайт, а нужен статус и начало.
+        ''' </summary>
+        Public Shared Function DiagnosePartnerRequest(path As String, query As String) As String
+            If Not IsAllowedPartnerPath(path) Then Return "path не в белом списке"
+
+            Dim token As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelOAuthToken"))
+            If token.Length = 0 Then Return "нет YandexTravelOAuthToken в appSettings"
+
+            Dim affiliateClid As String = CleanSetting(ConfigurationManager.AppSettings("YandexTravelAffiliateClid"))
+            If affiliateClid.Length > 0 Then
+                If String.IsNullOrEmpty(query) Then
+                    query = "affiliate_clid=" & HttpUtility.UrlEncode(affiliateClid)
+                Else
+                    query = query & "&affiliate_clid=" & HttpUtility.UrlEncode(affiliateClid)
+                End If
+            End If
+
+            Dim url As String = ApiHost & "/" & path.Trim("/"c)
+            If Not String.IsNullOrEmpty(query) Then url = url & "?" & query
+
+            Dim report As New StringBuilder()
+            report.Append("url: ").AppendLine(url)
+
+            Try
+                Dim request As HttpWebRequest = CType(WebRequest.Create(url), HttpWebRequest)
+                request.Method = "GET"
+                request.Timeout = TimeoutMs
+                request.ReadWriteTimeout = TimeoutMs
+                request.Headers.Add("Authorization", "OAuth " & token)
+                request.Accept = "application/json"
+                request.UserAgent = "hotel24.ru"
+
+                Try
+                    Using response As HttpWebResponse = CType(request.GetResponse(), HttpWebResponse)
+                        report.Append("status: ").AppendLine(CInt(response.StatusCode).ToString())
+                        Using reader As New IO.StreamReader(response.GetResponseStream(), Encoding.UTF8)
+                            Dim body As String = reader.ReadToEnd()
+                            report.Append("байт: ").AppendLine(body.Length.ToString())
+                            report.AppendLine("начало ответа:")
+                            report.AppendLine(If(body.Length > 600, body.Substring(0, 600), body))
+                        End Using
+                    End Using
+                Catch webEx As WebException
+                    Dim failed As HttpWebResponse = TryCast(webEx.Response, HttpWebResponse)
+                    If failed IsNot Nothing Then
+                        report.Append("status: ").AppendLine(CInt(failed.StatusCode).ToString())
+                        Using reader As New IO.StreamReader(failed.GetResponseStream(), Encoding.UTF8)
+                            Dim body As String = reader.ReadToEnd()
+                            report.Append("байт: ").AppendLine(body.Length.ToString())
+                            report.AppendLine("начало ответа:")
+                            report.AppendLine(If(body.Length > 600, body.Substring(0, 600), body))
+                        End Using
+                    Else
+                        report.Append("исключение: ").AppendLine(webEx.Message)
+                    End If
+                End Try
+            Catch ex As Exception
+                report.Append("исключение: ").AppendLine(ex.Message)
+            End Try
+
+            Return report.ToString()
+        End Function
+
         ''' <summary>Один GET с OAuth-токеном. Nothing — сеть или HTTP подвели.</summary>
         Private Shared Function RequestUrl(url As String, token As String) As String
             Dim request As HttpWebRequest = Nothing
