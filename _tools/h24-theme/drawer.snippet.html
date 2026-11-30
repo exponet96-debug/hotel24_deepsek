@@ -507,9 +507,10 @@
     }
 
     // ---- Состояние поиска: даты и гости -------------------------------------
-    // По умолчанию «сегодня → завтра, 1 взрослый». Блок «Даты и гости» меняет это,
-    // и тогда и номера, и полоса «соседние даты» считаются от выбранной даты заезда.
-    var searchState = {};
+    // Даты и гости ОДНИ на всю сессию: выбрал в одной карточке — следующая открывается
+    // на те же даты. Раньше состояние было привязано к гостинице, и каждая новая карточка
+    // начинала с «сегодня → завтра», хотя человек уже выбрал диапазон.
+    var globalSearch = { start: todayDate(), nights: 1, adults: 1 };
 
     function todayDate() {
         var now = new Date();
@@ -542,13 +543,10 @@
         return new Date(year, month - 1, day);
     }
 
+    // Параметр hotelId оставлен в подписи намеренно: вызовы по всему коду идут с ним,
+    // а состояние теперь общее. Так правка не расползлась на десяток мест.
     function searchOf(hotelId) {
-        var state = searchState[hotelId];
-        if (!state) {
-            state = { start: todayDate(), nights: 1, adults: 1 };
-            searchState[hotelId] = state;
-        }
-        return state;
+        return globalSearch;
     }
 
     function windowDates(index, hotelId) {
@@ -1068,11 +1066,10 @@
             var nights = 1;
             if (to && to > from) { nights = Math.round((to.getTime() - from.getTime()) / 86400000); }
 
-            searchState[id] = {
-                start: from,
-                nights: nights,
-                adults: Number(guests.value) || 1
-            };
+            // Меняем общее состояние: следующие карточки откроются на эти же даты.
+            globalSearch.start = from;
+            globalSearch.nights = nights;
+            globalSearch.adults = Number(guests.value) || 1;
 
             userWindow[id] = 0;
             windowIndex[id] = 0;
@@ -1151,13 +1148,11 @@
                     if (index === activeWindow(id) && !fallbackNote[id]) { return; }
 
                     // Клик по дате — это выбор окна на одну ночь, начиная с неё. Дальше всё
-                    // считается от нового заезда: и полоса дат, и номера.
+                    // считается от нового заезда: и полоса дат, и номера. Даты общие, поэтому
+                    // следующая карточка откроется на этот же день.
                     var current = searchOf(id);
-                    searchState[id] = {
-                        start: addDays(current.start, index),
-                        nights: 1,
-                        adults: current.adults
-                    };
+                    globalSearch.start = addDays(current.start, index);
+                    globalSearch.nights = 1;
 
                     userWindow[id] = 0;
                     windowIndex[id] = 0;
