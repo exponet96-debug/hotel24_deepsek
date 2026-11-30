@@ -2141,12 +2141,13 @@
         return '';
     }
 
-    // Переход на бронирование. Цель Метрики та же, что у остальных уходов к партнёру.
+    // Переход на бронирование номера. Цель Метрики — booking: это осознанный выбор тарифа,
+    // а не просто уход к партнёру (для того есть travel_yandex на фото и кнопке внизу).
     function goBooking(url) {
         if (!url) { return; }
 
         if (typeof ym === 'function') {
-            ym(9288445, 'reachGoal', 'travel_yandex');
+            ym(9288445, 'reachGoal', 'booking');
         }
 
         window.location.href = url;
