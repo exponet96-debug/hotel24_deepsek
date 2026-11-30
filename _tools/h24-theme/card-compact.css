@@ -2239,9 +2239,13 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
    не только на «сегодня→завтра»: по нажатию пересчитываются цены и номера. */
 
 .h24d-search {
-    margin: .875rem 0 0;
-    padding: .875rem 1rem 0;
-    border-top: 1px solid #eef2f7;
+    /* Блок «Даты и гости» — главное действие в панели, поэтому он не просто отделён
+       линией, а выделен подложкой и рамкой: видно, что отсюда начинается выбор. */
+    margin: .875rem .75rem 0;
+    padding: .875rem .875rem .875rem;
+    border: 1px solid #dfe6f5;
+    border-radius: .875rem;
+    background: #f7f9ff;
 }
 
 .h24d-search-title {
@@ -2249,7 +2253,7 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: -.01em;
-    color: #0b1220;
+    color: #312e81;
 }
 
 .h24d-search-row {
@@ -2291,23 +2295,26 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     padding: .625rem 1.25rem;
     border: 0;
     border-radius: .625rem;
-    background: #f1f4f8;
-    color: #0f172a;
+    background: #e3e8ff;
+    color: #312e81;
     font-family: inherit;
     font-size: .8125rem;
     font-weight: 700;
     cursor: pointer;
     transition: background .18s ease;
 }
-.h24d-search-go:hover { background: #e4e9f0; }
+.h24d-search-go:hover { background: #d3dcff; }
 .h24d-search-go:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
 
 @media (max-width: 899px) {
     .h24d-search { order: 8; }
 }
 
-html[data-theme='dark'] .h24d-search { border-top-color: #222c38; }
-html[data-theme='dark'] .h24d-search-title { color: #eef2f6; }
+html[data-theme='dark'] .h24d-search {
+    border-color: #2b3a4d;
+    background: #1b2431;
+}
+html[data-theme='dark'] .h24d-search-title { color: #c7d2fe; }
 html[data-theme='dark'] .h24d-field {
     background: #1a222c;
     border-color: #33414f;
