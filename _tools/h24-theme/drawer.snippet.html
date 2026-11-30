@@ -1021,7 +1021,7 @@
     // ---- Пилюля «пешком до метро» ------------------------------------------
     // Ближайшая станция метро из location_features[], цвет точки — цвет линии.
     // Время считаем по шагу 80 м/мин (обычный пешеходный), меньше минуты не показываем.
-    function buildWalkPill(card) {
+    function buildWalkPill(card, existingDistance) {
         var raw = detailsCache[hotelIdOf(card)];
         if (!raw || !raw.location_features) { return null; }
 
@@ -1043,6 +1043,13 @@
         }
 
         if (!best) { return null; }
+
+        // На лендинге уже есть расстояние до той же станции («6 мин. пешк. до 1-й
+        // Амбулаторный проезд») — второй раз о том же не пишем.
+        if (existingDistance &&
+            existingDistance.toLowerCase().indexOf(best.name.toLowerCase()) >= 0) {
+            return null;
+        }
 
         var pill = make('p', 'h24d-walk');
 
@@ -1895,9 +1902,28 @@
             textBox.appendChild(cityNode);
         }
 
+        // Расстояние до объекта лендинга — то, ради чего страница и сделана («6 мин. пешк.
+        // до 1-й Амбулаторный проезд»). На карточке оно лежит в .center-distance: там же
+        // бывает и «до центра», но одновременно они не выводятся.
+        if (distance) {
+            var targetNode = make('p', 'h24d-target');
+
+            var pin = make('span', 'h24d-target-pin');
+            pin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+                'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+            targetNode.appendChild(pin);
+
+            var targetText = make('span', 'h24d-target-text');
+            targetText.textContent = distance;
+            targetNode.appendChild(targetText);
+
+            textBox.appendChild(targetNode);
+        }
+
         // «4 мин. пешк. до Маяковская» — под адресом. Данные приходят из ответа
         // /hotels/hotel/ позже, поэтому пилюля может появиться уже после открытия.
-        var walkPill = buildWalkPill(card);
+        var walkPill = buildWalkPill(card, distance);
         if (walkPill) { textBox.appendChild(walkPill); }
 
         // Название и адрес ставим сразу под шапкой: это первое, что читают в панели,

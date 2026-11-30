@@ -2016,4 +2016,37 @@ html[data-theme='dark'] .h24d-walk {
 
 html[data-theme='dark'] .h24d-stars { color: #fbbf24; }
 
+/* Расстояние до объекта лендинга — плашка с булавкой. Лежит под адресом и отвечает на
+   вопрос, с которым человек пришёл на страницу («сколько до 1-й Амбулаторный проезд»). */
+.h24d-target {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: .375rem;
+    max-width: 100%;
+    margin: .5rem 0 0;
+    padding: .4375rem .75rem;
+    border-radius: .875rem;
+    background: #eef2f7;
+    font-size: .8125rem;
+    line-height: 1.35;
+    color: #334155;
+}
+
+.h24d-target-pin {
+    flex: 0 0 auto;
+    display: inline-flex;
+    width: 1rem;
+    height: 1rem;
+    margin-top: .0625rem;
+    color: #e11d48;
+}
+.h24d-target-pin svg { width: 1rem; height: 1rem; }
+
+.h24d-target-text { min-width: 0; }
+
+html[data-theme='dark'] .h24d-target {
+    background: #222c38;
+    color: #c2cedb;
+}
+
 /* h24-card-compact — конец блока. */
