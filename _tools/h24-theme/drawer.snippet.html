@@ -1748,14 +1748,9 @@
         head.appendChild(fav);
         panel.appendChild(head);
 
-        // ---- Полоса фактов ----
-        var facts = make('div', 'h24d-facts');
-        if (type) { facts.appendChild(fact(icons.bed, 'Тип', type)); }
-        if (stars) { facts.appendChild(fact(icons.star, 'Звёзды', stars)); }
-        if (distance) { facts.appendChild(fact(icons.pin, 'Расстояние', distance)); }
-        if (facts.childNodes.length) { panel.appendChild(facts); }
-
         // ---- Подробности: свёрнуты по умолчанию ----
+        // Полосы фактов (Тип · Звёзды · Расстояние) больше нет: звёзды и тип переехали
+        // в блок названия — по просьбе владельца, чтобы не занимать строку в панели.
         var details = [];
         if (city) { details.push(city); }
         var offers = card.querySelectorAll('.hotel-offer-info');
@@ -1937,15 +1932,26 @@
         }
         var nameNode = make('h2', 'h24d-name');
         nameNode.textContent = name || 'Гостиница';
+
+        // Звёзды — сразу после названия: это первое, на что смотрят, и раньше они стояли
+        // отдельной ячейкой в полосе фактов.
+        if (stars) {
+            var starsNode = make('span', 'h24d-stars');
+            starsNode.textContent = stars;
+            starsNode.setAttribute('aria-label', stars.length + ' звёзд');
+            nameNode.appendChild(starsNode);
+        }
+
         textBox.appendChild(nameNode);
         if (rating) {
             var ratingNode = make('span', 'h24d-rating');
             ratingNode.textContent = rating;
             nameNode.appendChild(ratingNode);
         }
-        if (city) {
+        if (city || type) {
+            // Тип объекта — тоже сюда, перед адресом: «Отель · Москва, Садовая-Каретная…».
             var cityNode = make('p', 'h24d-desc');
-            cityNode.textContent = city;
+            cityNode.textContent = type ? (city ? type + ' · ' + city : type) : city;
             textBox.appendChild(cityNode);
         }
 
@@ -1953,12 +1959,13 @@
         // /hotels/hotel/ позже, поэтому пилюля может появиться уже после открытия.
         var walkPill = buildWalkPill(card);
         if (walkPill) { textBox.appendChild(walkPill); }
-        // Название и адрес ставим сразу под шапкой, перед блоком фактов: это первое, что
-        // читают в панели, и искать его после фотографий приходилось прокруткой.
-        // На телефоне порядок по-прежнему задаёт CSS (order), там всё остаётся как было.
-        var factsBlock = panel.querySelector('.h24d-facts');
-        if (factsBlock && factsBlock.parentNode === panel) {
-            panel.insertBefore(textBox, factsBlock);
+
+        // Название и адрес ставим сразу под шапкой: это первое, что читают в панели,
+        // и искать его после фотографий приходилось прокруткой. На телефоне порядок
+        // по-прежнему задаёт CSS (order), там всё остаётся как было.
+        var headNode = panel.querySelector('.h24d-head');
+        if (headNode && headNode.parentNode === panel) {
+            panel.insertBefore(textBox, headNode.nextSibling);
         } else {
             panel.appendChild(textBox);
         }

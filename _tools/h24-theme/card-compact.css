@@ -2004,4 +2004,16 @@ html[data-theme='dark'] .h24d-walk {
     color: #c2cedb;
 }
 
+/* Звёзды рядом с названием — переехали из полосы фактов. */
+.h24d-stars {
+    margin-left: .375rem;
+    font-size: .8125rem;
+    line-height: 1;
+    letter-spacing: .0625rem;
+    color: #f0a500;
+    vertical-align: middle;
+}
+
+html[data-theme='dark'] .h24d-stars { color: #fbbf24; }
+
 /* h24-card-compact — конец блока. */
