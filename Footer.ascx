@@ -441,6 +441,10 @@
         } else {
             panel.appendChild(fresh);
         }
+
+        // Номера только что появились — если цены соседних дат уже загружены, динамика
+        // добавляется сразу, а не ждёт следующего ответа партнёра.
+        updateRoomTrends(hotelIdOf(card));
     }
 
     // ---- Перерисовки только после выезда ------------------------------------
@@ -769,6 +773,111 @@
         if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
         if (cache[index] === null) { return 'нет мест'; }
         return 'от ' + formatMoney(cache[index]);
+    }
+
+    // ---- Динамика цены номера -----------------------------------------------
+    // Партнёр не отдаёт ни старой цены, ни процента скидки: в предложении только
+    // price.value. Поэтому динамику считаем сами — сравниваем минимальную цену КАЖДОГО
+    // номера на выбранные даты с его же ценой на следующее окно (следующий заезд).
+    // Смысл для человека: «подождать день — дешевле/дороже».
+    var roomPriceCache = {};
+
+    // Минимальная цена по каждому номеру, { roomId: value }.
+    function roomMinPrices(rooms) {
+        var out = {};
+
+        if (!rooms) { return out; }
+
+        for (var i = 0; i < rooms.length; i++) {
+            var room = rooms[i];
+            if (!room || !room.id) { continue; }
+
+            var offers = room.offers || [];
+            var best = 0;
+
+            for (var j = 0; j < offers.length; j++) {
+                var price = offers[j] && offers[j].price;
+                if (!price) { continue; }
+
+                var value = Number(price.value);
+                if (!value) { continue; }
+                if (!best || value < best) { best = value; }
+            }
+
+            if (best) { out[room.id] = best; }
+        }
+
+        return out;
+    }
+
+    // Ближайшее окно, по которому уже есть цены номеров (обычно следующее).
+    function nextRoomWindow(hotelId) {
+        var cache = roomPriceCache[hotelId];
+        if (!cache) { return 0; }
+
+        for (var i = 1; i < RATE_WINDOWS; i++) {
+            if (cache[i] && cache[i] !== 'loading') { return i; }
+        }
+
+        return 0;
+    }
+
+    function updateRoomTrends(hotelId) {
+        if (!panel || !currentCard || hotelIdOf(currentCard) !== hotelId) { return; }
+        if (!panel.classList.contains('is-open')) { return; }
+
+        var cache = roomPriceCache[hotelId] || {};
+        var base = cache[0];
+        var compareIndex = nextRoomWindow(hotelId);
+
+        if (!base || base === 'loading' || !compareIndex) { return; }
+
+        var compare = cache[compareIndex];
+        if (!compare || compare === 'loading') { return; }
+
+        var stripStart = searchOf(hotelId).start;
+        var nights = nightCountOf(hotelId);
+        var when = windowRangeLabel(compareIndex, stripStart, nights);
+
+        var nodes = panel.querySelectorAll('.h24d-room[data-room-id]');
+
+        for (var i = 0; i < nodes.length; i++) {
+            var node = nodes[i];
+            var roomId = node.getAttribute('data-room-id');
+            var now = base[roomId];
+            var later = compare[roomId];
+
+            var slot = node.querySelector('.h24d-room-trend');
+
+            if (!now || !later || now === later) {
+                if (slot) { slot.parentNode.removeChild(slot); }
+                continue;
+            }
+
+            var percent = Math.round((later - now) / now * 100);
+
+            if (!percent) {
+                if (slot) { slot.parentNode.removeChild(slot); }
+                continue;
+            }
+
+            if (!slot) {
+                slot = make('span', 'h24d-room-trend');
+                var anchor = node.querySelector('.h24d-room-name');
+                if (anchor && anchor.parentNode === node) {
+                    node.insertBefore(slot, anchor.nextSibling);
+                } else {
+                    node.insertBefore(slot, node.firstChild);
+                }
+            }
+
+            // later дешевле — цена падает (зелёная стрелка вниз); дороже — растёт.
+            var cheaper = later < now;
+            slot.className = 'h24d-room-trend ' + (cheaper ? 'is-down' : 'is-up');
+            slot.textContent = (cheaper ? '▼ ' : '▲ ') + Math.abs(percent) + '%';
+            slot.setAttribute('title', (cheaper ? 'Дешевле на ' : 'Дороже на ') +
+                when + ' — на ' + Math.abs(percent) + '%');
+        }
     }
 
     function updatePriceNode(hotelId, index) {
@@ -1220,6 +1329,7 @@
             fallbackDone[id] = false;
             roomsCache[id] = undefined;
             priceCache[id] = undefined;
+            roomPriceCache[id] = undefined;
 
             // Старая очередь цен могла ещё идти: без сброса флага новая не запустилась бы,
             // и полоса соседних дат осталась бы с прежними числами.
@@ -1325,6 +1435,7 @@
                     // очереди цен стартовать сразу.
                     roomsCache[id] = undefined;
                     priceCache[id] = undefined;
+            roomPriceCache[id] = undefined;
                     priceQueue[id] = false;
 
                     if (currentCard === card) { open(card); }
@@ -1481,7 +1592,14 @@
             getJson(offerUrl(id, index), 9000)
                 .then(function (data) {
                     cache[index] = minOfferPrice(data && data.rooms);
+
+                    // Цены по номерам запоминаем отдельно: по ним считается динамика
+                    // в блоке «Номера и цены» (см. updateRoomTrends).
+                    var roomsMap = roomPriceCache[id] || (roomPriceCache[id] = {});
+                    roomsMap[index] = roomMinPrices(data && data.rooms);
+
                     updatePriceNode(id, index);
+                    updateRoomTrends(id);
 
                     // Как только стало видно окно с местами — проверяем, не пора ли
                     // показать номера на него вместо пустых «ваших дат».
@@ -2352,6 +2470,8 @@
             // Клик по самому блоку номера убран: переход к партнёру теперь только у кнопки
             // «Выбрать» на конкретном тарифе — там выбраны и цена, и условия.
             var roomCard = make('div', 'h24d-room');
+            // id номера нужен динамике цены: по нему находится тот же номер в соседнем окне.
+            if (room.id) { roomCard.setAttribute('data-room-id', room.id); }
             var roomName = make('div', 'h24d-room-name');
             roomName.textContent = room.name || 'Номер';
             roomCard.appendChild(roomName);
@@ -3017,7 +3137,10 @@
         // иначе непонятно, почему в блоке не те числа, что в карточке дат.
         withFallbackNote(roomsBlock, card);
 
-        if (roomsBlock) { panel.appendChild(roomsBlock); }
+        if (roomsBlock) {
+            panel.appendChild(roomsBlock);
+            updateRoomTrends(hotelIdOf(card));
+        }
 
         // ---- Нижняя полоса действий ----
         // Удобства — под номерами, но выше полосы действий: это последний блок карточки.
