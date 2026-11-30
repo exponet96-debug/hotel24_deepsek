@@ -410,6 +410,7 @@ Namespace HotelsApp
             path = path.Trim().Trim("/"c).ToLowerInvariant()
             If path.Length > 200 Then Return False
 
+            If path = "hotels/hotel" Then Return True
             If path = "hotels/hotel/offers" Then Return True
 
             Dim bookingPrefix As String = "hotels/booking/offers/"

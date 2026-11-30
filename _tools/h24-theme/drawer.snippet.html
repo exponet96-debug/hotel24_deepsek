@@ -947,25 +947,98 @@
         return item;
     }
 
-    // Блок удобств под номерами. Данные те же, что у «Показать подробности», но здесь
-    // они не текстом, а сеткой — так видно с одного взгляда, что в гостинице есть.
-    function buildAmenities(card) {
-        var api = hotelCache[hotelIdOf(card)];
-        if (!api) { return null; }
+    // Сырой ответ GET /hotels/hotel/ — берём удобства прямо из него: там
+    // amenities.groups[].amenities[] с флагом is_important, и он нужен, чтобы показать
+    // главное первым. У серверной карточки удобства разложены по своим полям, но флаг
+    // важности теряется.
+    var detailsCache = {};
 
-        var names = [];
-        var groups = api.AmenityGroups || [];
+    function loadHotelDetails(card) {
+        var id = hotelIdOf(card);
+        if (!id || detailsCache[id] !== undefined) { return; }
 
-        for (var g = 0; g < groups.length; g++) {
-            var items = groups[g].Amenities || [];
-            for (var a = 0; a < items.length; a++) {
-                var item = items[a];
-                if (!item || item.Id === 'UNKNOWN' || !item.Name) { continue; }
-                if (names.indexOf(item.Name) >= 0) { continue; }
-                names.push(item.Name);
+        detailsCache[id] = null;
+
+        getJson('/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel') +
+                '&query=' + encodeURIComponent('hotel_id=' + id), 9000)
+            .then(function (data) {
+                detailsCache[id] = (data && data.amenities) ? data : null;
+                if (currentCard === card && panel && panel.classList.contains('is-open')) {
+                    refreshAmenities(card);
+                }
+            })
+            .catch(function () { detailsCache[id] = null; });
+    }
+
+    // Удобства: сначала важные (is_important), затем остальные; дубли отброшены.
+    // Если сырой ответ не пришёл, берём серверную карточку — там ключи в PascalCase.
+    function amenityNames(card) {
+        var id = hotelIdOf(card);
+        var raw = detailsCache[id];
+        var api = hotelCache[id];
+        var important = [];
+        var rest = [];
+
+        if (raw && raw.amenities && raw.amenities.groups) {
+            var groups = raw.amenities.groups;
+            for (var g = 0; g < groups.length; g++) {
+                var list = (groups[g] && groups[g].amenities) || [];
+                for (var a = 0; a < list.length; a++) {
+                    var item = list[a] || {};
+                    if (!item.name) { continue; }
+                    if (String(item.id || '').toUpperCase() === 'UNKNOWN') { continue; }
+                    (item.is_important ? important : rest).push(item.name);
+                }
             }
         }
 
+        if (!important.length && !rest.length && api && api.AmenityGroups) {
+            for (var g2 = 0; g2 < api.AmenityGroups.length; g2++) {
+                var list2 = (api.AmenityGroups[g2] && api.AmenityGroups[g2].Amenities) || [];
+                for (var a2 = 0; a2 < list2.length; a2++) {
+                    var item2 = list2[a2] || {};
+                    if (!item2.Name || item2.Id === 'UNKNOWN') { continue; }
+                    rest.push(item2.Name);
+                }
+            }
+        }
+
+        var names = [];
+        var pushAll = function (list) {
+            for (var i = 0; i < list.length; i++) {
+                if (names.indexOf(list[i]) < 0) { names.push(list[i]); }
+            }
+        };
+
+        pushAll(important);
+        pushAll(rest);
+
+        return names;
+    }
+
+    function refreshAmenities(card) {
+        if (!panel || currentCard !== card) { return; }
+
+        var fresh = buildAmenities(card);
+        var existing = panel.querySelector('.h24d-amen');
+
+        if (existing) {
+            if (fresh) { existing.parentNode.replaceChild(fresh, existing); }
+            else { existing.parentNode.removeChild(existing); }
+            return;
+        }
+
+        if (!fresh) { return; }
+
+        var foot = panel.querySelector('.h24d-foot');
+        if (foot && foot.parentNode === panel) { panel.insertBefore(fresh, foot); }
+        else { panel.appendChild(fresh); }
+    }
+
+    // Блок удобств под номерами. Данные те же, что у «Показать подробности», но здесь
+    // они не текстом, а сеткой — так видно с одного взгляда, что в гостинице есть.
+    function buildAmenities(card) {
+        var names = amenityNames(card);
         if (!names.length) { return null; }
 
         var block = make('section', 'h24d-amen');
@@ -1889,6 +1962,9 @@
 
         // Цены на соседние даты — по одному запросу на окно, вписываются в свои карточки.
         loadPrices(card);
+
+        // Удобства из /hotels/hotel/: придут — блок под номерами обновится на месте.
+        loadHotelDetails(card);
 
         // Возвращаем прокрутку на прежнее место (см. keepScroll выше).
         panel.scrollTop = keepScroll;
