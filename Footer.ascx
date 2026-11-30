@@ -766,6 +766,7 @@
     var pickerStart = null;
     var pickerEnd = null;
     var pickerHover = null;
+    var pickerPicking = false;
     var pickerCard = null;
     var pickerOnApply = null;
     var dayPriceCache = {};
@@ -1038,11 +1039,11 @@
     function pickDay(date) {
         if (!date) { return; }
 
-        // Заезд ещё не выбран, диапазон уже завершён или кликнули по самому заезду —
-        // начинаем выбор заново с этого дня.
-        if (!pickerStart || pickerEnd || sameDay(date, pickerStart)) {
-            if (sameDay(date, pickerStart) && !pickerEnd) { return; }
-
+        // ПЕРВЫЙ клик после открытия всегда начинает новый выбор. Календарь открывается
+        // с подсвеченным текущим диапазоном, и раньше этот клик сразу считался выездом:
+        // диапазон применялся и календарь закрывался — выбрать новые даты было нельзя.
+        if (!pickerPicking) {
+            pickerPicking = true;
             pickerStart = date;
             pickerEnd = null;
             pickerHover = null;
@@ -1050,8 +1051,15 @@
             return;
         }
 
+        if (!pickerStart) {
+            pickerStart = date;
+            pickerEnd = null;
+            renderPicker();
+            return;
+        }
+
         // Клик раньше заезда — это новый заезд, а не отрицательный диапазон.
-        if (date < pickerStart) {
+        if (date.getTime() <= pickerStart.getTime()) {
             pickerStart = date;
             pickerEnd = null;
             pickerHover = null;
@@ -1062,7 +1070,7 @@
         pickerEnd = date;
         renderPicker();
 
-        // Оба конца выбраны — сразу применяем, как только календарь показал диапазон.
+        // Оба конца выбраны — применяем и закрываем.
         if (pickerOnApply) {
             var apply = pickerOnApply;
             var from = pickerStart;
@@ -1086,8 +1094,9 @@
         // кликом. Раньше при открытии из поля «выезд» оба конца уже стояли, и любой клик
         // начинал выбор заново — диапазон было не продлить.
         pickerStart = state.start;
-        pickerEnd = null;
+        pickerEnd = addDays(state.start, state.nights);
         pickerHover = null;
+        pickerPicking = false;
         pickerMonth = new Date(state.start.getFullYear(), state.start.getMonth(), 1);
 
         renderPicker();
