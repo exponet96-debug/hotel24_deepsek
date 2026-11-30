@@ -2042,6 +2042,16 @@ html[data-theme='dark'] .h24d-stars { color: #fbbf24; }
 }
 .h24d-target-pin svg { width: 1rem; height: 1rem; }
 
+/* Красная точка перед текстом — как в карточке лендинга. */
+.h24d-target-dot {
+    flex: 0 0 auto;
+    width: .5rem;
+    height: .5rem;
+    margin-top: .375rem;
+    border-radius: 50%;
+    background: #ef161e;
+}
+
 .h24d-target-text { min-width: 0; }
 
 html[data-theme='dark'] .h24d-target {

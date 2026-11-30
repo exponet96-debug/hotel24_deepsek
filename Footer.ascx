@@ -2018,11 +2018,8 @@
         if (distance) {
             var targetNode = make('p', 'h24d-target');
 
-            var pin = make('span', 'h24d-target-pin');
-            pin.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
-                'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
-            targetNode.appendChild(pin);
+            // Красная точка, а не булавка: так плашка совпадает с карточкой лендинга.
+            targetNode.appendChild(make('span', 'h24d-target-dot'));
 
             var targetText = make('span', 'h24d-target-text');
             targetText.textContent = distance;
