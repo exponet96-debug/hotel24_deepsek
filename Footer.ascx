@@ -440,14 +440,11 @@
             '<div class="h24d-viewer-bar">' +
                 '<span class="h24d-viewer-count"></span>' +
                 '<span class="h24d-viewer-title"></span>' +
-                '<div class="h24d-viewer-actions">' +
-                    '<button type="button" class="h24d-viewer-btn" data-act="zoom" aria-label="Масштаб 1:1" title="Масштаб 1:1">' +
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 14.5 4 20M4 20v-5M4 20h5"/><path d="M14.5 9.5 20 4M20 4v5M20 4h-5"/></svg>' +
-                    '</button>' +
-                    '<button type="button" class="h24d-viewer-btn" data-act="full" aria-label="На весь экран" title="На весь экран">' +
-                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>' +
-                    '</button>' +
-                '</div>' +
+                // Вместо масштаба и полноэкранного режима — просто закрыть: это единственное,
+                // что нужно от шапки просмотрщика.
+                '<button type="button" class="h24d-viewer-close" aria-label="Закрыть">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+                '</button>' +
             '</div>' +
             '<button type="button" class="h24d-viewer-arrow is-prev" aria-label="Предыдущее фото">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>' +
@@ -470,30 +467,8 @@
         viewer.querySelector('.is-prev').addEventListener('click', function () { viewerStep(-1); });
         viewer.querySelector('.is-next').addEventListener('click', function () { viewerStep(1); });
 
-        var zoomBtn = viewer.querySelector('[data-act="zoom"]');
-        zoomBtn.addEventListener('click', function () {
-            var zoomed = viewer.classList.toggle('is-zoomed');
-            zoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
-            zoomBtn.setAttribute('title', zoomed ? 'Обычный размер' : 'Увеличить');
-            zoomBtn.setAttribute('aria-label', zoomed ? 'Обычный размер' : 'Увеличить');
-        });
-
-        // Клик по самому снимку — тот же переключатель: привычнее, чем искать кнопку.
-        viewer.querySelector('.h24d-viewer-photo').addEventListener('click', function () {
-            viewer.classList.toggle('is-zoomed');
-        });
-
-        viewer.querySelector('[data-act="full"]').addEventListener('click', function () {
-            if (document.fullscreenElement) {
-                document.exitFullscreen();
-                return;
-            }
-            if (!viewer.requestFullscreen) { return; }
-
-            try {
-                var request = viewer.requestFullscreen();
-                if (request && request.catch) { request.catch(function () { }); }
-            } catch (e) { }
+        viewer.querySelector('.h24d-viewer-close').addEventListener('click', function () {
+            closeViewer();
         });
 
         document.addEventListener('keydown', function (event) {
@@ -573,15 +548,6 @@
         viewerIndex = (typeof index === 'number' && index >= 0 && index < urls.length) ? index : 0;
         viewerTitle = title || 'Фотографии';
 
-        // Каждый показ начинается с обычного масштаба и с подписями «Увеличить» на кнопке.
-        viewer.classList.remove('is-zoomed');
-        var zoomReset = viewer.querySelector('[data-act="zoom"]');
-        if (zoomReset) {
-            zoomReset.setAttribute('aria-pressed', 'false');
-            zoomReset.setAttribute('title', 'Увеличить');
-            zoomReset.setAttribute('aria-label', 'Увеличить');
-        }
-
         renderViewer();
 
         viewer.classList.add('is-open');
@@ -593,7 +559,7 @@
     function closeViewer() {
         if (!viewer) { return; }
 
-        viewer.classList.remove('is-open', 'is-zoomed');
+        viewer.classList.remove('is-open');
         document.documentElement.classList.remove('h24d-viewer-lock');
 
         if (document.fullscreenElement) { document.exitFullscreen(); }

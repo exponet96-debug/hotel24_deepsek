@@ -1225,6 +1225,29 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     cursor: pointer;
 }
 
+/* Крестик закрытия вместо кнопок масштаба и полного экрана. */
+.h24d-viewer-close {
+    position: absolute;
+    top: .875rem;
+    right: .875rem;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, .6);
+    border-radius: .375rem;
+    background: rgba(17, 24, 39, .3);
+    color: #fff;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease;
+}
+.h24d-viewer-close svg { width: 1.25rem; height: 1.25rem; }
+.h24d-viewer-close:hover { background: rgba(17, 24, 39, .65); border-color: #fff; }
+.h24d-viewer-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
 /* Полоса миниатюр внизу просмотрщика — как у партнёра. */
 .h24d-viewer-thumbs {
     position: absolute;
