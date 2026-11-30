@@ -1688,6 +1688,20 @@
             ' · ' + nightsText + ', ' + guestsText;
     }
 
+    // Знак «Яндекс Путешествия» для кнопки брони: красный кружок с «Я» и глобус.
+    // Рисуем сами, а не берём картинку со стороны: не зависим от чужих адресов, а масштаб
+    // задаётся кнопкой. Внешний вид — узнаваемый знак, не копия логотипа.
+    function travelLogoMark() {
+        return '<svg class="h24d-cta-logo" viewBox="0 0 44 24" fill="none" aria-hidden="true">' +
+            '<circle cx="11" cy="12" r="11" fill="#fc3f1d"/>' +
+            '<text x="11" y="17.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" ' +
+                'font-size="15" font-weight="700" fill="#ffffff">Я</text>' +
+            '<circle cx="30" cy="12" r="11" fill="#7b61ff"/>' +
+            '<path d="M22.2 6.6c2.2-1.7 5.1-.7 6.3 1.4.9 1.5-.2 3.3-2 3.5-2.7.3-4.3-1-5.1-2.7-.4-.8-.1-1.7.8-2.2Z" fill="#ffd400"/>' +
+            '<path d="M29 15.2c1.9-1 4.3-.2 5.1 1.7.5 1.2-.4 2.7-1.9 2.8-1.7.2-3.5-.9-4-2.5-.2-.7 0-1.5.8-2Z" fill="#ffd400"/>' +
+            '</svg>';
+    }
+
     function goToPartner(link, card) {
         if (!link) { return; }
 
@@ -2927,7 +2941,8 @@
             // Кнопка ведёт к партнёру на ВЫБРАННЫЕ даты и с выбранным числом гостей:
             // иначе человек видел там другие цены и был бы прав, что виноват сайт.
             cta.href = withStayDates(link.getAttribute('href'), searchOf(hotelIdOf(card)));
-            cta.innerHTML = '<span>Забронировать</span>' +
+            cta.setAttribute('title', 'Откроется Яндекс Путешествия — там бронирование');
+            cta.innerHTML = travelLogoMark() + '<span>Забронировать</span>' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
             foot.appendChild(cta);
         }

@@ -4330,6 +4330,13 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     transition: background .18s ease, box-shadow .18s ease;
 }
 .h24d-cta svg { flex: 0 0 auto; width: 1rem; height: 1rem; color: #111827; }
+
+/* Знак Яндекс Путешествий в кнопке: шире стрелки, поэтому размер задаётся отдельно. */
+.h24d-cta .h24d-cta-logo {
+    width: 2.5rem;
+    height: 1.375rem;
+    overflow: visible;
+}
 .h24d-cta:hover { background: #f3c500; }
 .h24d-cta:active { background: #e6b900; }
 .h24d-cta:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
