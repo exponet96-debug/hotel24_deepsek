@@ -1018,24 +1018,21 @@
 
         var row = make('div', 'h24d-search-row');
 
-        var checkin = make('button', 'h24d-field is-date');
-        checkin.type = 'button';
-        checkin.setAttribute('aria-label', 'Дата заезда');
-        checkin.innerHTML = '<span class="h24d-field-value">' + formatDayMonth(state.start) + '</span>' +
-            '<span class="h24d-field-icon" aria-hidden="true">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
-            '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>';
-        row.appendChild(checkin);
+        // Одно поле на весь диапазон: «7 декабря — 24 декабря». Так это и есть рендж-пикер:
+        // один контрол, внутри которого выбираются оба конца.
+        var rangeField = make('button', 'h24d-field is-range');
+        rangeField.type = 'button';
+        rangeField.setAttribute('aria-label', 'Даты проживания');
 
-        var checkout = make('button', 'h24d-field is-date');
-        checkout.type = 'button';
-        checkout.setAttribute('aria-label', 'Дата выезда');
-        var checkoutDate = addDays(state.start, state.nights);
-        checkout.innerHTML = '<span class="h24d-field-value">' + formatDayMonth(checkoutDate) + '</span>' +
+        var rangeStart = state.start;
+        var rangeEnd = addDays(state.start, state.nights);
+
+        rangeField.innerHTML = '<span class="h24d-field-value">' +
+            formatDayMonth(rangeStart) + ' — ' + formatDayMonth(rangeEnd) + '</span>' +
             '<span class="h24d-field-icon" aria-hidden="true">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
             '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>';
-        row.appendChild(checkout);
+        row.appendChild(rangeField);
 
         var guests = make('select', 'h24d-field is-guests');
         guests.setAttribute('aria-label', 'Гости');
@@ -1082,12 +1079,9 @@
             if (currentCard === card) { open(card); }
         };
 
-        // Календарь возвращает готовый диапазон — поля перерисуются вместе с панелью.
-        checkin.addEventListener('click', function () {
-            openPicker(card, 'checkin', applyRange);
-        });
-        checkout.addEventListener('click', function () {
-            openPicker(card, 'checkout', applyRange);
+        // Календарь открывается из единого поля диапазона и возвращает готовые даты.
+        rangeField.addEventListener('click', function () {
+            openPicker(card, 'range', applyRange);
         });
 
         go.addEventListener('click', function () {

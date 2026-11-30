@@ -5735,7 +5735,8 @@ html[data-theme='dark'] .h24d-search-go { background: #26303c; color: #e6eaef; }
 html[data-theme='dark'] .h24d-search-go:hover { background: #303b49; }
 
 /* Кнопка-поле с датой: текст слева, иконка календаря справа. */
-.h24d-field.is-date {
+.h24d-field.is-date,
+.h24d-field.is-range {
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
@@ -5744,6 +5745,9 @@ html[data-theme='dark'] .h24d-search-go:hover { background: #303b49; }
     cursor: pointer;
     text-align: left;
 }
+
+/* Поле диапазона шире: в нём две даты через тире. */
+.h24d-field.is-range { flex: 1 1 15rem; }
 
 .h24d-field-value { min-width: 0; }
 
