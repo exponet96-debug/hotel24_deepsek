@@ -1126,6 +1126,10 @@
             roomsCache[id] = undefined;
             priceCache[id] = undefined;
 
+            // Старая очередь цен могла ещё идти: без сброса флага новая не запустилась бы,
+            // и полоса соседних дат осталась бы с прежними числами.
+            priceQueue[id] = false;
+
             if (currentCard === card) { open(card); }
         };
 
@@ -1208,9 +1212,11 @@
                     fallbackNote[id] = false;
                     fallbackDone[id] = false;
 
-                    // Цены и номера зависят от дат — оба кэша сбрасываем.
+                    // Цены и номера зависят от дат — оба кэша сбрасываем и разрешаем новой
+                    // очереди цен стартовать сразу.
                     roomsCache[id] = undefined;
                     priceCache[id] = undefined;
+                    priceQueue[id] = false;
 
                     if (currentCard === card) { open(card); }
                 });
@@ -1946,10 +1952,19 @@
         heading.textContent = 'Номера и цены';
         block.appendChild(heading);
 
+        // Подпись считаем от выбранных дат и гостей, а не «1 взрослого, 1 ночь»: после
+        // выбора нового диапазона старая подпись врала.
+        var state = searchOf(hotelIdOf(card));
+        var guestsText = state.adults + ' ' + (state.adults === 1 ? 'взрослого' : 'взрослых');
+        var nightsText = state.nights + ' ' +
+            (state.nights === 1 ? 'ночь' : (state.nights < 5 ? 'ночи' : 'ночей'));
+
         var note = make('p', 'h24d-rooms-note');
         note.textContent = available.length + ' ' +
             (available.length === 1 ? 'номер' : (available.length < 5 ? 'номера' : 'номеров')) +
-            ' на 1 взрослого, 1 ночь. Цены — по данным партнёра.';
+            ' на ' + guestsText + ', ' + nightsText +
+            ' · ' + formatDayMonth(state.start) + ' — ' + formatDayMonth(addDays(state.start, state.nights)) +
+            '. Цены — по данным партнёра.';
         block.appendChild(note);
 
         for (var r = 0; r < available.length; r++) {
