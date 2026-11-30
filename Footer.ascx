@@ -1803,6 +1803,17 @@
                text.indexOf('все включено') >= 0;
     }
 
+    // Мобильное устройство (палец, а не мышь). Нужно, чтобы выбирать адрес перехода:
+    // на телефоне партнёрский редиректор уводит в приложение, а нам нужна веб-версия.
+    function isTouchDevice() {
+        try {
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) { return true; }
+        } catch (e) { }
+
+        return ('ontouchstart' in window) &&
+            /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    }
+
     // ---- Удобства ----------------------------------------------------------
     // Сетка «иконка + подпись», как в образце владельца. Отдельного набора иконок от
     // партнёра нет, поэтому вид значка выбираем по ключевому слову в названии удобства,
@@ -2249,6 +2260,10 @@
 
         var block = make('section', 'h24d-rooms');
 
+        // Веб-адрес отеля с выбранными датами — запасной и основной путь для телефона.
+        var webStayUrl = withStayDates(
+            link ? link.getAttribute('href') : '', searchOf(hotelIdOf(card)));
+
         var heading = make('h3', 'h24d-rooms-title');
         heading.textContent = 'Номера и цены';
         block.appendChild(heading);
@@ -2381,19 +2396,29 @@
                     rate.appendChild(conditionsNode);
                 }
 
-                // Кнопка «Выбрать»: ведёт на бронирование именно этого тарифа.
-                if (offer.booking_url) {
+                // Кнопка «Выбрать».
+                //
+                // На компьютере ведёт на бронирование именно этого тарифа (booking_url):
+                // там приложение не открывается, а человек попадает сразу в нужный номер.
+                // На телефоне booking_url — это редиректор Яндекса, который по User-Agent
+                // уводит в приложение Travel; выключить это с нашей стороны нельзя. Поэтому
+                // на телефоне ведём на ВЕБ-страницу отеля с выбранными датами.
+                var offerTarget = (!isTouchDevice() && offer.booking_url)
+                    ? offer.booking_url
+                    : webStayUrl;
+
+                if (offerTarget) {
                     var bookBtn = make('button', 'h24d-rate-book');
                     bookBtn.type = 'button';
                     bookBtn.textContent = 'Выбрать';
                     bookBtn.setAttribute('aria-label',
                         'Выбрать тариф ' + (formatMoney(offer.price) || '') + (mealName ? ', ' + mealName : ''));
 
-                    (function (bookingUrl) {
+                    (function (target) {
                         bookBtn.addEventListener('click', function () {
-                            goBooking(bookingUrl);
+                            goBooking(target);
                         });
-                    })(offer.booking_url);
+                    })(offerTarget);
 
                     rate.appendChild(bookBtn);
                 }
