@@ -1503,6 +1503,35 @@
             Dim russianNoReferer As Boolean = Not ownerBypass AndAlso _
                 IsRussianLanguageWithoutReferer(clientIp)
 
+            ' ---- Заслонка: переход с нашей главной без русского языка из-за границы ----
+            '
+            ' Правило владельца: в Accept-Language нет ru, Referer — наша главная, адрес не
+            ' из России → капча на любой странице.
+            '
+            ' Признак косвенный (Referer подставляется одной строкой), поэтому ответ — не
+            ' 403, а проверка: живой человек пройдёт её один раз и получит cookie на сутки,
+            ' автомат не пройдёт. Российских посетителей правило не касается вовсе: там
+            ' Referer с главной — обычное дело.
+            '
+            ' Стоит ДО отказов 403 (в том числе до отказа страницам гостиниц с Referer
+            ' нашей главной) и работает при выключенном общем выключателе — третий параметр
+            ' RespondChallenge для этого и добавлен.
+            '
+            ' Не трогаем: подтверждённых роботов, прошедших проверку (cookie), POST и
+            ' запросы данных — заслонка отдаёт разметку и подменила бы ответ ручки.
+            If Not russianNoReferer AndAlso _
+               String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+               Not LanguageHeaderHasRussian() AndAlso _
+               RefererIsOwnHome() AndAlso _
+               IsRefererTrapPath(path) AndAlso _
+               AcceptsHtml() AndAlso _
+               Not IsCrawlerBypassAgent() AndAlso _
+               Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
+               Not IsRussiaCountry(clientIp) Then
+                RespondChallenge(clientIp, False, True)
+                Exit Sub
+            End If
+
             ' Сети, закрытые на всём сайте (BlockedIpPrefixes). Проверка стоит первой из
             ' всех: она не ходит ни в базу, ни в DNS — это сравнение строк, и дальше
             ' тянуть такой запрос по цепочке ограничителей незачем.
@@ -3418,6 +3447,21 @@
         End Try
 
         Return False
+    End Function
+
+    ''' <summary>
+    ''' Российский ли адрес. Отдельная функция, потому что страну спрашивают в нескольких
+    ''' правилах до того места, где она считается «для всех»: кэш общий, поэтому второе
+    ''' обращение к базе не стоит ничего.
+    ''' </summary>
+    Function IsRussiaCountry(clientIp As String) As Boolean
+        Dim country As String = GetCountryCached(clientIp)
+
+        If String.IsNullOrEmpty(country) Then
+            Return False
+        End If
+
+        Return String.Equals(country.Trim(), RussiaCountryCode, StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
