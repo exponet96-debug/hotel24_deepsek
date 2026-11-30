@@ -765,6 +765,7 @@
     var pickerMonth = null;
     var pickerStart = null;
     var pickerEnd = null;
+    var pickerHover = null;
     var pickerCard = null;
     var pickerOnApply = null;
     var dayPriceCache = {};
@@ -975,40 +976,94 @@
             }
             cell.appendChild(priceNode);
 
-            (function (dayDate, node) {
-                node.addEventListener('click', function () {
-                    pickDay(dayDate);
-                });
-            })(date, cell);
+            // Запоминаем дату на самом элементе: подсветка диапазона переключает классы
+            // без перерисовки всей сетки.
+            cell.__date = date;
+
+            (function (node) {
+                node.addEventListener('click', function () { pickDay(node.__date); });
+                node.addEventListener('mouseenter', function () { setPickerHover(node.__date); });
+            })(cell);
 
             grid.appendChild(cell);
         }
 
-        // Итог: сколько ночей и какая сумма известных цен.
+        paintRange();
+    }
+
+    // Подсветка диапазона: концы — жёлтым кругом, дни между — светлой заливкой.
+    // Пока выезд не выбран, второй конец подсказывается наведением, как в рендж-пикерах.
+    function paintRange() {
+        if (!picker || !pickerStart) { return; }
+
+        var hoverEnd = null;
+        if (!pickerEnd && pickerHover && pickerHover > pickerStart) { hoverEnd = pickerHover; }
+        var rangeEnd = pickerEnd || hoverEnd;
+
+        var cells = picker.querySelectorAll('.h24d-dp-day');
+        for (var i = 0; i < cells.length; i++) {
+            var date = cells[i].__date;
+            if (!date) { continue; }
+
+            cells[i].classList.toggle('is-edge', sameDay(date, pickerStart) || sameDay(date, rangeEnd));
+            cells[i].classList.toggle('is-range',
+                !!(pickerStart && rangeEnd && date > pickerStart && date < rangeEnd));
+        }
+
         var summary = picker.querySelector('.h24d-dp-summary');
         if (!pickerStart) {
             summary.textContent = 'Выберите дату заезда';
-        } else if (!pickerEnd) {
-            summary.textContent = formatDayMonth(pickerStart) + ' — выберите выезд';
-        } else {
-            var nights = Math.round((pickerEnd.getTime() - pickerStart.getTime()) / 86400000);
-            summary.textContent = formatDayMonth(pickerStart) + ' — ' + formatDayMonth(pickerEnd) +
-                ' · ' + nights + ' ' + (nights === 1 ? 'ночь' : (nights < 5 ? 'ночи' : 'ночей'));
+            return;
         }
+
+        if (!rangeEnd) {
+            summary.textContent = formatDayMonth(pickerStart) + ' — выберите выезд';
+            return;
+        }
+
+        var nights = Math.round((rangeEnd.getTime() - pickerStart.getTime()) / 86400000);
+        summary.textContent = formatDayMonth(pickerStart) + ' — ' + formatDayMonth(rangeEnd) +
+            ' · ' + nights + ' ' + (nights === 1 ? 'ночь' : (nights < 5 ? 'ночи' : 'ночей'));
+    }
+
+    function setPickerHover(date) {
+        // Подсказка нужна только пока не выбран выезд.
+        if (!pickerStart || pickerEnd) { return; }
+        if (sameDay(pickerHover, date)) { return; }
+
+        pickerHover = date;
+        paintRange();
     }
 
     function pickDay(date) {
-        if (!pickerStart || (pickerStart && pickerEnd) || date <= pickerStart) {
+        if (!date) { return; }
+
+        // Заезд ещё не выбран, диапазон уже завершён или кликнули по самому заезду —
+        // начинаем выбор заново с этого дня.
+        if (!pickerStart || pickerEnd || sameDay(date, pickerStart)) {
+            if (sameDay(date, pickerStart) && !pickerEnd) { return; }
+
             pickerStart = date;
             pickerEnd = null;
-        } else {
-            pickerEnd = date;
+            pickerHover = null;
+            renderPicker();
+            return;
         }
 
+        // Клик раньше заезда — это новый заезд, а не отрицательный диапазон.
+        if (date < pickerStart) {
+            pickerStart = date;
+            pickerEnd = null;
+            pickerHover = null;
+            renderPicker();
+            return;
+        }
+
+        pickerEnd = date;
         renderPicker();
 
         // Оба конца выбраны — сразу применяем, как только календарь показал диапазон.
-        if (pickerStart && pickerEnd && pickerOnApply) {
+        if (pickerOnApply) {
             var apply = pickerOnApply;
             var from = pickerStart;
             var to = pickerEnd;
@@ -1026,10 +1081,14 @@
         pickerOnApply = onApply;
 
         var state = searchOf(hotelIdOf(card));
+
+        // Всегда открываем как рендж-пикер: выбран текущий заезд, выезд выбирается вторым
+        // кликом. Раньше при открытии из поля «выезд» оба конца уже стояли, и любой клик
+        // начинал выбор заново — диапазон было не продлить.
         pickerStart = state.start;
-        pickerEnd = which === 'checkout' ? addDays(state.start, state.nights) : null;
-        pickerMonth = new Date((pickerStart || todayDate()).getFullYear(),
-                               (pickerStart || todayDate()).getMonth(), 1);
+        pickerEnd = null;
+        pickerHover = null;
+        pickerMonth = new Date(state.start.getFullYear(), state.start.getMonth(), 1);
 
         renderPicker();
 
