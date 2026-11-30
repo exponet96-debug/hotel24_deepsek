@@ -5734,4 +5734,227 @@ html[data-theme='dark'] .h24d-field {
 html[data-theme='dark'] .h24d-search-go { background: #26303c; color: #e6eaef; }
 html[data-theme='dark'] .h24d-search-go:hover { background: #303b49; }
 
+/* Кнопка-поле с датой: текст слева, иконка календаря справа. */
+.h24d-field.is-date {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    flex: 1 1 8.5rem;
+    cursor: pointer;
+    text-align: left;
+}
+
+.h24d-field-value { min-width: 0; }
+
+.h24d-field-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: #94a3b8;
+}
+.h24d-field-icon svg { width: 1.125rem; height: 1.125rem; }
+
+/* ---- Дата-пикер ----------------------------------------------------------
+   Панель по центру экрана: слева список месяцев, справа сетка с ценой под каждым днём.
+   Выходные красным, выбранные концы диапазона — жёлтый круг, дни между ними — светлая
+   заливка. Прошлое недоступно. */
+
+.h24d-dp {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(15, 23, 42, .45);
+}
+.h24d-dp.is-open { display: flex; }
+
+.h24d-dp-panel {
+    display: flex;
+    width: min(52rem, 100%);
+    max-height: min(38rem, 92vh);
+    overflow: hidden;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+}
+
+.h24d-dp-months {
+    flex: 0 0 11rem;
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    padding: .75rem .5rem;
+    overflow-y: auto;
+    background: #f6f8fb;
+    border-right: 1px solid #e8edf3;
+}
+
+.h24d-dp-month {
+    padding: .5rem .625rem;
+    border: 0;
+    border-left: 3px solid transparent;
+    background: none;
+    color: #64748b;
+    font-family: inherit;
+    font-size: .875rem;
+    text-align: left;
+    cursor: pointer;
+    border-radius: .375rem;
+}
+.h24d-dp-month:hover { background: #eef2f7; }
+.h24d-dp-month.is-active {
+    border-left-color: #111827;
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.h24d-dp-main {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: .75rem 1rem 1rem;
+}
+
+.h24d-dp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.h24d-dp-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.h24d-dp-nav {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f4f8;
+    color: #334155;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.h24d-dp-nav:hover { background: #e4e9f0; }
+
+.h24d-dp-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .25rem;
+    margin-bottom: .25rem;
+    font-size: .75rem;
+    color: #64748b;
+    text-align: center;
+}
+.h24d-dp-week span:nth-child(6),
+.h24d-dp-week span:nth-child(7) { color: #e11d48; }
+
+.h24d-dp-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .25rem;
+    overflow-y: auto;
+}
+
+.h24d-dp-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .0625rem;
+    min-height: 3rem;
+    padding: .25rem .125rem;
+    border: 0;
+    border-radius: .5rem;
+    background: none;
+    color: #1e293b;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+.h24d-dp-day:hover:not(:disabled) { background: #eef2f7; }
+.h24d-dp-day.is-weekend .h24d-dp-number { color: #e11d48; }
+.h24d-dp-day.is-past { color: #cbd5e1; cursor: default; }
+.h24d-dp-day.is-past .h24d-dp-number { color: #cbd5e1; }
+.h24d-dp-day.is-range { background: #fef6d3; }
+.h24d-dp-day.is-edge { background: #fed42b; }
+.h24d-dp-day.is-edge .h24d-dp-number { font-weight: 700; }
+
+.h24d-dp-number { font-size: .9375rem; line-height: 1.1; }
+.h24d-dp-price { font-size: .6875rem; color: #64748b; }
+.h24d-dp-day.is-edge .h24d-dp-price { color: #1f2937; }
+
+.h24d-dp-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid #e8edf3;
+}
+
+.h24d-dp-summary {
+    font-size: .875rem;
+    color: #334155;
+}
+
+.h24d-dp-close {
+    padding: .5rem 1rem;
+    border: 0;
+    border-radius: .625rem;
+    background: #fed42b;
+    color: #111827;
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.h24d-dp-close:hover { background: #f3c500; }
+
+html.h24d-dp-lock,
+html.h24d-dp-lock body { overflow: hidden; }
+
+@media (max-width: 720px) {
+    .h24d-dp-panel { flex-direction: column; }
+    .h24d-dp-months {
+        flex: 0 0 auto;
+        flex-direction: row;
+        overflow-x: auto;
+        border-right: 0;
+        border-bottom: 1px solid #e8edf3;
+    }
+    .h24d-dp-month { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
+    .h24d-dp-month.is-active { border-left: 0; border-bottom-color: #111827; }
+}
+
+html[data-theme='dark'] .h24d-dp-panel { background: #151b23; }
+html[data-theme='dark'] .h24d-dp-months { background: #12171d; border-right-color: #26313c; }
+html[data-theme='dark'] .h24d-dp-month { color: #93a1b1; }
+html[data-theme='dark'] .h24d-dp-month:hover { background: #1e2733; }
+html[data-theme='dark'] .h24d-dp-month.is-active { color: #f2f5f9; border-left-color: #f2f5f9; }
+html[data-theme='dark'] .h24d-dp-title { color: #f2f5f9; }
+html[data-theme='dark'] .h24d-dp-nav { background: #1e2733; color: #c2cedb; }
+html[data-theme='dark'] .h24d-dp-day { color: #dbe2ea; }
+html[data-theme='dark'] .h24d-dp-day:hover:not(:disabled) { background: #1e2733; }
+html[data-theme='dark'] .h24d-dp-day.is-range { background: #3a3218; }
+html[data-theme='dark'] .h24d-dp-day.is-past,
+html[data-theme='dark'] .h24d-dp-day.is-past .h24d-dp-number { color: #4a5766; }
+html[data-theme='dark'] .h24d-dp-price { color: #93a1b1; }
+html[data-theme='dark'] .h24d-dp-foot { border-top-color: #26313c; }
+html[data-theme='dark'] .h24d-dp-summary { color: #c2cedb; }
+
 /* h24-card-compact — конец блока. */

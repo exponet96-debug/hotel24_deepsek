@@ -638,9 +638,313 @@
         if (target) { target.textContent = priceTextFor(hotelId, index); }
     }
 
-    // ---- Блок «Даты и гости» ------------------------------------------------
+    // ---- Дата-пикер с календарём -------------------------------------------
+    // Свой календарь вместо нативного: слева список месяцев, справа сетка с ценой под
+    // каждым днём, выбранный диапазон подсвечен, выходные красным. Цены по дням тянем
+    // лениво — не больше 12 запросов на открытие месяца (прокси кэширует ответы 30 минут,
+    // а лимит ручки 60 запросов в минуту на адрес).
+    var MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+                      'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+    var MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+                           'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+    var WEEKDAYS_MON = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+
+    var picker = null;
+    var pickerMonth = null;
+    var pickerStart = null;
+    var pickerEnd = null;
+    var pickerCard = null;
+    var pickerOnApply = null;
+    var dayPriceCache = {};
+
+    function formatDayMonth(date) {
+        return date.getDate() + ' ' + MONTHS_GENITIVE[date.getMonth()];
+    }
+
+    function sameDay(a, b) {
+        return a && b &&
+            a.getFullYear() === b.getFullYear() &&
+            a.getMonth() === b.getMonth() &&
+            a.getDate() === b.getDate();
+    }
+
+    function dayKey(date) {
+        return isoFromDate(date);
+    }
+
+    function dayPriceMap(hotelId) {
+        return dayPriceCache[hotelId] || (dayPriceCache[hotelId] = {});
+    }
+
+    function dayOfferUrl(hotelId, date) {
+        var query = 'hotel_id=' + encodeURIComponent(hotelId) +
+                    '&checkin_date=' + isoFromDate(date) +
+                    '&checkout_date=' + isoFromDate(addDays(date, 1)) +
+                    '&adults=' + searchOf(hotelId).adults;
+
+        return '/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
+               '&query=' + encodeURIComponent(query);
+    }
+
+    // Цены за день. Последовательно и не больше двенадцати за одно открытие месяца:
+    // остальные подхватятся при следующем открытии или прокрутке месяцев.
+    function loadDayPrices(hotelId, month, done) {
+        var cache = dayPriceMap(hotelId);
+        var today = todayDate();
+        var pending = [];
+        var daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+
+        for (var d = 1; d <= daysInMonth; d++) {
+            var date = new Date(month.getFullYear(), month.getMonth(), d);
+            if (date < today) { continue; }
+            if (cache[dayKey(date)] !== undefined) { continue; }
+            pending.push(date);
+            if (pending.length >= 12) { break; }
+        }
+        if (!pending.length) { return; }
+
+        var step = function () {
+            if (!pending.length) { return; }
+
+            var date = pending.shift();
+            var key = dayKey(date);
+            cache[key] = 'loading';
+
+            getJson(dayOfferUrl(hotelId, date), 9000)
+                .then(function (data) {
+                    cache[key] = minOfferPrice(data && data.rooms);
+                    if (done) { done(); }
+                    step();
+                })
+                .catch(function () {
+                    cache[key] = null;
+                    if (done) { done(); }
+                    step();
+                });
+        };
+
+        step();
+    }
+
+    function buildPicker() {
+        if (picker) { return picker; }
+
+        picker = document.createElement('div');
+        picker.className = 'h24d-dp';
+        picker.innerHTML =
+            '<div class="h24d-dp-panel" role="dialog" aria-modal="false" aria-label="Выбор дат">' +
+                '<div class="h24d-dp-months"></div>' +
+                '<div class="h24d-dp-main">' +
+                    '<div class="h24d-dp-head">' +
+                        '<button type="button" class="h24d-dp-nav is-prev" aria-label="Предыдущий месяц">‹</button>' +
+                        '<span class="h24d-dp-title"></span>' +
+                        '<button type="button" class="h24d-dp-nav is-next" aria-label="Следующий месяц">›</button>' +
+                    '</div>' +
+                    '<div class="h24d-dp-week">' +
+                        WEEKDAYS_MON.map(function (name) {
+                            return '<span>' + name + '</span>';
+                        }).join('') +
+                    '</div>' +
+                    '<div class="h24d-dp-grid"></div>' +
+                    '<div class="h24d-dp-foot">' +
+                        '<span class="h24d-dp-summary"></span>' +
+                        '<button type="button" class="h24d-dp-close">Закрыть</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        document.body.appendChild(picker);
+
+        picker.addEventListener('click', function (event) {
+            if (event.target === picker) { closePicker(); }
+        });
+
+        picker.querySelector('.h24d-dp-nav.is-prev').addEventListener('click', function () {
+            shiftPickerMonth(-1);
+        });
+        picker.querySelector('.h24d-dp-nav.is-next').addEventListener('click', function () {
+            shiftPickerMonth(1);
+        });
+        picker.querySelector('.h24d-dp-close').addEventListener('click', function () {
+            closePicker();
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (!picker || !picker.classList.contains('is-open')) { return; }
+            if (event.key === 'Escape') { closePicker(); }
+        });
+
+        return picker;
+    }
+
+    function shiftPickerMonth(delta) {
+        pickerMonth = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth() + delta, 1);
+        renderPicker();
+    }
+
+    function renderPicker() {
+        if (!picker || !pickerMonth) { return; }
+
+        var hotelId = hotelIdOf(pickerCard);
+        var cache = dayPriceMap(hotelId);
+        var today = todayDate();
+
+        // Список месяцев: от прошлого до +17, текущий выделен.
+        var monthsBox = picker.querySelector('.h24d-dp-months');
+        monthsBox.innerHTML = '';
+
+        var base = new Date(today.getFullYear(), today.getMonth(), 1);
+        for (var m = -1; m <= 17; m++) {
+            var monthDate = new Date(base.getFullYear(), base.getMonth() + m, 1);
+            var monthBtn = document.createElement('button');
+            monthBtn.type = 'button';
+            monthBtn.className = 'h24d-dp-month' +
+                (monthDate.getMonth() === pickerMonth.getMonth() && monthDate.getFullYear() === pickerMonth.getFullYear()
+                    ? ' is-active' : '');
+            monthBtn.textContent = MONTHS_NOM[monthDate.getMonth()] +
+                (monthDate.getFullYear() !== today.getFullYear() ? ' ' + monthDate.getFullYear() : '');
+
+            (function (target) {
+                monthBtn.addEventListener('click', function () {
+                    pickerMonth = target;
+                    renderPicker();
+                });
+            })(monthDate);
+
+            monthsBox.appendChild(monthBtn);
+        }
+
+        picker.querySelector('.h24d-dp-title').textContent =
+            MONTHS_NOM[pickerMonth.getMonth()] + ' ' + pickerMonth.getFullYear();
+
+        // Сетка: первая ячейка — понедельник недели, в которую попало 1-е число.
+        var grid = picker.querySelector('.h24d-dp-grid');
+        grid.innerHTML = '';
+
+        var first = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth(), 1);
+        var shift = (first.getDay() + 6) % 7;   // 0 = понедельник
+
+        for (var i = 0; i < shift; i++) {
+            grid.appendChild(document.createElement('span'));
+        }
+
+        var daysInMonth = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth() + 1, 0).getDate();
+
+        for (var d = 1; d <= daysInMonth; d++) {
+            var date = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth(), d);
+            var isPast = date < today;
+            var isWeekend = date.getDay() === 0 || date.getDay() === 6;
+            var price = cache[dayKey(date)];
+
+            var cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'h24d-dp-day' +
+                (isPast ? ' is-past' : '') +
+                (isWeekend ? ' is-weekend' : '') +
+                (sameDay(date, pickerStart) || sameDay(date, pickerEnd) ? ' is-edge' : '') +
+                (pickerStart && pickerEnd && date > pickerStart && date < pickerEnd ? ' is-range' : '');
+            cell.disabled = isPast;
+
+            var number = document.createElement('span');
+            number.className = 'h24d-dp-number';
+            number.textContent = String(d);
+            cell.appendChild(number);
+
+            var priceNode = document.createElement('span');
+            priceNode.className = 'h24d-dp-price';
+            if (isPast) {
+                priceNode.textContent = '';
+            } else if (price === 'loading') {
+                priceNode.textContent = '…';
+            } else if (price && price.value) {
+                priceNode.textContent = Math.round(price.value) + ' ₽';
+            } else {
+                priceNode.textContent = '';
+            }
+            cell.appendChild(priceNode);
+
+            (function (dayDate, node) {
+                node.addEventListener('click', function () {
+                    pickDay(dayDate);
+                });
+            })(date, cell);
+
+            grid.appendChild(cell);
+        }
+
+        // Итог: сколько ночей и какая сумма известных цен.
+        var summary = picker.querySelector('.h24d-dp-summary');
+        if (!pickerStart) {
+            summary.textContent = 'Выберите дату заезда';
+        } else if (!pickerEnd) {
+            summary.textContent = formatDayMonth(pickerStart) + ' — выберите выезд';
+        } else {
+            var nights = Math.round((pickerEnd.getTime() - pickerStart.getTime()) / 86400000);
+            summary.textContent = formatDayMonth(pickerStart) + ' — ' + formatDayMonth(pickerEnd) +
+                ' · ' + nights + ' ' + (nights === 1 ? 'ночь' : (nights < 5 ? 'ночи' : 'ночей'));
+        }
+    }
+
+    function pickDay(date) {
+        if (!pickerStart || (pickerStart && pickerEnd) || date <= pickerStart) {
+            pickerStart = date;
+            pickerEnd = null;
+        } else {
+            pickerEnd = date;
+        }
+
+        renderPicker();
+
+        // Оба конца выбраны — сразу применяем, как только календарь показал диапазон.
+        if (pickerStart && pickerEnd && pickerOnApply) {
+            var apply = pickerOnApply;
+            var from = pickerStart;
+            var to = pickerEnd;
+            window.setTimeout(function () {
+                apply(from, to);
+                closePicker();
+            }, 120);
+        }
+    }
+
+    function openPicker(card, which, onApply) {
+        buildPicker();
+
+        pickerCard = card;
+        pickerOnApply = onApply;
+
+        var state = searchOf(hotelIdOf(card));
+        pickerStart = state.start;
+        pickerEnd = which === 'checkout' ? addDays(state.start, state.nights) : null;
+        pickerMonth = new Date((pickerStart || todayDate()).getFullYear(),
+                               (pickerStart || todayDate()).getMonth(), 1);
+
+        renderPicker();
+
+        picker.classList.add('is-open');
+        document.documentElement.classList.add('h24d-dp-lock');
+
+        // Цены — после показа: сначала человек видит календарь, потом подставляются числа.
+        loadDayPrices(hotelIdOf(card), pickerMonth, function () {
+            if (picker && picker.classList.contains('is-open')) { renderPicker(); }
+        });
+    }
+
+    function closePicker() {
+        if (!picker) { return; }
+
+        picker.classList.remove('is-open');
+        document.documentElement.classList.remove('h24d-dp-lock');
+    }
+
+
     // Поля дат и числа гостей плюс кнопка «Найти». По нажатию пересчитываются и цены
     // на соседние даты, и номера: оба кэша сбрасываются, панель перерисовывается.
+    // ---- Блок «Даты и гости» ------------------------------------------------
+    // Поля-кнопки с датами открывают свой календарь (buildPicker), число гостей — список.
+    // «Найти» пересчитывает и цены, и номера.
     function buildSearchForm(card) {
         var id = hotelIdOf(card);
         if (!id) { return null; }
@@ -655,16 +959,23 @@
 
         var row = make('div', 'h24d-search-row');
 
-        var checkin = make('input', 'h24d-field is-date');
-        checkin.type = 'date';
-        checkin.value = isoFromDate(state.start);
+        var checkin = make('button', 'h24d-field is-date');
+        checkin.type = 'button';
         checkin.setAttribute('aria-label', 'Дата заезда');
+        checkin.innerHTML = '<span class="h24d-field-value">' + formatDayMonth(state.start) + '</span>' +
+            '<span class="h24d-field-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>';
         row.appendChild(checkin);
 
-        var checkout = make('input', 'h24d-field is-date');
-        checkout.type = 'date';
-        checkout.value = isoFromDate(addDays(state.start, state.nights));
+        var checkout = make('button', 'h24d-field is-date');
+        checkout.type = 'button';
         checkout.setAttribute('aria-label', 'Дата выезда');
+        var checkoutDate = addDays(state.start, state.nights);
+        checkout.innerHTML = '<span class="h24d-field-value">' + formatDayMonth(checkoutDate) + '</span>' +
+            '<span class="h24d-field-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>';
         row.appendChild(checkout);
 
         var guests = make('select', 'h24d-field is-guests');
@@ -687,15 +998,10 @@
 
         block.appendChild(row);
 
-        go.addEventListener('click', function () {
-            var from = parseIsoDay(checkin.value);
-            if (!from) { return; }
-
-            var to = parseIsoDay(checkout.value);
+        // Общая точка применения: и календарь, и кнопка «Найти» идут через неё.
+        var applyRange = function (from, to) {
             var nights = 1;
-            if (to && to > from) {
-                nights = Math.round((to.getTime() - from.getTime()) / 86400000);
-            }
+            if (to && to > from) { nights = Math.round((to.getTime() - from.getTime()) / 86400000); }
 
             searchState[id] = {
                 start: from,
@@ -711,6 +1017,19 @@
             priceCache[id] = undefined;
 
             if (currentCard === card) { open(card); }
+        };
+
+        // Календарь возвращает готовый диапазон — поля перерисуются вместе с панелью.
+        checkin.addEventListener('click', function () {
+            openPicker(card, 'checkin', applyRange);
+        });
+        checkout.addEventListener('click', function () {
+            openPicker(card, 'checkout', applyRange);
+        });
+
+        go.addEventListener('click', function () {
+            var current = searchOf(id);
+            applyRange(current.start, addDays(current.start, current.nights));
         });
 
         return block;
