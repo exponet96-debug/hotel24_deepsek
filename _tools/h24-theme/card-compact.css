@@ -756,17 +756,22 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: .375rem;
-    padding: .75rem 1rem;
-    border-radius: .625rem;
-    background: #2b8fd8;
-    color: #fff;
-    font-size: .875rem;
+    gap: .5rem;
+
+    /* Жёлтая «пилюля» с чёрным текстом — как в образце владельца. */
+    padding: .875rem 1.25rem;
+    border-radius: 999px;
+    background: #fed42b;
+    color: #111827;
+    font-size: .9375rem;
     font-weight: 700;
     text-decoration: none;
+    transition: background .18s ease, box-shadow .18s ease;
 }
-.h24d-cta svg { flex: 0 0 auto; width: 1rem; height: 1rem; }
-.h24d-cta:hover { background: #2276b4; }
+.h24d-cta svg { flex: 0 0 auto; width: 1rem; height: 1rem; color: #111827; }
+.h24d-cta:hover { background: #f3c500; }
+.h24d-cta:active { background: #e6b900; }
+.h24d-cta:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
 
 /* ---- Тёмная тема ---- */
 
