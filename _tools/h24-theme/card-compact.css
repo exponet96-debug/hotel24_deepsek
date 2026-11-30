@@ -1768,4 +1768,27 @@ html[data-theme='dark'] .h24d-room .h24d-rate:first-of-type .h24d-rate-price { c
 html[data-theme='dark'] .h24d-rate-note { color: #9aa9b8; }
 html[data-theme='dark'] .h24d-rooms--loading .h24d-room { border-color: #24303c; }
 
+/* Условия тарифа: питание и отмена. Питание, если оно включено, — зелёным: это то,
+   ради чего часто и выбирают тариф. «Без питания» остаётся нейтральным. */
+.h24d-rate-note {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0;
+}
+
+.h24d-rate-refund::before {
+    content: '·';
+    margin: 0 .375rem;
+    color: #b6c0cc;
+}
+
+.h24d-rate-meal.is-included {
+    color: #15803d;
+    font-weight: 600;
+}
+
+html[data-theme='dark'] .h24d-rate-meal.is-included { color: #4ade80; }
+html[data-theme='dark'] .h24d-rate-refund::before { color: #4a5766; }
+
 /* h24-card-compact — конец блока. */

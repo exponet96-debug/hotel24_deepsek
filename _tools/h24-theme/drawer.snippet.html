@@ -872,6 +872,23 @@
         }
     }
 
+    // Питание включено: «завтрак», «полупансион», «всё включено», «полный пансион».
+    // Негативные формулировки («без питания», «завтрак не включён») не подсвечиваем —
+    // иначе зелёным горело бы как раз то, чего в тарифе нет.
+    function isMealIncluded(mealName) {
+        var text = String(mealName || '').toLowerCase();
+        if (!text) { return false; }
+        if (text.indexOf('без ') >= 0) { return false; }
+        if (text.indexOf('не включ') >= 0) { return false; }
+
+        return text.indexOf('завтрак') >= 0 ||
+               text.indexOf('питание') >= 0 ||
+               text.indexOf('полупансион') >= 0 ||
+               text.indexOf('пансион') >= 0 ||
+               text.indexOf('всё включено') >= 0 ||
+               text.indexOf('все включено') >= 0;
+    }
+
     function buildRooms(rooms, link, card) {
         if (!rooms || !rooms.length) { return null; }
 
@@ -977,14 +994,25 @@
                 priceNode.textContent = formatMoney(offer.price) || '—';
                 rate.appendChild(priceNode);
 
-                var conditions = [];
-                if (offer.meal_type && offer.meal_type.name) { conditions.push(offer.meal_type.name); }
+                var mealName = (offer.meal_type && offer.meal_type.name) || '';
                 var refund = firstRefundText(offer.cancellation);
-                if (refund) { conditions.push(refund); }
 
-                if (conditions.length) {
+                if (mealName || refund) {
                     var conditionsNode = make('div', 'h24d-rate-note');
-                    conditionsNode.textContent = conditions.join(' · ');
+
+                    if (mealName) {
+                        var mealNode = make('span', 'h24d-rate-meal' +
+                            (isMealIncluded(mealName) ? ' is-included' : ''));
+                        mealNode.textContent = mealName;
+                        conditionsNode.appendChild(mealNode);
+                    }
+
+                    if (refund) {
+                        var refundNode = make('span', 'h24d-rate-refund');
+                        refundNode.textContent = refund;
+                        conditionsNode.appendChild(refundNode);
+                    }
+
                     rate.appendChild(conditionsNode);
                 }
 
