@@ -1681,7 +1681,7 @@
         if (link && link.getAttribute('href')) {
             var cta = make('a', 'h24d-cta');
             cta.href = link.getAttribute('href');
-            cta.innerHTML = '<span>Открыть страницу отеля</span>' +
+            cta.innerHTML = '<span>Забронировать</span>' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
             foot.appendChild(cta);
         }
