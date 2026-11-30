@@ -3043,6 +3043,14 @@
         document.documentElement.classList.remove('h24-drawer-open');
         currentCard = null;
 
+        // Освобождаем содержимое панели после того, как она уехала. Иначе в скрытом узле
+        // остаются десятки раскодированных фотографий, и чем дольше листаешь выдачу, тем
+        // тяжелее становится каждый следующий выезд. Кэши данных (фото, номера, цены)
+        // остаются — повторное открытие той же гостиницы по-прежнему без запросов.
+        window.setTimeout(function () {
+            if (panel && !panel.classList.contains('is-open')) { panel.innerHTML = ''; }
+        }, 320);
+
         if (lastFocus && lastFocus.focus) {
             try { lastFocus.focus(); } catch (e) { }
         }

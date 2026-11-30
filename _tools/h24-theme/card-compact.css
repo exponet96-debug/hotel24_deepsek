@@ -215,7 +215,10 @@ html.h24-drawer-open { overflow: hidden; }
     box-shadow: -.5rem 0 2rem rgba(15, 23, 42, .18);
     transform: translateX(102%);
     transition: transform .26s cubic-bezier(.32, .72, 0, 1);
-    will-change: transform;
+
+    /* will-change убран намеренно: он заставлял браузер держать панель отдельным
+       композитным слоем всё время, а внутри до шестидесяти раскодированных фото —
+       память не освобождалась после закрытия, и на длинном списке анимация дёргалась. */
 }
 .h24-drawer.is-open { transform: none; }
 
@@ -632,6 +635,9 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     object-fit: cover;
     scroll-snap-align: start;
     background: #3a4046;
+    /* Кадры, ушедшие вбок за пределы ленты, не рисуются и не держат память. */
+    content-visibility: auto;
+    contain-intrinsic-size: 100% 15rem;
 }
 
 .h24d-arrow {
@@ -1301,6 +1307,9 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     object-fit: cover;
     background: #eef2f7;
     transition: transform .2s ease;
+    /* Кадры за пределами видимой полосы не рисуются и не держат память декодирования. */
+    content-visibility: auto;
+    contain-intrinsic-size: 6.5rem 4.25rem;
 }
 .h24d-room-photo-link:hover .h24d-room-photo { transform: scale(1.04); }
 
