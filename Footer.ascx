@@ -1176,6 +1176,9 @@
 
             if (currentCard === card) { open(card); }
 
+            // Даты — в хранилище и в поля формы: по ним фильтры строят адрес выдачи.
+            persistStay();
+
             // Список пересчитываем фоном — панель при этом не закрываем: человек продолжает
             // смотреть выбранную гостиницу, а под ним уже новые даты.
             refreshResultsList();
@@ -1654,6 +1657,9 @@
     }
 
     function rebindCurrentCard() {
+        // Список перерисовался — в его полях и кнопках могли остаться прежние даты.
+        persistStay();
+
         if (!panel || !panel.classList.contains('is-open') || !currentCard) { return; }
 
         var id = hotelIdOf(currentCard);
@@ -1661,6 +1667,44 @@
 
         var fresh = document.querySelector('.hotel-card[data-hotel-id="' + id + '"]');
         if (fresh) { currentCard = fresh; }
+    }
+
+    // Даты для страницы: сайт хранит выбранные сутки в localStorage (hotel24:stay) и читает
+    // их на лендинге, а фильтры и сортировка строят адрес из скрытых полей формы поиска.
+    // Обновляем и хранилище, и поля — иначе фильтры уводили бы выдачу на прежние даты.
+    function persistStay() {
+        var state = searchOf();
+
+        var stay = {
+            checkin: isoFromDate(state.start),
+            checkout: isoFromDate(addDays(state.start, state.nights)),
+            adults: String(state.adults || 1)
+        };
+
+        try {
+            window.localStorage.setItem('hotel24:stay', JSON.stringify({
+                checkin: stay.checkin,
+                checkout: stay.checkout,
+                adults: stay.adults,
+                savedAt: new Date().toISOString().slice(0, 10)
+            }));
+        } catch (e) {
+            // Приватное окно или запрет на данные сайта — выбор просто не переживёт переход.
+        }
+
+        var names = ['checkin', 'checkout', 'adults'];
+        for (var i = 0; i < names.length; i++) {
+            var name = names[i];
+
+            var fields = document.querySelectorAll('input[name="' + name + '"], select[name="' + name + '"]');
+            for (var f = 0; f < fields.length; f++) { fields[f].value = stay[name]; }
+
+            // Кнопки вроде «Следим за ценой» держат даты в data-атрибутах.
+            var holders = document.querySelectorAll('[data-' + name + ']');
+            for (var h = 0; h < holders.length; h++) {
+                holders[h].setAttribute('data-' + name, stay[name]);
+            }
+        }
     }
 
     function goToPartner(link, card) {
