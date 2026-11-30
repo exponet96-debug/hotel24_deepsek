@@ -966,6 +966,7 @@
                 if (currentCard === card && panel && panel.classList.contains('is-open')) {
                     refreshAmenities(card);
                     refreshLocation(card);
+                    refreshWalk(card);
                 }
             })
             .catch(function () { detailsCache[id] = null; });
@@ -1015,6 +1016,65 @@
         pushAll(rest);
 
         return names;
+    }
+
+    // ---- Пилюля «пешком до метро» ------------------------------------------
+    // Ближайшая станция метро из location_features[], цвет точки — цвет линии.
+    // Время считаем по шагу 80 м/мин (обычный пешеходный), меньше минуты не показываем.
+    function buildWalkPill(card) {
+        var raw = detailsCache[hotelIdOf(card)];
+        if (!raw || !raw.location_features) { return null; }
+
+        var best = null;
+        for (var i = 0; i < raw.location_features.length; i++) {
+            var feature = raw.location_features[i] || {};
+            if (String(feature.type || '').toUpperCase() !== 'METRO') { continue; }
+            if (!feature.name) { continue; }
+
+            var distance = Number(feature.distance_meters) || 0;
+            if (!distance) { continue; }
+            if (best && distance >= best.distance) { continue; }
+
+            best = {
+                name: feature.name,
+                distance: distance,
+                color: (feature.metro_line && feature.metro_line.color) || ''
+            };
+        }
+
+        if (!best) { return null; }
+
+        var pill = make('p', 'h24d-walk');
+
+        var dot = make('span', 'h24d-walk-dot');
+        if (best.color) { dot.style.background = best.color; }
+        pill.appendChild(dot);
+
+        var minutes = Math.max(1, Math.round(best.distance / 80));
+
+        var text = make('span', 'h24d-walk-text');
+        text.textContent = minutes + ' мин. пешк. до ' + best.name;
+        pill.appendChild(text);
+
+        return pill;
+    }
+
+    function refreshWalk(card) {
+        if (!panel || currentCard !== card) { return; }
+
+        var box = panel.querySelector('.h24d-text');
+        if (!box) { return; }
+
+        var existing = box.querySelector('.h24d-walk');
+        var fresh = buildWalkPill(card);
+
+        if (existing) {
+            if (fresh) { box.replaceChild(fresh, existing); }
+            else { box.removeChild(existing); }
+            return;
+        }
+
+        if (fresh) { box.appendChild(fresh); }
     }
 
     // Общая подмена блока на месте: приходит ответ — меняем только свой раздел, не
@@ -1888,6 +1948,11 @@
             cityNode.textContent = city;
             textBox.appendChild(cityNode);
         }
+
+        // «4 мин. пешк. до Маяковская» — под адресом. Данные приходят из ответа
+        // /hotels/hotel/ позже, поэтому пилюля может появиться уже после открытия.
+        var walkPill = buildWalkPill(card);
+        if (walkPill) { textBox.appendChild(walkPill); }
         // Название и адрес ставим сразу под шапкой, перед блоком фактов: это первое, что
         // читают в панели, и искать его после фотографий приходилось прокруткой.
         // На телефоне порядок по-прежнему задаёт CSS (order), там всё остаётся как было.
