@@ -1693,6 +1693,30 @@
                text.indexOf('все включено') >= 0;
     }
 
+    // Прогрев соединения с партнёром: dns-prefetch + preconnect на хосты Travel и
+    // редиректора. Делается один раз за сессию и НИЧЕГО не открывает — сам переход
+    // по-прежнему происходит только по клику. Так первый клик не ждёт DNS и TLS.
+    var partnerWarmed = false;
+
+    function warmPartnerHosts() {
+        if (partnerWarmed) { return; }
+        partnerWarmed = true;
+
+        var hosts = ['https://travel.yandex.ru', 'https://xredirect.yandex.ru'];
+
+        for (var i = 0; i < hosts.length; i++) {
+            addHeadLink('dns-prefetch', hosts[i]);
+            addHeadLink('preconnect', hosts[i]);
+        }
+    }
+
+    function addHeadLink(rel, href) {
+        var link = document.createElement('link');
+        link.rel = rel;
+        link.href = href;
+        document.head.appendChild(link);
+    }
+
     // ---- Удобства ----------------------------------------------------------
     // Сетка «иконка + подпись», как в образце владельца. Отдельного набора иконок от
     // партнёра нет, поэтому вид значка выбираем по ключевому слову в названии удобства,
@@ -3008,6 +3032,10 @@
 
         // Отметка для afterDrawerSlide: всё, что придёт раньше конца выезда, отложим.
         drawerOpenedAt = Date.now();
+
+        // Прогреваем соединение с партнёром заранее: к моменту клика по «Выбрать» DNS и TLS
+        // уже установлены. Никаких вкладок и скрытых фреймов при этом не открывается.
+        warmPartnerHosts();
 
         // Запись в истории — без смены адреса: «Назад» закрывает панель, а не уводит
         // со страницы. Ссылку /hotel/{id} в адресную строку не подставляем: по просьбе
