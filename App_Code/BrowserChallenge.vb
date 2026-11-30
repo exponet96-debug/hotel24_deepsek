@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Text
 Imports System.Web
 Imports System.Web.Security
@@ -32,7 +32,18 @@ Namespace HotelsApp
         ''' <summary>Сколько часов отметка годна.</summary>
         Public Const HoursValid As Integer = 24
 
-        Public Const CaptchaEnabled As Boolean = True
+        ''' <summary>
+        ''' Единый выключатель заслонки и капчи.
+        '''
+        ''' False — заслонка в каталоге не показывается (RespondChallenge выходит сразу),
+        ''' регистрация и вход не требуют капчи (Accounts.CaptchaConfigured). Проверка
+        ''' гео-правил и ограничения частоты запросов в Global.asax при этом продолжают
+        ''' работать: это отдельный механизм.
+        '''
+        ''' Отключено по просьбе владельца. Чтобы вернуть, поставьте True — больше ничего
+        ''' менять не нужно, все места смотрят на эту константу.
+        ''' </summary>
+        Public Const CaptchaEnabled As Boolean = False
 
         ''' <summary>Назначение подписи. Разное назначение — разные подписи, поэтому отметку
         ''' отсюда нельзя подставить вместо какой-нибудь другой подписанной строки.</summary>
