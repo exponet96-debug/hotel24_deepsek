@@ -1,4 +1,4 @@
-﻿<%@ Application Language="VB" %>
+<%@ Application Language="VB" %>
 <%@ Import Namespace="System.Data.SqlClient" %>
 <%@ Import Namespace="System.Linq" %>
 <%@ Import Namespace="System.Web.Caching" %>
@@ -368,6 +368,21 @@
     '     ysclid был у единственного живого посетителя в разобранной выборке логов.
     Const YandexRefererMarker As String = "yandex"
     Const YandexClickIdParams As String = "ysclid,yclid"
+
+    ' Другие поисковые системы, приход из которых тоже считается «свой».
+    '
+    ' Зачем отдельный список. Посетитель под VPN приходит на американский адрес, а язык
+    ' браузера у него английский — русскоязычным его не признать, и он получал 403, хотя
+    ' человек живой и пришёл из выдачи. Живой случай из журнала: 107.210.93.27,
+    ' 30.11.2026 16:48, Accept-Language "en-US,en;q=0.8", Referer https://www.yandex.ru/ —
+    ' проходил только благодаря Яндексу; стоило тому же человеку прийти из Google, и он
+    ' упирался бы в отказ.
+    '
+    ' Метка сравнивается с доменной частью ЦЕЛИКОМ, как у YandexRefererMarker, поэтому
+    ' notgoogle.ru под правило не попадёт. Подделать Referer можно одной строкой — цена та
+    ' же, что уже принята за Accept-Language, и она осознанная: пропустить живого человека
+    ' важнее, чем отсечь перебор, который всё равно пройдёт по языку или по адресу вне базы.
+    Const SearchEngineRefererMarkers As String = "yandex,google,bing,duckduckgo,mail,rambler,yahoo"
 
     ' Признак прихода из Яндекса ОДНОРАЗОВЫЙ: уже на второй странице ни метки перехода
     ' в адресе, ни ссылки с Яндекса в Referer не будет — там будет наш же сайт. Без
@@ -3158,7 +3173,10 @@
             Return True
         End If
 
-        If CameFromYandex() Then
+        ' Приход из поиска — тоже «свой», и не только из Яндекса. Человек с английским
+        ' браузером под VPN иначе получал 403 на первой же странице, хотя пришёл из выдачи
+        ' и вёл себя как обычный посетитель. См. SearchEngineRefererMarkers.
+        If CameFromSearchEngine() Then
             RememberOwnVisitor()
             Return True
         End If
@@ -3246,6 +3264,53 @@
             Next
         Catch ex As Exception
             System.Diagnostics.Trace.WriteLine("Click id check error: " & ex.Message)
+        End Try
+
+        Return False
+    End Function
+
+    ''' <summary>
+    ''' Пришёл ли посетитель из любой крупной поисковой системы, а не только из Яндекса.
+    '''
+    ''' Отличается от CameFromYandex только списком меток: остальное — разбор Referer по
+    ''' доменным частям — то же самое, и второй копии разбора здесь намеренно нет.
+    '''
+    ''' Метки перехода (ysclid и т.п.) сюда не входят: у Google и остальных в адресе
+    ''' бывает свой gclid, но он приходит и в рекламных переходах, где посетитель может
+    ''' оказаться ботом. Referer надёжнее и покрывает обычную выдачу.
+    ''' </summary>
+    Function CameFromSearchEngine() As Boolean
+        Try
+            Dim referer As String = Request.ServerVariables("HTTP_REFERER")
+
+            If String.IsNullOrEmpty(referer) Then
+                Return False
+            End If
+
+            Dim host As String = referer.Trim().ToLowerInvariant()
+            Dim scheme As Integer = host.IndexOf("://", StringComparison.Ordinal)
+
+            If scheme >= 0 Then
+                host = host.Substring(scheme + 3)
+            End If
+
+            Dim tail As Integer = host.IndexOfAny(New Char() { "/"c, "?"c, "#"c })
+
+            If tail >= 0 Then
+                host = host.Substring(0, tail)
+            End If
+
+            For Each label As String In host.Split("."c)
+                For Each marker As String In SearchEngineRefererMarkers.Split(","c)
+                    Dim wanted As String = marker.Trim()
+
+                    If wanted.Length > 0 AndAlso label = wanted Then
+                        Return True
+                    End If
+                Next
+            Next
+        Catch ex As Exception
+            System.Diagnostics.Trace.WriteLine("Search engine referer check error: " & ex.Message)
         End Try
 
         Return False
