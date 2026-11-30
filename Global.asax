@@ -1514,7 +1514,10 @@
             '
             ' Роботы исключения не получают: это конкретные закрытые сети, а не правило
             ' «по подозрению», и поисковики из них не ходят.
-            If Not ownerBypass AndAlso _
+            ' Правило владельца «ru + пустой Referer + Россия — ни одного 403» сильнее и этого
+            ' запрета: сеть закрывается по догадке о её обитателях, а не по имени
+            ' конкретного нарушителя, и живому человеку из неё отказывать не должны.
+            If Not ownerBypass AndAlso Not russianNoReferer AndAlso _
                (IsBlockedIp(clientIp) OrElse IsBlockedIp(Request.UserHostAddress)) Then
                 Response.Clear()
                 Response.StatusCode = 403
@@ -1586,7 +1589,7 @@
                 ' Рядом и переход со страницы, которой у нас больше нет (/rasp?...,
                 ' см. BlockedRefererPaths): проверка той же цены и с тем же ответом,
                 ' заводить ради неё второй блок незачем.
-                If IsBlockedReferer() OrElse IsBlockedRefererPath() Then
+                If Not russianNoReferer AndAlso (IsBlockedReferer() OrElse IsBlockedRefererPath()) Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.ContentType = "text/plain"
@@ -1602,7 +1605,7 @@
                 '
                 ' Исключения для поисковых роботов тут не нужно: в списке поимённо те, кого
                 ' закрыл владелец, а не правило «по подозрению».
-                If IsBlockedUserAgent() Then
+                If Not russianNoReferer AndAlso IsBlockedUserAgent() Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.ContentType = "text/plain"
@@ -1681,7 +1684,7 @@
                     ' (сейчас это UA). По ним решение принималось отдельно и прямо
                     ' противоположное, с пометкой «не переносите её в группу с
                     ' исключениями»; без этой проверки оно отменилось бы молча.
-                    If IsBlockedCountry(country) AndAlso _
+                    If Not russianNoReferer AndAlso IsBlockedCountry(country) AndAlso _
                        (IsBlockedCountryNoExceptions(country) OrElse _
                         Not IsRussianSpeakingVisitor()) Then
                         Response.Clear()
@@ -1713,7 +1716,7 @@
                     ' ndys7537.divulgandonarede.com.br — бразильский хостинг на
                     ' американском адресе) зашёл с "ru", и сеть пришлось закрывать
                     ' списком. Accept-Language подделывается одной строкой, капча — нет.
-                    If IsBlockedCountryExceptCrawlers(country) AndAlso _
+                    If Not russianNoReferer AndAlso IsBlockedCountryExceptCrawlers(country) AndAlso _
                        Not IsCrawlerBypassAgent() AndAlso _
                        Not IsRussianSpeakingVisitor() Then
                         Response.Clear()
@@ -1735,7 +1738,7 @@
 
                         ' Набор признаков «свой» — общий с жёстким списком выше, см.
                         ' IsRussianSpeakingVisitor.
-                        If Not IsRussianSpeakingVisitor() AndAlso Not IsCrawlerBypassAgent() Then
+                        If Not russianNoReferer AndAlso Not IsRussianSpeakingVisitor() AndAlso Not IsCrawlerBypassAgent() Then
                             Response.Clear()
                             Response.StatusCode = 403
                             Response.ContentType = "text/plain"
@@ -1780,7 +1783,7 @@
                 ' Неизвестная страна тоже идёт в проверку: пропустить её значило бы дать
                 ' обход через адрес, которого нет в базе GeoIP.
                 If Not isRussia Then
-                    If IsBlockedHostName(GetHostNameCached(clientIp)) Then
+                    If Not russianNoReferer AndAlso IsBlockedHostName(GetHostNameCached(clientIp)) Then
                         Response.Clear()
                         Response.StatusCode = 403
                         Response.ContentType = "text/plain"
@@ -2339,7 +2342,7 @@
                 '
                 ' Только GET: на главной POST — это отправка формы поиска, и показать
                 ' вместо ответа страницу со скриптом значит потерять набранное.
-                If IsHomePath(path) AndAlso RefererIsEmpty() AndAlso _
+                If Not russianNoReferer AndAlso IsHomePath(path) AndAlso RefererIsEmpty() AndAlso _
                    String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
                    Not CameFromYandex() AndAlso _
