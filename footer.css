@@ -5023,6 +5023,34 @@ html[data-theme='dark'] .h24d-fact + .h24d-fact { border-left-color: #2a3542; }
     border-color: #111827;
 }
 
+/* Выбранные даты — акцентом, а не только рамкой: раньше «Ваши даты» отличались от
+   соседних карточек тонкой чёрной рамкой, и на светлом фоне это читалось хуже, чем
+   хотелось. Теперь индиго-фон, двойная обводка и цветная плашка. */
+.h24d-rate-card.is-user {
+    background: #eef2ff;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, .22);
+}
+.h24d-rate-card.is-user .h24d-rate-dates { color: #3730a3; font-weight: 600; }
+.h24d-rate-card.is-user .h24d-rate-min { color: #312e81; }
+.h24d-rate-card.is-user .h24d-rate-days { color: #6366f1; }
+.h24d-rate-card.is-user:hover { background: #e3e8ff; }
+
+.h24d-rate-card.is-user .h24d-rate-badge {
+    background: #4f46e5;
+    box-shadow: 0 1px 3px rgba(49, 46, 129, .35);
+}
+
+html[data-theme='dark'] .h24d-rate-card.is-user {
+    background: #232a4d;
+    border-color: #818cf8;
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, .28);
+}
+html[data-theme='dark'] .h24d-rate-card.is-user .h24d-rate-dates { color: #c7d2fe; }
+html[data-theme='dark'] .h24d-rate-card.is-user .h24d-rate-min { color: #e0e7ff; }
+html[data-theme='dark'] .h24d-rate-card.is-user .h24d-rate-days { color: #a5b4fc; }
+html[data-theme='dark'] .h24d-rate-card.is-user:hover { background: #2b3358; }
+
 .h24d-rate-badge {
     position: absolute;
     top: -.625rem;

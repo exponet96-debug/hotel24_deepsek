@@ -272,7 +272,8 @@
 
         var line = make('p', 'h24d-rooms-note');
         line.textContent = noRoomsLead(id) + ' — показываем номера на ' +
-            windowRangeLabel(activeWindow(id), searchOf(id).start) + '. Возможно, подойдёт соседняя дата.';
+            windowRangeLabel(activeWindow(id), searchOf(id).start, nightCountOf(id)) +
+            '. Возможно, подойдёт соседняя дата.';
         block.insertBefore(line, block.firstChild);
 
         return block;
@@ -569,17 +570,28 @@
         return globalSearch;
     }
 
+    // Окно полосы — это выбранная ДЛИТЕЛЬНОСТЬ проживания, сдвинутая на index дней.
+    // Раньше окно всегда было в одну ночь, и при выборе 16→18 в поле «Даты и гости»
+    // карточка «Ваши даты» показывала 16—17: цифры не сходились с полем.
     function windowDates(index, hotelId) {
-        var start = searchOf(hotelId).start;
+        var state = searchOf(hotelId);
+        var start = addDays(state.start, index);
+
         return {
-            checkin: isoFromDate(addDays(start, index)),
-            checkout: isoFromDate(addDays(start, index + 1))
+            checkin: isoFromDate(start),
+            checkout: isoFromDate(addDays(start, state.nights))
         };
     }
 
-    function windowRangeLabel(index, startDate) {
+    function nightCountOf(hotelId) {
+        var nights = searchOf(hotelId).nights;
+        return nights && nights > 0 ? nights : 1;
+    }
+
+    function windowRangeLabel(index, startDate, nights) {
+        var span = nights && nights > 0 ? nights : 1;
         var from = addDays(startDate || todayDate(), index);
-        var to = addDays(startDate || todayDate(), index + 1);
+        var to = addDays(startDate || todayDate(), index + span);
 
         var head = String(from.getDate());
         if (from.getMonth() !== to.getMonth() || from.getDate() > 25) {
@@ -589,9 +601,10 @@
         return head + ' — ' + to.getDate() + ' ' + MONTHS_SHORT[to.getMonth()];
     }
 
-    function windowWeekdays(index, startDate) {
+    function windowWeekdays(index, startDate, nights) {
+        var span = nights && nights > 0 ? nights : 1;
         var from = addDays(startDate || todayDate(), index);
-        var to = addDays(startDate || todayDate(), index + 1);
+        var to = addDays(startDate || todayDate(), index + span);
         return WEEKDAYS_SHORT[from.getDay()] + ' — ' + WEEKDAYS_SHORT[to.getDay()];
     }
 
@@ -1151,14 +1164,18 @@
         var active = activeWindow(id);
         var chosen = userWindowOf(id);
         var stripStart = searchOf(id).start;
+        var nights = nightCountOf(id);
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
             var isCurrent = (i === active);
             var isUser = (i === chosen);
-            var cardNode = make('button', 'h24d-rate-card' + (isCurrent ? ' is-current' : ''));
+            // is-user — отдельный класс для оформления: выбранные даты должны читаться
+            // с одного взгляда, а не по одной рамке вокруг карточки.
+            var cardNode = make('button', 'h24d-rate-card' +
+                (isCurrent ? ' is-current' : '') + (isUser ? ' is-user' : ''));
             cardNode.type = 'button';
             cardNode.setAttribute('aria-label',
-                'Даты ' + windowRangeLabel(i, stripStart) + ', ' + priceTextFor(id, i));
+                'Даты ' + windowRangeLabel(i, stripStart, nights) + ', ' + priceTextFor(id, i));
 
             if (isUser) {
                 var badge = make('span', 'h24d-rate-badge');
@@ -1167,7 +1184,7 @@
             }
 
             var dates = make('span', 'h24d-rate-dates');
-            dates.textContent = windowRangeLabel(i, stripStart);
+            dates.textContent = windowRangeLabel(i, stripStart, nights);
             cardNode.appendChild(dates);
 
             var priceNode = make('span', 'h24d-rate-min');
@@ -1175,7 +1192,7 @@
             cardNode.appendChild(priceNode);
 
             var days = make('span', 'h24d-rate-days');
-            days.textContent = windowWeekdays(i, stripStart);
+            days.textContent = windowWeekdays(i, stripStart, nights);
             cardNode.appendChild(days);
 
             (function (index) {
