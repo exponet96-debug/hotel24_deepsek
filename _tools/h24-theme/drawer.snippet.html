@@ -965,6 +965,7 @@
                 detailsCache[id] = (data && data.amenities) ? data : null;
                 if (currentCard === card && panel && panel.classList.contains('is-open')) {
                     refreshAmenities(card);
+                    refreshLocation(card);
                 }
             })
             .catch(function () { detailsCache[id] = null; });
@@ -1016,11 +1017,13 @@
         return names;
     }
 
-    function refreshAmenities(card) {
+    // Общая подмена блока на месте: приходит ответ — меняем только свой раздел, не
+    // перерисовывая панель (иначе сбрасывалась бы прокрутка и перезагружались фото).
+    function refreshBlock(card, selector, build) {
         if (!panel || currentCard !== card) { return; }
 
-        var fresh = buildAmenities(card);
-        var existing = panel.querySelector('.h24d-amen');
+        var fresh = build();
+        var existing = panel.querySelector(selector);
 
         if (existing) {
             if (fresh) { existing.parentNode.replaceChild(fresh, existing); }
@@ -1033,6 +1036,143 @@
         var foot = panel.querySelector('.h24d-foot');
         if (foot && foot.parentNode === panel) { panel.insertBefore(fresh, foot); }
         else { panel.appendChild(fresh); }
+    }
+
+    function refreshAmenities(card) {
+        refreshBlock(card, '.h24d-amen', function () { return buildAmenities(card); });
+    }
+
+    function refreshLocation(card) {
+        refreshBlock(card, '.h24d-loc-block', function () { return buildLocation(card); });
+    }
+
+    // «400 м» и «1,2 км» — как читают люди, а не как отдаёт API.
+    function formatDistance(metres) {
+        var value = Number(metres);
+        if (!value || value < 0) { return ''; }
+        if (value < 1000) { return Math.round(value) + ' м'; }
+
+        var km = Math.round(value / 100) / 10;
+        return String(km).replace('.', ',') + ' км';
+    }
+
+    // ---- Расположение ------------------------------------------------------
+    // Адрес и что рядом — из того же ответа /hotels/hotel/: location и location_features[]
+    // (метро с цветом линии, достопримечательности, расстояния в метрах).
+    function buildLocation(card) {
+        var id = hotelIdOf(card);
+        var raw = detailsCache[id];
+        var api = hotelCache[id];
+
+        var address = '';
+        var features = [];
+
+        if (raw && raw.location) {
+            var loc = raw.location;
+            var parts = [];
+
+            if (loc.settlement && loc.settlement.name) { parts.push(loc.settlement.name); }
+            if (loc.address) { parts.push(loc.address); }
+            address = parts.join(', ');
+
+            if (!address && loc.country_name) { address = loc.country_name; }
+        }
+
+        if (raw && raw.location_features && raw.location_features.length) {
+            for (var f = 0; f < raw.location_features.length; f++) {
+                var feature = raw.location_features[f] || {};
+                if (!feature.name) { continue; }
+
+                features.push({
+                    name: feature.name,
+                    type: String(feature.type || '').toUpperCase(),
+                    distance: Number(feature.distance_meters) || 0,
+                    color: (feature.metro_line && feature.metro_line.color) || ''
+                });
+            }
+        } else if (api && api.LocationFeatures) {
+            // Запасной путь: серверная карточка (ключи в PascalCase).
+            for (var p = 0; p < api.LocationFeatures.length; p++) {
+                var item = api.LocationFeatures[p] || {};
+                if (!item.Name) { continue; }
+
+                features.push({
+                    name: item.Name,
+                    type: String(item.FeatureType || '').toUpperCase(),
+                    distance: Number(item.DistanceMeters) || 0,
+                    color: (item.MetroLine && item.MetroLine.Color) || ''
+                });
+            }
+        }
+
+        if (!address && !features.length) { return null; }
+
+        var block = make('section', 'h24d-loc-block');
+
+        var title = make('h3', 'h24d-loc-title');
+        title.textContent = 'Расположение';
+        block.appendChild(title);
+
+        if (address) {
+            var addressNode = make('p', 'h24d-loc-address');
+            addressNode.textContent = address;
+            block.appendChild(addressNode);
+        }
+
+        // Ближайшее сверху: у партнёра порядок произвольный.
+        features.sort(function (a, b) { return a.distance - b.distance; });
+
+        var shown = Math.min(features.length, 6);
+        if (shown) {
+            var list = make('div', 'h24d-loc-list');
+
+            for (var i = 0; i < shown; i++) {
+                var near = features[i];
+                var row = make('div', 'h24d-loc-row');
+
+                var marker = make('span', 'h24d-loc-marker');
+                if (near.type === 'METRO' && near.color) {
+                    marker.style.background = near.color;
+                    marker.classList.add('is-metro');
+                }
+                row.appendChild(marker);
+
+                var nearName = make('span', 'h24d-loc-name');
+                nearName.textContent = near.type === 'METRO' ? 'м. ' + near.name : near.name;
+                row.appendChild(nearName);
+
+                var distanceText = formatDistance(near.distance);
+                if (distanceText) {
+                    var distanceNode = make('span', 'h24d-loc-distance');
+                    distanceNode.textContent = distanceText;
+                    row.appendChild(distanceNode);
+                }
+
+                list.appendChild(row);
+            }
+
+            block.appendChild(list);
+        }
+
+        // Кнопка на карту: жмём по существующей вкладке, чтобы не дублировать логику.
+        var mapTab = panel.querySelector('.h24d-tab');
+        if (mapTab) {
+            var tabs = panel.querySelectorAll('.h24d-tab');
+            var target = null;
+            for (var t = 0; t < tabs.length; t++) {
+                if (tabs[t].textContent === 'Карта') { target = tabs[t]; }
+            }
+
+            if (target) {
+                var mapLink = make('button', 'h24d-loc-map');
+                mapLink.type = 'button';
+                mapLink.innerHTML = '<span>Показать на карте</span>';
+                mapLink.addEventListener('click', function () { target.click(); });
+                block.appendChild(mapLink);
+            }
+        }
+
+        return block;
     }
 
     // Блок удобств под номерами. Данные те же, что у «Показать подробности», но здесь
@@ -1768,6 +1908,10 @@
         // Удобства — под номерами, но выше полосы действий: это последний блок карточки.
         var amenitiesBlock = buildAmenities(card);
         if (amenitiesBlock) { panel.appendChild(amenitiesBlock); }
+
+        // Расположение — следом: адрес и что рядом.
+        var locationBlock = buildLocation(card);
+        if (locationBlock) { panel.appendChild(locationBlock); }
 
         var foot = make('div', 'h24d-foot');
         var footIcons = make('div', 'h24d-foot-icons');
