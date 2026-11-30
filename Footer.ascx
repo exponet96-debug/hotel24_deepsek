@@ -1824,23 +1824,16 @@
         panel.classList.add('is-open');
         backdrop.classList.add('is-open');
 
-        // Адрес меняем на /hotel/{id} БЕЗ перезагрузки: pushState/replaceState, никакого
-        // location.href — страница и выдача остаются как были, меняется только адресная
-        // строка. По «Назад» браузер вернёт исходный адрес и закроет панель.
+        // Запись в истории — без смены адреса: «Назад» закрывает панель, а не уводит
+        // со страницы. Ссылку /hotel/{id} в адресную строку не подставляем: по просьбе
+        // владельца адрес при выезде карточки остаётся прежним.
         // Флаг __hotelDrawerOpen — сигнал обработчикам страницы не перерисовывать выдачу
         // (см. close() и правку в landing.js / Search_yandex.aspx).
-        var drawerId = hotelIdOf(card);
-        var drawerPath = drawerId ? '/hotel/' + encodeURIComponent(drawerId) : '';
-
         try {
             if (!drawerPushed) {
-                history.pushState({ h24Drawer: drawerId || 1 }, '', drawerPath || undefined);
+                history.pushState({ h24Drawer: 1 }, '');
                 drawerPushed = true;
                 window.__hotelDrawerOpen = true;
-            } else if (drawerPath && location.pathname !== drawerPath) {
-                // Переключение между гостиницами при открытой панели: заменяем запись, а не
-                // добавляем. Иначе «Назад» листало бы открытые карточки по одной.
-                history.replaceState({ h24Drawer: drawerId }, '', drawerPath);
             }
         } catch (e) { }
 
