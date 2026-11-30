@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Data
@@ -16,12 +16,14 @@ Imports HotelsApp
 ''' YandexTravelClient.FetchOrdersByCreatedDate). Уникальные переходы — PartnerClicks.
 ''' Каждый заход запрашивает оба источника заново за выбранный период.
 '''
-''' Доступ только с адресов из AllowedIps. Чужому посетителю отдаётся 404 без тела: не
-''' "403 Forbidden", потому что отказ подтвердил бы, что по этому адресу что-то есть, а 404
-''' не говорит ничего. Проверка идёт по Request.UserHostAddress — это адрес, с которого реально
-''' пришло соединение. Заголовкам вроде X-Forwarded-For не верим: их подделывает кто угодно
-''' одной строкой, и защита превратилась бы в украшение. Если сайт когда-нибудь встанет за
-''' прокси или CDN, проверку придётся переписать — иначе сюда перестанет пускать вообще.
+''' Доступ — только учётной записи владельца (OwnerEmail, сейчас hotel24@yandex.ru).
+''' Ограничения по IP больше нет: владелец заходит с разных мест, а список адресов надо
+''' было обновлять после каждой смены провайдера или VPN.
+'''
+''' Вошедшему под другим адресом отдаётся 404 без тела: не "403 Forbidden", потому что
+''' отказ подтвердил бы, что по этому адресу что-то есть, а 404 не говорит ничего. Тому,
+''' кто не вошёл вовсе, — переход на страницу входа: он не знает, что страница есть, а
+''' после входа вернётся сюда же.
 '''
 ''' Защита нужна по делу: на странице суммы заказов, вознаграждение, названия гостиниц и
 ''' номера заказов, а в режиме отладки — ещё и сырой ответ партнёрского API.
@@ -34,15 +36,19 @@ Public Class StatPage
     Inherits System.Web.UI.Page
 
     ''' <summary>
-    ''' Адреса, с которых страница открывается. Берутся из общего списка адресов владельца
-    ''' (HotelsApp.OwnerAccess.Ips): он же выключает защитные правила в Global.asax, и
-    ''' дописывать новый адрес нужно ровно в одном месте.
-    '''
-    ''' Поле при этом своё, а не прямое обращение к общему списку: право смотреть ЭТУ
-    ''' страницу не обязано навсегда совпадать с тем, кто владелец. Понадобится развести —
-    ''' здесь пишется свой массив, и больше ничего менять не надо.
+    ''' Почта единственной учётной записи, которой открыта страница.
     ''' </summary>
-    Private Shared ReadOnly AllowedIps As String() = OwnerAccess.Ips
+    Private Const OwnerEmail As String = "hotel24@yandex.ru"
+
+    ''' <summary>
+    ''' Адреса владельца. На допуск к странице они больше НЕ влияют (см. IsAllowedClient),
+    ''' но нужны отчёту за последний час: IisLogReader.BuildLastHour не считает заходы с
+    ''' этих адресов, чтобы собственные проверки владельца не попадали в статистику.
+    '''
+    ''' Список общий с Global.asax (HotelsApp.OwnerAccess.Ips): он же выключает защитные
+    ''' правила, и дописывать новый адрес нужно ровно в одном месте.
+    ''' </summary>
+    Private Shared ReadOnly OwnerIps As String() = OwnerAccess.Ips
 
     ''' <summary>Сколько заказов просим у API за один запрос.</summary>
     Private Const ApiPageSize As Integer = 100
@@ -149,11 +155,7 @@ Public Class StatPage
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
         If Not IsAllowedClient() Then
-            Response.Clear()
-            Response.StatusCode = 404
-            Response.StatusDescription = "Not Found"
-            Response.TrySkipIisCustomErrors = True
-            Response.End()
+            DenyAccess()
             Return
         End If
 
@@ -184,7 +186,7 @@ Public Class StatPage
             ' Свой адрес в свод за час не попадает: смотреть в нём на себя бессмысленно.
             ' Список берётся тот же, по которому пускают на страницу, — второго списка
             ' своих адресов заводить незачем.
-            HourStats = IisLogReader.BuildLastHour(AllowedIps)
+            HourStats = IisLogReader.BuildLastHour(OwnerIps)
             Return
         End If
 
@@ -1372,16 +1374,49 @@ Public Class StatPage
     End Function
 
     ''' <summary>
-    ''' Пускать ли этого посетителя. Сравнение точное, по строке: адрес у IPv4 записывается
-    ''' однозначно, и городить разбор подсетей ради одного адреса незачем.
+    ''' Пускать ли этого посетителя. Решает учётная запись, а не адрес: почта сверяется
+    ''' без учёта регистра и пробелов по краям — ровно та запись, что задана в OwnerEmail.
+    '''
+    ''' Accounts.Current() разбирает подписанную cookie и держит результат в пределах
+    ''' запроса, так что лишних обращений к базе здесь нет.
     ''' </summary>
     Private Function IsAllowedClient() As Boolean
-        Dim ip As String = Request.UserHostAddress
-        If String.IsNullOrEmpty(ip) Then
+        Dim account As AccountRow = Accounts.Current()
+
+        If account Is Nothing Then
             Return False
         End If
-        Return AllowedIps.Contains(ip.Trim())
+
+        ' Почта может прийти пустой или не быть вовсе — Trim по Nothing дал бы исключение
+        ' на странице, которую открывает служебный человек, а не проверяемый посетитель.
+        Dim email As String = ""
+
+        If Not String.IsNullOrEmpty(account.Email) Then
+            email = account.Email.Trim()
+        End If
+
+        Return String.Equals(email, OwnerEmail, StringComparison.OrdinalIgnoreCase)
     End Function
+
+    ''' <summary>
+    ''' Отказать в доступе. Не вошедшему — на страницу входа: он не знает, что страница
+    ''' есть, а после входа вернётся сюда же. Вошедшему под другой почтой — 404 без тела,
+    ''' чтобы не подтверждать существование служебной страницы.
+    ''' </summary>
+    Private Sub DenyAccess()
+        If Accounts.Current() Is Nothing Then
+            ' True — прервать обработку запроса: иначе страница продолжила бы собираться
+            ' и отдала бы данные вместе с ответом 302.
+            Response.Redirect("/login", True)
+            Return
+        End If
+
+        Response.Clear()
+        Response.StatusCode = 404
+        Response.StatusDescription = "Not Found"
+        Response.TrySkipIisCustomErrors = True
+        Response.End()
+    End Sub
 
     ''' <summary>Включён ли режим отладки (?debug=1).</summary>
     Protected Function IsDebug() As Boolean
