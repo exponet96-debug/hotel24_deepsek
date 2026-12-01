@@ -1280,9 +1280,9 @@
 
         var block = make('section', 'h24d-search');
 
-        var title = make('h3', 'h24d-search-title');
-        title.textContent = 'Даты и гости';
-        block.appendChild(title);
+        // Заголовка «Даты и гости» нет: по просьбе владельца подписи внутри полей
+        // («Выбрать даты», «Количество гостей») достаточно, а лишняя строка отнимала
+        // высоту у панели.
 
         var row = make('div', 'h24d-search-row');
 

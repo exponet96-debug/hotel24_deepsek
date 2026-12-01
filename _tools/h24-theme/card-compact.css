@@ -2274,9 +2274,12 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     color: #312e81;
 }
 
+/* Одна строка: поле дат, поле гостей и кнопка. Раньше строка переносилась, и кнопка
+   «Найти» уезжала на второй ряд даже на широкой панели. */
 .h24d-search-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: stretch;
     gap: .5rem;
 }
 
@@ -2345,14 +2348,16 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 }
 .h24d-field-caret svg { width: 100%; height: 100%; }
 
-.h24d-field.is-guests { flex: 0 1 11rem; }
+/* В одну строку: поле дат тянется, гости по содержимому, кнопка не сжимается. */
+.h24d-field.is-range { flex: 1 1 auto; min-width: 0; }
+.h24d-field.is-guests { flex: 0 0 auto; }
 
 /* Обёртка нужна для выпадающего списка: он позиционируется от неё. */
-.h24d-guests { position: relative; flex: 0 1 11rem; display: flex; }
+.h24d-guests { position: relative; flex: 0 0 auto; display: flex; }
 
-/* Кнопка внутри обёртки тянется на всю её ширину: иначе она сжималась бы до текста и
-   выпадающий список вставал бы уже поля. */
-.h24d-guests .h24d-field { flex: 1 1 auto; width: 100%; }
+/* Кнопка внутри обёртки занимает её ширину целиком, чтобы выпадающий список совпадал
+   с полем по ширине. */
+.h24d-guests .h24d-field { flex: 1 1 auto; }
 
 .h24d-guests-menu {
     position: absolute;
