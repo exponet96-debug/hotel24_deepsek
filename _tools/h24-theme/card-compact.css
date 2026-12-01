@@ -1625,7 +1625,10 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: auto;
+    /* hidden, а не auto: при свайпе кадры уезжают за край, и с overflow: auto сцена
+       получала горизонтальную прокрутку. Прокрутка нужна только в увеличенном виде —
+       там своё правило ниже. */
+    overflow: hidden;
     /* pan-y: вертикальная прокрутка остаётся браузеру, горизонтальные движения приходят
        нам — по ним листаем кадры свайпом. */
     touch-action: pan-y;
@@ -1641,6 +1644,22 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     -webkit-user-drag: none;
     user-select: none;
 }
+
+/* Второй слой карусели — соседний кадр. Лежит поверх сцены и выезжает с края при
+   свайпе: без него за кадром был чёрный фон, и «другая фотография» не подтягивалась.
+   Слой не ловит указатель, иначе жест начинался бы на нём, а не на текущем кадре. */
+.h24d-viewer-photo.is-peek {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+/* В увеличенном виде слои не нужны: там прокрутка, а не листание. */
+.h24d-viewer.is-zoomed .h24d-viewer-photo.is-peek { display: none; }
 
 /* Кнопка ⤡ — увеличение кадра ВНУТРИ области просмотра: вдвое, с прокруткой сцены.
    Раньше включался «натуральный размер» (object-fit: none), и фото шириной 500 px

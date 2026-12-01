@@ -384,7 +384,12 @@
             '<button type="button" class="h24d-viewer-arrow is-prev" aria-label="Предыдущее фото">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg>' +
             '</button>' +
-            '<div class="h24d-viewer-stage"><img class="h24d-viewer-photo" alt=""></div>' +
+            '<div class="h24d-viewer-stage">' +
+                // Два слоя: текущий кадр и соседний. Пока тянем, оба едут вместе — соседний
+                // подтягивается с той стороны, откуда идёт жест, как в настоящей карусели.
+                '<img class="h24d-viewer-photo" alt="">' +
+                '<img class="h24d-viewer-photo is-peek" alt="" aria-hidden="true">' +
+            '</div>' +
             '<button type="button" class="h24d-viewer-arrow is-next" aria-label="Следующее фото">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>' +
             '</button>' +
@@ -415,35 +420,61 @@
                       node.closest('.h24d-viewer-bar'));
         };
 
-        // Кадр едет за пальцем, а не переключается рывком. Тянем мышью или пальцем —
-        // фотография смещается за указателем и тускнеет; на отпускании либо уезжает
-        // совсем (кадр меняется), либо плавно возвращается на место.
-        var photoOf = function () { return viewer.querySelector('.h24d-viewer-photo'); };
+        // Карусель на двух слоях: текущий кадр и соседний. Пока тянем, оба едут вместе —
+        // соседний подтягивается с той стороны, откуда идёт жест. Раньше слой был один,
+        // за кадром оставался чёрный фон, и «другая фотография» не подтягивалась.
+        var photoOf = function () { return viewer.querySelector('.h24d-viewer-photo:not(.is-peek)'); };
+        var nextPhotoOf = function () { return viewer.querySelector('.h24d-viewer-photo.is-peek'); };
 
-        var setPhotoShift = function (shift, animate) {
-            var photo = photoOf();
-            if (!photo) { return; }
-
-            photo.style.transition = animate ? 'transform .18s ease, opacity .18s ease' : 'none';
-            photo.style.transform = shift === 0 ? 'translateX(0)' : 'translateX(' + shift + 'px)';
-            photo.style.opacity = shift === 0 ? '1' : String(Math.max(.35, 1 - Math.abs(shift) / 360));
+        var stageWidth = function () {
+            var stage = viewer.querySelector('.h24d-viewer-stage');
+            return stage ? stage.clientWidth : 360;
         };
 
-        // Новый кадр «въезжает» с той стороны, куда ушёл предыдущий.
-        var slideInPhoto = function (fromShift) {
-            var photo = photoOf();
-            if (!photo) { return; }
-
-            photo.style.transition = 'none';
-            photo.style.transform = 'translateX(' + fromShift + 'px)';
-            photo.style.opacity = '0';
-
-            window.requestAnimationFrame(function () {
-                photo.style.transition = 'transform .18s ease, opacity .18s ease';
-                photo.style.transform = 'translateX(0)';
-                photo.style.opacity = '1';
-            });
+        // Сосед по кругу: листаем так же, как стрелками.
+        var neighbourUrl = function (dir) {
+            if (viewerUrls.length < 2) { return ''; }
+            var index = (viewerIndex + dir + viewerUrls.length) % viewerUrls.length;
+            return viewerUrls[index] || '';
         };
+
+        // Кладём соседний кадр за краем сцены, чтобы он въехал при жесте.
+        var placeNeighbour = function (dir) {
+            var next = nextPhotoOf();
+            if (!next) { return; }
+
+            var url = neighbourUrl(dir);
+            var width = stageWidth();
+
+            if (url) {
+                if (next.getAttribute('src') !== url) { next.src = url; }
+                next.style.visibility = 'visible';
+            } else {
+                next.removeAttribute('src');
+                next.style.visibility = 'hidden';
+            }
+
+            next.style.transition = 'none';
+            next.style.transform = 'translateX(' + (dir > 0 ? width : -width) + 'px)';
+        };
+
+        var shiftLayers = function (shift, dir, animate) {
+            var photo = photoOf();
+            var next = nextPhotoOf();
+            var easing = animate ? 'transform .2s ease' : 'none';
+
+            if (photo) {
+                photo.style.transition = easing;
+                photo.style.transform = 'translateX(' + shift + 'px)';
+            }
+
+            if (next) {
+                next.style.transition = easing;
+                next.style.transform = 'translateX(' + ((dir > 0 ? stageWidth() : -stageWidth()) + shift) + 'px)';
+            }
+        };
+
+        var swipeDir = 0;
 
         viewer.addEventListener('pointerdown', function (event) {
             if (event.pointerType === 'mouse' && event.button !== 0) { return; }
@@ -452,8 +483,7 @@
             swipeFromX = event.clientX;
             swipeFromY = event.clientY;
             swipeId = event.pointerId;
-
-            setPhotoShift(0, false);
+            swipeDir = 0;
         });
 
         viewer.addEventListener('pointermove', function (event) {
@@ -465,7 +495,15 @@
             // Вертикальное движение — не наше: пусть страница решает сама.
             if (Math.abs(dx) < Math.abs(dy)) { return; }
 
-            setPhotoShift(dx, false);
+            var dir = dx < 0 ? 1 : -1;
+
+            // Направление сменилось — соседний слой переставляем на другую сторону.
+            if (dir !== swipeDir) {
+                swipeDir = dir;
+                placeNeighbour(dir);
+            }
+
+            shiftLayers(dx, dir, false);
         });
 
         viewer.addEventListener('pointerup', function (event) {
@@ -476,9 +514,19 @@
             var dx = event.clientX - swipeFromX;
             var dy = event.clientY - swipeFromY;
 
-            // Мах не случился — кадр плавно возвращается на место.
-            if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) {
-                setPhotoShift(0, true);
+            var dir = dx < 0 ? 1 : -1;
+            var width = stageWidth();
+
+            // Мах не случился — оба слоя плавно возвращаются на место.
+            if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) {
+                shiftLayers(0, dir, true);
+
+                // Соседний слой после возврата гасим: он снова за краем и не нужен.
+                var peek = nextPhotoOf();
+                if (peek) {
+                    window.setTimeout(function () { peek.style.visibility = 'hidden'; }, 210);
+                }
+
                 return;
             }
 
@@ -486,20 +534,39 @@
             // закрыть просмотрщик — клик по сцене у нас означает «закрыть».
             swipeAt = Date.now();
 
-            // Уводим кадр в сторону маха, меняем и впускаем новый с другой стороны.
-            var outShift = dx < 0 ? -120 : 120;
-            setPhotoShift(outShift, true);
+            // Доводим жест: текущий кадр уезжает за край, соседний встаёт на его место.
+            shiftLayers(dir > 0 ? -width : width, dir, true);
 
             window.setTimeout(function () {
-                viewerStep(dx < 0 ? 1 : -1);
-                slideInPhoto(-outShift);
-            }, 160);
+                viewerStep(dir);
+
+                // Сброс без анимации: новый кадр уже стоит на месте, «соседний» слой
+                // уходит за край до следующего жеста.
+                var photo = photoOf();
+                var next = nextPhotoOf();
+
+                if (photo) {
+                    photo.style.transition = 'none';
+                    photo.style.transform = 'translateX(0)';
+                }
+
+                if (next) {
+                    next.style.transition = 'none';
+                    next.style.transform = 'translateX(' + (dir > 0 ? width : -width) + 'px)';
+                    // Слой гасим: он уже за краем, но в разметке остался бы и добавлял
+                    // сцене лишнюю ширину.
+                    next.style.visibility = 'hidden';
+                }
+
+                swipeDir = 0;
+            }, 210);
         });
 
-        // Указатель пропал (палец выскользнул за экран) — кадр возвращаем на место.
+        // Указатель пропал (палец выскользнул за экран) — слои возвращаем на место.
         viewer.addEventListener('pointercancel', function () {
             swipeId = null;
-            setPhotoShift(0, true);
+            shiftLayers(0, swipeDir || 1, true);
+            swipeDir = 0;
         });
 
         viewer.addEventListener('click', function (event) {
@@ -552,7 +619,7 @@
     function renderViewer() {
         if (!viewer) { return; }
 
-        var photo = viewer.querySelector('.h24d-viewer-photo');
+        var photo = viewer.querySelector('.h24d-viewer-photo:not(.is-peek)');
         photo.src = viewerUrls[viewerIndex] || '';
         photo.alt = 'Фото ' + (viewerIndex + 1) + ' из ' + viewerUrls.length;
 
