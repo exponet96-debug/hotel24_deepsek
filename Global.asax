@@ -1667,12 +1667,18 @@
                 Dim isRussia As Boolean = Not String.IsNullOrEmpty(country) AndAlso _
                     String.Equals(country.Trim(), RussiaCountryCode, StringComparison.OrdinalIgnoreCase)
 
-                ' ---- Заслонка для прихода из Google без русского языка из-за границы ----
+                ' ---- Заслонка: приход из Google или с главной Яндекса без русского языка ----
                 '
-                ' Правило владельца: Accept-Language без ru, Referer с google, адрес не из
-                ' России — капча. Такой заход выглядит как обычный посетитель, но приходит
-                ' пачками с чужих адресов, а страну и язык перебор подделывает по-разному;
-                ' капча не отказывает живому человеку и отсекает автоматический перебор.
+                ' Правило владельца: Accept-Language без ru, Referer с google (любая страница)
+                ' или с главной Яндекса, адрес не из России — капча. Такой заход выглядит как
+                ' обычный посетитель, но приходит пачками с чужих адресов, а страну и язык
+                ' перебор подделывает по-разному; капча не отказывает живому человеку и
+                ' отсекает автоматический перебор.
+                '
+                ' У Яндекса берём именно ГЛАВНУЮ, а не выдачу: по ссылке из выдачи приходят
+                ' живые люди, и там исключение для поисковых переходов должно работать как
+                ' раньше. Признак главной — хост yandex.ru (с www и любым поддоменом) и путь
+                ' «/» или пустой.
                 '
                 ' Стоит ДО правил по странам. Иначе американец, пришедший из Google, проходил
                 ' бы по исключению для поисковых переходов (CameFromSearchEngine) и капчу не
@@ -1687,7 +1693,7 @@
                 If Not isRussia AndAlso _
                    Not IsCrawlerBypassAgent() AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
-                   IsGoogleReferer() AndAlso _
+                   (IsGoogleReferer() OrElse IsYandexHomeReferer()) AndAlso _
                    Not LanguageHeaderHasRussian() AndAlso _
                    AcceptsHtml() Then
                     RespondChallenge(clientIp, False, True)
@@ -3494,6 +3500,20 @@
         End If
 
         Return String.Equals(country.Trim(), RussiaCountryCode, StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
+    ''' Пришёл ли посетитель с ГЛАВНОЙ Яндекса (yandex.ru с www или любым поддоменом,
+    ''' путь пустой или «/»). Выдача Яндекса сюда не попадает намеренно: по ссылке из
+    ''' выдачи приходят живые люди, и для них остаётся общее исключение поисковых
+    ''' переходов (CameFromSearchEngine).
+    '''
+    ''' Собран из двух уже проверенных частей: RefererHostMatches("yandex.ru") разбирает
+    ''' узел и ловит поддомены, RefererPathIsRoot проверяет, что путь — главная. Своего
+    ''' разбора строки здесь нет, чтобы не завести третий.
+    ''' </summary>
+    Function IsYandexHomeReferer() As Boolean
+        Return RefererHostMatches("yandex.ru") AndAlso RefererPathIsRoot()
     End Function
 
     ''' <summary>
