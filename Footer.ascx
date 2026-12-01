@@ -915,6 +915,15 @@
         return date.getDate() + ' ' + MONTHS_GENITIVE[date.getMonth()];
     }
 
+    // Короткая запись для полей формы — как в главном поиске сайта: «вт, 1 дек.».
+    function shortWeekday(date) {
+        return WEEKDAYS_SHORT[date.getDay()];
+    }
+
+    function shortDayMonth(date) {
+        return date.getDate() + ' ' + MONTHS_SHORT[date.getMonth()] + '.';
+    }
+
     function sameDay(a, b) {
         return a && b &&
             a.getFullYear() === b.getFullYear() &&
@@ -1277,8 +1286,9 @@
 
         var row = make('div', 'h24d-search-row');
 
-        // Одно поле на весь диапазон: «7 декабря — 24 декабря». Так это и есть рендж-пикер:
-        // один контрол, внутри которого выбираются оба конца.
+        // Одно поле на весь диапазон: «вт, 1 дек. — ср, 2 дек.». Так это и есть рендж-пикер:
+        // один контрол, внутри которого выбираются оба конца. Вид — как у главного поиска
+        // сайта: подпись сверху, значение снизу, иконка слева, янтарная рамка.
         var rangeField = make('button', 'h24d-field is-range');
         rangeField.type = 'button';
         rangeField.setAttribute('aria-label', 'Даты проживания');
@@ -1286,25 +1296,88 @@
         var rangeStart = state.start;
         var rangeEnd = addDays(state.start, state.nights);
 
-        rangeField.innerHTML = '<span class="h24d-field-value">' +
-            formatDayMonth(rangeStart) + ' — ' + formatDayMonth(rangeEnd) + '</span>' +
+        rangeField.innerHTML =
             '<span class="h24d-field-icon" aria-hidden="true">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
-            '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span>';
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>' +
+                '<path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>' +
+            '</span>' +
+            '<span class="h24d-field-text">' +
+                '<span class="h24d-field-caption">Выбрать даты</span>' +
+                '<span class="h24d-field-value">' +
+                    shortWeekday(rangeStart) + ', ' + shortDayMonth(rangeStart) + ' — ' +
+                    shortWeekday(rangeEnd) + ', ' + shortDayMonth(rangeEnd) +
+                '</span>' +
+            '</span>';
         row.appendChild(rangeField);
 
-        var guests = make('select', 'h24d-field is-guests');
+        // Гости: кнопка с подписью и значением плюс выпадающий список. Нативный select
+        // двухстрочным не сделать, а вид должен совпадать с полем дат.
+        var guestsValue = state.adults || 1;
+
+        var guestBox = make('div', 'h24d-guests');
+        var guests = make('button', 'h24d-field is-guests');
+        guests.type = 'button';
+        guests.setAttribute('aria-haspopup', 'listbox');
+        guests.setAttribute('aria-expanded', 'false');
         guests.setAttribute('aria-label', 'Гости');
 
-        var guestWords = ['взрослый', 'взрослых', 'взрослых', 'взрослых'];
+        var guestsLabel = function (count) {
+            return count + ' ' + (count === 1 ? 'взрослый' : 'взрослых');
+        };
+
+        var paintGuests = function () {
+            guests.innerHTML =
+                '<span class="h24d-field-icon" aria-hidden="true">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<path d="M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/></svg>' +
+                '</span>' +
+                '<span class="h24d-field-text">' +
+                    '<span class="h24d-field-caption">Количество гостей</span>' +
+                    '<span class="h24d-field-value">' + guestsLabel(guestsValue) + ' · 1 номер</span>' +
+                '</span>' +
+                '<span class="h24d-field-caret" aria-hidden="true">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<path d="m6 9.5 6 6 6-6"/></svg>' +
+                '</span>';
+        };
+        paintGuests();
+
+        var guestsMenu = make('div', 'h24d-guests-menu');
+        guestsMenu.hidden = true;
+        guestsMenu.setAttribute('role', 'listbox');
+
         for (var g = 1; g <= 4; g++) {
-            var option = document.createElement('option');
-            option.value = String(g);
-            option.textContent = g + ' ' + guestWords[g - 1];
-            if (g === state.adults) { option.selected = true; }
-            guests.appendChild(option);
+            (function (count) {
+                var item = make('button', 'h24d-guests-item');
+                item.type = 'button';
+                item.setAttribute('role', 'option');
+                item.textContent = guestsLabel(count);
+
+                item.addEventListener('click', function () {
+                    guestsValue = count;
+                    guestsMenu.hidden = true;
+                    guests.setAttribute('aria-expanded', 'false');
+                    paintGuests();
+
+                    var current = searchOf(id);
+                    applyRange(current.start, addDays(current.start, current.nights));
+                });
+
+                guestsMenu.appendChild(item);
+            })(g);
         }
-        row.appendChild(guests);
+
+        guests.addEventListener('click', function (event) {
+            event.stopPropagation();
+            var willOpen = guestsMenu.hidden;
+            guestsMenu.hidden = !willOpen;
+            guests.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+
+        guestBox.appendChild(guests);
+        guestBox.appendChild(guestsMenu);
+        row.appendChild(guestBox);
 
         var go = make('button', 'h24d-search-go');
         go.type = 'button';
@@ -1321,7 +1394,7 @@
             // Меняем общее состояние: следующие карточки откроются на эти же даты.
             globalSearch.start = from;
             globalSearch.nights = nights;
-            globalSearch.adults = Number(guests.value) || 1;
+            globalSearch.adults = Number(guestsValue) || 1;
 
             userWindow[id] = 0;
             windowIndex[id] = 0;
@@ -1352,13 +1425,6 @@
         });
 
         go.addEventListener('click', function () {
-            var current = searchOf(id);
-            applyRange(current.start, addDays(current.start, current.nights));
-        });
-
-        // Число взрослых — такой же параметр поиска, как даты: меняем и применяем сразу,
-        // не дожидаясь «Найти». Пересчёт цен, номеров и фоновое обновление списка те же.
-        guests.addEventListener('change', function () {
             var current = searchOf(id);
             applyRange(current.start, addDays(current.start, current.nights));
         });
@@ -3555,6 +3621,25 @@
 
         open(card);
     }, true);
+
+    // Клик мимо списка гостей закрывает его. Один слушатель на документ, а не по одному
+    // на каждую перерисовку формы: иначе они копились бы с каждым открытием панели.
+    document.addEventListener('click', function (event) {
+        var menus = document.querySelectorAll('.h24d-guests-menu');
+
+        for (var i = 0; i < menus.length; i++) {
+            var menu = menus[i];
+            if (menu.hidden) { continue; }
+
+            var box = menu.parentNode;
+            if (box && box.contains(event.target)) { continue; }
+
+            menu.hidden = true;
+
+            var button = box ? box.querySelector('.is-guests') : null;
+            if (button) { button.setAttribute('aria-expanded', 'false'); }
+        }
+    }, false);
 
     document.addEventListener('keydown', function (event) {
         // Пока открыт просмотрщик фото, Esc закрывает его, а не панель.
