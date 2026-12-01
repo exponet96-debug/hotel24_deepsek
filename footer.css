@@ -5999,7 +5999,10 @@ html[data-theme='dark'] .h24d-search-go:hover {
 .h24d-field.is-range {
     display: inline-flex;
     align-items: center;
-    justify-content: space-between;
+    /* Было space-between — от прежней раскладки, где иконка стояла справа. Теперь иконка
+       слева, а текст сразу за ней; с space-between он уезжал к правому краю и поле
+       выглядело перевёрнутым по сравнению с полем гостей. */
+    justify-content: flex-start;
     gap: .5rem;
     flex: 1 1 8.5rem;
     cursor: pointer;
