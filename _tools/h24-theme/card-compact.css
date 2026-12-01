@@ -2415,12 +2415,12 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
        возвращается к своему размеру — см. медиа-запрос с 761px. */
     flex: 1 1 100%;
     padding: .5rem 1rem;
-    border: 0;
-    /* Прямые углы, как у полей: скруглённая кнопка рядом с прямыми блоками выглядела
-       чужой. Оправа-тень повторяет форму автоматически. */
+    /* Тонкая янтарная рамка вместо толстой оправы-тени: 2px — как у полей формы.
+       Прежняя оправа 4px читалась как отдельная рамка вокруг кнопки и делала её
+       выше полей. Рамка входит в размер кнопки, поэтому высоты совпадают. */
+    border: 2px solid #ffc800;
     border-radius: 0;
-    /* Ярко-синяя кнопка в янтарной оправе — как у главного поиска сайта. Оправа сделана
-       тенью, а не рамкой: тогда она не увеличивает кнопку и не сдвигает строку. */
+    /* Ярко-синяя кнопка — как у главного поиска сайта. */
     background: #1a73e8;
     color: #fff;
     font-family: inherit;
@@ -2428,12 +2428,14 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     font-weight: 800;
     letter-spacing: .01em;
     cursor: pointer;
-    box-shadow: 0 0 0 4px #ffc800, 0 6px 16px rgba(26, 115, 232, .38);
-    transition: background .18s ease, box-shadow .18s ease, transform .12s ease;
+    /* Осталась только мягкая синяя тень: жёлтой оправы больше нет. */
+    box-shadow: 0 4px 12px rgba(26, 115, 232, .28);
+    transition: background .18s ease, box-shadow .18s ease, border-color .18s ease, transform .12s ease;
 }
 .h24d-search-go:hover {
     background: #1558b0;
-    box-shadow: 0 0 0 4px #f0b400, 0 8px 22px rgba(26, 115, 232, .5);
+    border-color: #f0b400;
+    box-shadow: 0 6px 18px rgba(26, 115, 232, .42);
 }
 .h24d-search-go:active { transform: translateY(1px); }
 .h24d-search-go:focus-visible { outline: 2px solid #1e3a8a; outline-offset: 5px; }
@@ -2457,11 +2459,13 @@ html[data-theme='dark'] .h24d-field {
 html[data-theme='dark'] .h24d-search-go {
     background: #3b82f6;
     color: #fff;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, .22), 0 6px 18px rgba(59, 130, 246, .35);
+    border-color: #ffc800;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, .35);
 }
 html[data-theme='dark'] .h24d-search-go:hover {
     background: #2563eb;
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, .3), 0 8px 22px rgba(59, 130, 246, .45);
+    border-color: #f0b400;
+    box-shadow: 0 6px 18px rgba(59, 130, 246, .45);
 }
 
 /* Кнопка-поле с датой: текст слева, иконка календаря справа. */
