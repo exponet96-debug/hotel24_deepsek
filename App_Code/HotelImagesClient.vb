@@ -408,10 +408,14 @@ Namespace HotelsApp
             Dim body As String = RequestUrl(url, token, extra)
             If body Is Nothing Then Return Nothing
 
-            ' Предложения меняются, но не посекундно: полчаса — разумный компромисс между
-            ' свежестью цены и нагрузкой на партнёра.
+            ' Предложения меняются, но не посекундно. Цены (hotels/hotel/offers) держим час:
+            ' календарь спрашивает по запросу на день, и при получасе активный посетитель
+            ' успевал сходить к партнёру дважды за одни сутки. Остальные ответы — полчаса.
+            Dim minutes As Integer = 30
+            If path.Trim("/"c).ToLowerInvariant() = "hotels/hotel/offers" Then minutes = 60
+
             HttpRuntime.Cache.Insert(cacheKey, body, Nothing,
-                DateTime.UtcNow.AddMinutes(30), Cache.NoSlidingExpiration)
+                DateTime.UtcNow.AddMinutes(minutes), Cache.NoSlidingExpiration)
 
             Return body
         End Function
