@@ -2379,8 +2379,7 @@
         note.textContent = available.length + ' ' +
             (available.length === 1 ? 'номер' : (available.length < 5 ? 'номера' : 'номеров')) +
             ' на ' + guestsText + ', ' + nightsText +
-            ' · ' + formatDayMonth(state.start) + ' — ' + formatDayMonth(addDays(state.start, state.nights)) +
-            '. Цены — по данным партнёра.';
+            ' · ' + formatDayMonth(state.start) + ' — ' + formatDayMonth(addDays(state.start, state.nights));
         block.appendChild(note);
 
         for (var r = 0; r < available.length; r++) {
