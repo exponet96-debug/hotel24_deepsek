@@ -663,7 +663,7 @@
     function priceTextFor(hotelId, index) {
         var cache = priceCache[hotelId];
         if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
-        if (cache[index] === null) { return 'нет мест'; }
+        // Прочерк вместо «нет мест»: в узкой карточке слово переносилось на две строки.\n        if (cache[index] === null) { return '—'; }
         return 'от ' + formatMoney(cache[index]);
     }
 
@@ -1037,9 +1037,9 @@
             } else if (price && price.value) {
                 priceNode.textContent = Math.round(price.value) + ' ₽';
             } else if (price === null) {
-                // Ответ пришёл, мест нет: пишем это красным, чтобы пустая клетка не
-                // выглядела как «цена ещё не загрузилась».
-                priceNode.textContent = 'нет мест';
+                // Ответ пришёл, мест нет: прочерк красным. Слово «нет мест» занимало всю
+                // ширину клетки и ломало сетку календаря; тире читается там лучше.
+                priceNode.textContent = '—';
                 priceNode.className = 'h24d-dp-price is-empty';
             } else {
                 priceNode.textContent = '';
