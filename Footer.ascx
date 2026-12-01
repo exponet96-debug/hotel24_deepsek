@@ -1326,7 +1326,13 @@
         guests.setAttribute('aria-expanded', 'false');
         guests.setAttribute('aria-label', 'Гости');
 
+        // В поле — короткое «2 взр.»: полное слово отнимало ширину у даты и не влезало
+        // на узкой панели. В самом списке слова полные: там место есть и так понятнее.
         var guestsLabel = function (count) {
+            return count + ' взр.';
+        };
+
+        var guestsMenuLabel = function (count) {
             return count + ' ' + (count === 1 ? 'взрослый' : 'взрослых');
         };
 
@@ -1360,7 +1366,7 @@
                 var item = make('button', 'h24d-guests-item');
                 item.type = 'button';
                 item.setAttribute('role', 'option');
-                item.textContent = guestsLabel(count);
+                item.textContent = guestsMenuLabel(count);
 
                 item.addEventListener('click', function () {
                     guestsValue = count;
