@@ -5829,7 +5829,9 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    gap: .5rem;
+    /* Промежутков между полями и кнопкой нет — по просьбе владельца блоки стоят
+       вплотную. Раньше между ними было .5rem. */
+    gap: 0;
 }
 
 /* Поле формы — как у главного поиска сайта: белая карточка с янтарной рамкой,
