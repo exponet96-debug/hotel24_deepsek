@@ -1305,8 +1305,12 @@
             '<span class="h24d-field-text">' +
                 '<span class="h24d-field-caption">Выбрать даты</span>' +
                 '<span class="h24d-field-value">' +
-                    shortWeekday(rangeStart) + ', ' + shortDayMonth(rangeStart) + ' — ' +
-                    shortWeekday(rangeEnd) + ', ' + shortDayMonth(rangeEnd) +
+                    // День недели — отдельным куском: на узкой панели он скрывается
+                    // стилями, и дата «1 дек. — 2 дек.» помещается целиком.
+                    '<span class="h24d-date-wd">' + shortWeekday(rangeStart) + ', </span>' +
+                    shortDayMonth(rangeStart) + ' — ' +
+                    '<span class="h24d-date-wd">' + shortWeekday(rangeEnd) + ', </span>' +
+                    shortDayMonth(rangeEnd) +
                 '</span>' +
             '</span>';
         row.appendChild(rangeField);

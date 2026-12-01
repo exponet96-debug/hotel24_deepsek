@@ -5919,6 +5919,11 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     .h24d-field-value { font-size: .8125rem; }
     .h24d-guests-rooms { display: none; }
 
+    /* День недели и иконка гостей на узкой панели скрываются: без них дата
+       «1 дек. — 2 дек.» и «1 взрослый» помещаются целиком, а не обрезаются. */
+    .h24d-date-wd { display: none; }
+    .h24d-guests .h24d-field-icon { display: none; }
+
     .h24d-search-go {
         padding: .5rem .75rem;
         font-size: .8125rem;
