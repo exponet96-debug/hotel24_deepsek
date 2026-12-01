@@ -6377,10 +6377,14 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
        длинное название («Соотношение цены и качества») растягивало свою колонку и
        полоски в двух колонках выходили разной длины. Ноль в minmax это запрещает. */
     grid-template-columns: minmax(0, 1fr);
-    gap: .75rem 1.5rem;
+    gap: 1rem 1.5rem;
 }
 
-.h24d-feel-row { min-width: 0; }
+.h24d-feel-row {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
 
 .h24d-feel-head {
     display: flex;
@@ -6409,6 +6413,10 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
 }
 
 .h24d-feel-track {
+    /* Прижимает полоску к низу ячейки. Без этого длинное название («Соотношение цены и
+       качества») переносилось на две строки, и полоска в этой колонке съезжала ниже —
+       ряд выглядел рваным. */
+    margin-top: auto;
     height: .375rem;
     border-radius: 999px;
     background: #e9edf3;
