@@ -4218,8 +4218,11 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
 .h24d-prev { left: .5rem; }
 .h24d-next { right: .5rem; }
 
+/* Кружки-точки под лентой фотографий убраны совсем: панель их больше не рисует, а это
+   правило гасит и старую разметку, если она где-то осталась. Навигация — стрелки по
+   бокам и счётчик «3 / 60» в полосе раздела. */
 .h24d-dots {
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     gap: .375rem;
