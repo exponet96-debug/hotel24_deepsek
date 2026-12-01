@@ -897,6 +897,7 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
     .h24d-search .h24d-search-row { flex-wrap: nowrap; }
     .h24d-search .h24d-field.is-range { flex: 2 1 auto; }
     .h24d-search .h24d-guests { flex: 0 1 auto; }
+    .h24d-search .h24d-search-go { flex: 0 0 auto; }
 
     .h24d-head {
         background: #4f46e5;
@@ -2363,41 +2364,13 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 
 .h24d-field.is-range { flex: 1 1 100%; min-width: 0; }
 
-/* Телефон: панель уже 520px, и три контрола в строку влезают только в компактном виде.
-   Подписи убираем (значения понятны по иконкам), отступы и иконки уменьшаем,
-   «· 1 номер» скрываем. Так форма остаётся одной строкой, а не тремя. */
-@media (max-width: 520px) {
-    .h24d-search-row { flex-wrap: nowrap; }
-
-    .h24d-field {
-        padding: .5rem .5rem;
-        gap: .375rem;
-        border-radius: .625rem;
-    }
-
-    .h24d-field.is-range { flex: 1 1 auto; }
-    .h24d-guests { flex: 0 0 auto; }
-
-    .h24d-field-caption { display: none; }
-    .h24d-field-icon { width: 1.125rem; height: 1.125rem; }
-    .h24d-field-value { font-size: .8125rem; }
-    .h24d-guests-rooms { display: none; }
-
-    /* День недели и иконка гостей на узкой панели скрываются: без них дата
-       «1 дек. — 2 дек.» и «1 взрослый» помещаются целиком, а не обрезаются. */
-    .h24d-date-wd { display: none; }
-    .h24d-guests .h24d-field-icon { display: none; }
-
-    .h24d-search-go {
-        padding: .5rem .75rem;
-        font-size: .8125rem;
-        box-shadow: 0 0 0 3px #ffc800, 0 4px 12px rgba(26, 115, 232, .32);
-    }
-}
 .h24d-field.is-guests { flex: 0 0 auto; }
 
-/* Обёртка нужна для выпадающего списка: он позиционируется от неё. */
-.h24d-guests { position: relative; flex: 1 1 auto; display: flex; }
+/* Обёртка нужна для выпадающего списка: он позиционируется от неё.
+   На телефоне поле гостей занимает всю ширину — как и поле дат, и кнопка: три
+   контрола в столбик, подписи и полные значения читаются, ничего не обрезается.
+   С 761px панель шире, и там они встают в одну строку (см. медиа-запрос выше). */
+.h24d-guests { position: relative; flex: 1 1 100%; display: flex; }
 
 /* Кнопка внутри обёртки занимает её ширину целиком, чтобы выпадающий список совпадал
    с полем по ширине. */
@@ -2434,7 +2407,9 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 .h24d-guests-item:hover { background: #fff7db; }
 
 .h24d-search-go {
-    flex: 0 0 auto;
+    /* Телефон: кнопка во всю ширину, как на снимке владельца. На широкой панели она
+       возвращается к своему размеру — см. медиа-запрос с 761px. */
+    flex: 1 1 100%;
     padding: .5rem 1rem;
     border: 0;
     border-radius: .625rem;
