@@ -5172,6 +5172,10 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     height: 100%;
     object-fit: contain;
     object-position: center;
+    /* Перетаскивание картинки браузером перехватывало свайп: вместо листания кадра
+       начиналось «перетаскивание изображения». */
+    -webkit-user-drag: none;
+    user-select: none;
 }
 
 /* Кнопка ⤡ — увеличение кадра ВНУТРИ области просмотра: вдвое, с прокруткой сцены.

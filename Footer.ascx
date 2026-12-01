@@ -502,42 +502,56 @@
             '<div class="h24d-viewer-thumbs"></div>' +
             '<div class="h24d-viewer-dots" hidden></div>';
 
-        // Свайп по кадру: влево — следующий, вправо — предыдущий. На телефоне это
-        // основной способ листать, стрелки там мелкие.
+        // Свайп по кадру: влево — следующий, вправо — предыдущий.
         //
-        // Жест засчитывается, только если движение явно горизонтальное и длиннее 40 px:
-        // иначе обычная попытка прокрутить страницу вверх-вниз листала бы фотографии.
-        var swipeStartX = 0;
-        var swipeStartY = 0;
-        var swipeTracking = false;
+        // На Pointer Events, а не на touch-событиях: они приходят и от пальца, и от мыши,
+        // то есть жест проверяется обычным перетаскиванием без телефона. Одна ветка кода
+        // вместо двух, и она же работает в эмуляции мобильного в DevTools.
+        //
+        // Жест засчитывается, если движение явно горизонтальное и длиннее 30 px: иначе
+        // попытка прокрутить кадр вверх-вниз листала бы фотографии.
+        var swipeFromX = 0;
+        var swipeFromY = 0;
+        var swipeId = null;
         var swipeAt = 0;
 
-        var stageNode = viewer.querySelector('.h24d-viewer-stage');
+        var isSwipeBlocker = function (node) {
+            if (!node || !node.closest) { return false; }
 
-        stageNode.addEventListener('touchstart', function (event) {
-            if (!event.touches || event.touches.length !== 1) { return; }
-            swipeStartX = event.touches[0].clientX;
-            swipeStartY = event.touches[0].clientY;
-            swipeTracking = true;
-        }, { passive: true });
+            // Кнопки и полоса миниатюр живут своей жизнью: по ним свайпать не надо.
+            return !!(node.closest('.h24d-viewer-thumbs') ||
+                      node.closest('.h24d-viewer-close') ||
+                      node.closest('.h24d-viewer-arrow') ||
+                      node.closest('.h24d-viewer-bar'));
+        };
 
-        stageNode.addEventListener('touchend', function (event) {
-            if (!swipeTracking) { return; }
-            swipeTracking = false;
+        viewer.addEventListener('pointerdown', function (event) {
+            if (event.pointerType === 'mouse' && event.button !== 0) { return; }
+            if (isSwipeBlocker(event.target)) { return; }
 
-            var touch = event.changedTouches && event.changedTouches[0];
-            if (!touch) { return; }
+            swipeFromX = event.clientX;
+            swipeFromY = event.clientY;
+            swipeId = event.pointerId;
+        });
 
-            var dx = touch.clientX - swipeStartX;
-            var dy = touch.clientY - swipeStartY;
+        viewer.addEventListener('pointerup', function (event) {
+            if (swipeId === null || event.pointerId !== swipeId) { return; }
 
-            if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) { return; }
+            swipeId = null;
 
-            // Отметка времени нужна, чтобы клик, который браузер пришлёт после свайпа,
-            // не закрыл просмотрщик: клик по сцене у нас означает «закрыть».
+            var dx = event.clientX - swipeFromX;
+            var dy = event.clientY - swipeFromY;
+
+            if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) { return; }
+
+            // Отметка времени: клик, который браузер пришлёт после свайпа, не должен
+            // закрыть просмотрщик — клик по сцене у нас означает «закрыть».
             swipeAt = Date.now();
             viewerStep(dx < 0 ? 1 : -1);
-        }, { passive: true });
+        });
+
+        // Указатель пропал (палец выскользнул за экран) — сбрасываем начало жеста.
+        viewer.addEventListener('pointercancel', function () { swipeId = null; });
 
         viewer.addEventListener('click', function (event) {
             var target = event.target;
