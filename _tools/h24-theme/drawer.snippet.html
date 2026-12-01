@@ -3367,6 +3367,13 @@
         event.preventDefault();
         event.stopPropagation();
 
+        // Цель Метрики — именно открытие карточки человеком. Стоит здесь, а не в open(),
+        // потому что open() вызывается ещё и на каждую догрузку данных: там цель считала
+        // бы одно открытие по нескольку раз.
+        if (typeof ym === 'function') {
+            ym(9288445, 'reachGoal', 'open_card_hotel');
+        }
+
         open(card);
     }, true);
 
