@@ -415,6 +415,36 @@
                       node.closest('.h24d-viewer-bar'));
         };
 
+        // Кадр едет за пальцем, а не переключается рывком. Тянем мышью или пальцем —
+        // фотография смещается за указателем и тускнеет; на отпускании либо уезжает
+        // совсем (кадр меняется), либо плавно возвращается на место.
+        var photoOf = function () { return viewer.querySelector('.h24d-viewer-photo'); };
+
+        var setPhotoShift = function (shift, animate) {
+            var photo = photoOf();
+            if (!photo) { return; }
+
+            photo.style.transition = animate ? 'transform .18s ease, opacity .18s ease' : 'none';
+            photo.style.transform = shift === 0 ? 'translateX(0)' : 'translateX(' + shift + 'px)';
+            photo.style.opacity = shift === 0 ? '1' : String(Math.max(.35, 1 - Math.abs(shift) / 360));
+        };
+
+        // Новый кадр «въезжает» с той стороны, куда ушёл предыдущий.
+        var slideInPhoto = function (fromShift) {
+            var photo = photoOf();
+            if (!photo) { return; }
+
+            photo.style.transition = 'none';
+            photo.style.transform = 'translateX(' + fromShift + 'px)';
+            photo.style.opacity = '0';
+
+            window.requestAnimationFrame(function () {
+                photo.style.transition = 'transform .18s ease, opacity .18s ease';
+                photo.style.transform = 'translateX(0)';
+                photo.style.opacity = '1';
+            });
+        };
+
         viewer.addEventListener('pointerdown', function (event) {
             if (event.pointerType === 'mouse' && event.button !== 0) { return; }
             if (isSwipeBlocker(event.target)) { return; }
@@ -422,6 +452,20 @@
             swipeFromX = event.clientX;
             swipeFromY = event.clientY;
             swipeId = event.pointerId;
+
+            setPhotoShift(0, false);
+        });
+
+        viewer.addEventListener('pointermove', function (event) {
+            if (swipeId === null || event.pointerId !== swipeId) { return; }
+
+            var dx = event.clientX - swipeFromX;
+            var dy = event.clientY - swipeFromY;
+
+            // Вертикальное движение — не наше: пусть страница решает сама.
+            if (Math.abs(dx) < Math.abs(dy)) { return; }
+
+            setPhotoShift(dx, false);
         });
 
         viewer.addEventListener('pointerup', function (event) {
@@ -432,16 +476,31 @@
             var dx = event.clientX - swipeFromX;
             var dy = event.clientY - swipeFromY;
 
-            if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) { return; }
+            // Мах не случился — кадр плавно возвращается на место.
+            if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) {
+                setPhotoShift(0, true);
+                return;
+            }
 
             // Отметка времени: клик, который браузер пришлёт после свайпа, не должен
             // закрыть просмотрщик — клик по сцене у нас означает «закрыть».
             swipeAt = Date.now();
-            viewerStep(dx < 0 ? 1 : -1);
+
+            // Уводим кадр в сторону маха, меняем и впускаем новый с другой стороны.
+            var outShift = dx < 0 ? -120 : 120;
+            setPhotoShift(outShift, true);
+
+            window.setTimeout(function () {
+                viewerStep(dx < 0 ? 1 : -1);
+                slideInPhoto(-outShift);
+            }, 160);
         });
 
-        // Указатель пропал (палец выскользнул за экран) — сбрасываем начало жеста.
-        viewer.addEventListener('pointercancel', function () { swipeId = null; });
+        // Указатель пропал (палец выскользнул за экран) — кадр возвращаем на место.
+        viewer.addEventListener('pointercancel', function () {
+            swipeId = null;
+            setPhotoShift(0, true);
+        });
 
         viewer.addEventListener('click', function (event) {
             var target = event.target;
