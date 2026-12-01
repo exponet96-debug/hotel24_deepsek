@@ -949,8 +949,10 @@
                '&query=' + encodeURIComponent(query);
     }
 
-    // Цены за день. Последовательно и не больше двенадцати за одно открытие месяца:
-    // остальные подхватятся при следующем открытии или прокрутке месяцев.
+    // Цены за день. Качаем ВЕСЬ показываемый месяц: раньше за одно открытие уходило не
+    // больше двенадцати запросов, и во второй половине сетки цены появлялись только после
+    // повторного открытия. Держим не больше трёх запросов одновременно — у прокси лимит
+    // 60 обращений в минуту на адрес, а месяц это до 31 запроса.
     function loadDayPrices(hotelId, month, done) {
         var cache = dayPriceMap(hotelId);
         var today = todayDate();
@@ -962,31 +964,48 @@
             if (date < today) { continue; }
             if (cache[dayKey(date)] !== undefined) { continue; }
             pending.push(date);
-            if (pending.length >= 12) { break; }
         }
         if (!pending.length) { return; }
 
-        var step = function () {
-            if (!pending.length) { return; }
+        var workers = Math.min(3, pending.length);
+        var running = 0;
+        var lastPaint = 0;
 
-            var date = pending.shift();
-            var key = dayKey(date);
-            cache[key] = 'loading';
-
-            getJson(dayOfferUrl(hotelId, date), 9000)
-                .then(function (data) {
-                    cache[key] = minOfferPrice(data && data.rooms);
-                    if (done) { done(); }
-                    step();
-                })
-                .catch(function () {
-                    cache[key] = null;
-                    if (done) { done(); }
-                    step();
-                });
+        // Перерисовку сетки на каждый ответ не делаем: тридцать перерисовок подряд
+        // заметны. Обновляем не чаще чем раз в 120 мс, последний ответ рисуем всегда.
+        var paint = function () {
+            var now = Date.now();
+            if (done && (now - lastPaint > 120 || (!pending.length && running === 0))) {
+                lastPaint = now;
+                done();
+            }
         };
 
-        step();
+        var pump = function () {
+            while (pending.length && running < workers) {
+                (function (date) {
+                    var key = dayKey(date);
+                    cache[key] = 'loading';
+                    running++;
+
+                    getJson(dayOfferUrl(hotelId, date), 9000)
+                        .then(function (data) {
+                            cache[key] = minOfferPrice(data && data.rooms);
+                        })
+                        .catch(function () {
+                            // Ошибка — тоже «нет данных»: клетка не должна висеть на «…».
+                            cache[key] = null;
+                        })
+                        .then(function () {
+                            running--;
+                            paint();
+                            pump();
+                        });
+                })(pending.shift());
+            }
+        };
+
+        pump();
     }
 
     function buildPicker() {
@@ -1121,6 +1140,11 @@
                 priceNode.textContent = '…';
             } else if (price && price.value) {
                 priceNode.textContent = Math.round(price.value) + ' ₽';
+            } else if (price === null) {
+                // Ответ пришёл, мест нет: пишем это красным, чтобы пустая клетка не
+                // выглядела как «цена ещё не загрузилась».
+                priceNode.textContent = 'нет мест';
+                priceNode.className = 'h24d-dp-price is-empty';
             } else {
                 priceNode.textContent = '';
             }
