@@ -2807,8 +2807,10 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
    стороне гостиницы. Зелёный тот же, что у «Включён завтрак», — это оценка гостей,
    а не наши данные. */
 .h24d-feel {
+    /* Отступы по бокам как у «Удобств» и «Расположения» (padding: … 1rem): блок стоял
+       от края до края и выбивался из ряда, особенно зелёной плашкой. */
     margin: 1rem 0 0;
-    padding: 1rem 0 0;
+    padding: 1rem 1rem 0;
     border-top: 1px solid #eef2f7;
 }
 
