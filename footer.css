@@ -6346,6 +6346,10 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
     margin: 1rem 0 0;
     padding: 1rem 0 0;
     border-top: 1px solid #eef2f7;
+    /* Блок уже во всю ширину панели — по просьбе владельца ограничили: длинные полоски
+       на всю ширину выглядели растянутыми. 30rem — примерно две трети широкой панели;
+       на телефоне ширина и так меньше, там ограничение не действует. */
+    max-width: 30rem;
 }
 
 .h24d-feel-teaser {
