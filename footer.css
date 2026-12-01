@@ -6338,4 +6338,98 @@ html[data-theme='dark'] .h24d-room-trend.is-up { background: rgba(239, 68, 68, .
 
 html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: #64748b; }
 
+/* ---- «Что понравилось гостям» ---------------------------------------------
+   Оценки из ответа партнёра: зелёная плашка с фразой Яндекса и полоски по каждой
+   стороне гостиницы. Зелёный тот же, что у «Включён завтрак», — это оценка гостей,
+   а не наши данные. */
+.h24d-feel {
+    margin: 1rem 0 0;
+    padding: 1rem 0 0;
+    border-top: 1px solid #eef2f7;
+}
+
+.h24d-feel-teaser {
+    margin: 0 0 .875rem;
+    padding: .625rem .75rem;
+    border: 1px solid #bbf7d0;
+    border-radius: .625rem;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+
+.h24d-feel-title {
+    margin: 0 0 .75rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #0b1220;
+}
+
+.h24d-feel-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .75rem 1.5rem;
+}
+
+.h24d-feel-row { min-width: 0; }
+
+.h24d-feel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .3125rem;
+}
+
+.h24d-feel-name {
+    font-size: .875rem;
+    color: #334155;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.h24d-feel-value {
+    flex: 0 0 auto;
+    font-size: .9375rem;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.h24d-feel-track {
+    height: .375rem;
+    border-radius: 999px;
+    background: #e9edf3;
+    overflow: hidden;
+}
+
+.h24d-feel-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #22c55e;
+}
+
+@media (min-width: 761px) {
+    .h24d-feel-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 899px) {
+    .h24d-feel { order: 8; }
+}
+
+html[data-theme='dark'] .h24d-feel { border-top-color: #222c38; }
+html[data-theme='dark'] .h24d-feel-title { color: #e6eaef; }
+html[data-theme='dark'] .h24d-feel-teaser {
+    border-color: #166534;
+    background: rgba(34, 197, 94, .12);
+    color: #4ade80;
+}
+html[data-theme='dark'] .h24d-feel-name { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-feel-value { color: #e6eaef; }
+html[data-theme='dark'] .h24d-feel-track { background: #232e3a; }
+
 /* h24-card-compact — конец блока. */

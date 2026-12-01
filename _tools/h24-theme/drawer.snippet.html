@@ -2137,6 +2137,7 @@
             .then(function (data) {
                 detailsCache[id] = (data && data.amenities) ? data : null;
                 if (currentCard === card && panel && panel.classList.contains('is-open')) {
+                    refreshFeatureRatings(card);
                     refreshAmenities(card);
                     refreshLocation(card);
                     refreshWalk(card);
@@ -2280,6 +2281,104 @@
 
     function refreshAmenities(card) {
         refreshBlock(card, '.h24d-amen', function () { return buildAmenities(card); });
+    }
+
+    function refreshFeatureRatings(card) {
+        refreshBlock(card, '.h24d-feel', function () { return buildFeatureRatings(card); });
+    }
+
+    // ---- «Что понравилось гостям» -------------------------------------------
+    // Источник — ratings.feature_ratings в ответе /hotels/hotel:
+    //   { name: "Питание", positive_percent: 100 }
+    // и teaser — готовая фраза Яндекса вида «100% гостей понравилось питание».
+    // Пока ответ не приехал, блок не показывается: пустые полоски хуже их отсутствия.
+    function featureRatingRows(card) {
+        var id = hotelIdOf(card);
+        var raw = detailsCache[id];
+        var api = hotelCache[id];
+        var rows = [];
+
+        if (raw && raw.ratings && raw.ratings.feature_ratings) {
+            var list = raw.ratings.feature_ratings;
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i] || {};
+                var value = Number(item.positive_percent);
+                if (!item.name || !value) { continue; }
+                rows.push({ name: item.name, percent: Math.max(0, Math.min(100, Math.round(value))) });
+            }
+        } else if (api && api.FeatureRatings) {
+            var pascal = api.FeatureRatings;
+            for (var p = 0; p < pascal.length; p++) {
+                var row = pascal[p] || {};
+                var percent = Number(row.PositivePercent);
+                if (!row.Name || !percent) { continue; }
+                rows.push({ name: row.Name, percent: Math.max(0, Math.min(100, Math.round(percent))) });
+            }
+        }
+
+        return rows;
+    }
+
+    function featureRatingTeaser(card) {
+        var id = hotelIdOf(card);
+        var raw = detailsCache[id];
+
+        if (raw && raw.ratings && raw.ratings.teaser) { return String(raw.ratings.teaser); }
+        return '';
+    }
+
+    function buildFeatureRatings(card) {
+        var rows = featureRatingRows(card);
+        var teaser = featureRatingTeaser(card);
+
+        if (!rows.length && !teaser) { return null; }
+
+        var block = make('section', 'h24d-feel');
+
+        // Фраза Яндекса — отдельной зелёной плашкой: это оценка гостей, а не наша.
+        if (teaser) {
+            var pill = make('p', 'h24d-feel-teaser');
+            pill.textContent = teaser;
+            block.appendChild(pill);
+        }
+
+        if (rows.length) {
+            var title = make('h3', 'h24d-feel-title');
+            title.textContent = 'Что понравилось гостям';
+            block.appendChild(title);
+
+            var grid = make('div', 'h24d-feel-grid');
+
+            // Сначала самые высокие оценки: так блок читается сверху вниз без усилий.
+            rows.sort(function (a, b) { return b.percent - a.percent; });
+
+            for (var i = 0; i < rows.length; i++) {
+                var row = make('div', 'h24d-feel-row');
+
+                var head = make('div', 'h24d-feel-head');
+                var name = make('span', 'h24d-feel-name');
+                name.textContent = rows[i].name;
+                head.appendChild(name);
+
+                var value = make('span', 'h24d-feel-value');
+                value.textContent = rows[i].percent + '%';
+                head.appendChild(value);
+
+                row.appendChild(head);
+
+                var track = make('div', 'h24d-feel-track');
+                var fill = make('span', 'h24d-feel-fill');
+                fill.style.width = rows[i].percent + '%';
+                track.appendChild(fill);
+                row.appendChild(track);
+
+                grid.appendChild(row);
+            }
+
+            block.appendChild(grid);
+        }
+
+        return block;
     }
 
     function refreshLocation(card) {
@@ -3208,6 +3307,11 @@
         }
 
         // ---- Нижняя полоса действий ----
+        // Оценки гостей — перед удобствами: блок короткий и наглядный, а список удобств
+        // длинный и отодвинул бы его вниз.
+        var feelBlock = buildFeatureRatings(card);
+        if (feelBlock) { panel.appendChild(feelBlock); }
+
         // Удобства — под номерами, но выше полосы действий: это последний блок карточки.
         var amenitiesBlock = buildAmenities(card);
         if (amenitiesBlock) { panel.appendChild(amenitiesBlock); }
