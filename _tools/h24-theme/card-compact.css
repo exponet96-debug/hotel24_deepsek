@@ -889,6 +889,15 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
 @media (min-width: 761px) {
     .h24-drawer { width: min(44rem, 92vw); }
 
+    /* Панель шире 44rem — форма снова в одну строку: дата тянется, гости и кнопка
+       держат свой размер.
+       Селекторы с .h24d-search впереди не для красоты: это медиа-правило стоит в файле
+       ДО базовых правил формы, и при равной специфичности проигрывало бы им. Лишний
+       класс делает его сильнее независимо от порядка. */
+    .h24d-search .h24d-search-row { flex-wrap: nowrap; }
+    .h24d-search .h24d-field.is-range { flex: 1 1 auto; }
+    .h24d-search .h24d-guests { flex: 0 0 auto; }
+
     .h24d-head {
         background: #4f46e5;
         color: #fff;
@@ -2274,11 +2283,13 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     color: #312e81;
 }
 
-/* Одна строка: поле дат, поле гостей и кнопка. Раньше строка переносилась, и кнопка
-   «Найти» уезжала на второй ряд даже на широкой панели. */
+/* Раскладка формы. На телефоне (панель уже 480px) три контрола в строку не влезают:
+   дата занимает свою строку, под ней гости и кнопка. С 761px панель шире и всё встаёт
+   в одну строку — см. медиа-запрос ниже. Жёсткий nowrap на узком экране сплющивал поле
+   дат в полоску и выносил кнопку за край панели. */
 .h24d-search-row {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: .5rem;
 }
@@ -2348,12 +2359,11 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 }
 .h24d-field-caret svg { width: 100%; height: 100%; }
 
-/* В одну строку: поле дат тянется, гости по содержимому, кнопка не сжимается. */
-.h24d-field.is-range { flex: 1 1 auto; min-width: 0; }
+.h24d-field.is-range { flex: 1 1 100%; min-width: 0; }
 .h24d-field.is-guests { flex: 0 0 auto; }
 
 /* Обёртка нужна для выпадающего списка: он позиционируется от неё. */
-.h24d-guests { position: relative; flex: 0 0 auto; display: flex; }
+.h24d-guests { position: relative; flex: 1 1 auto; display: flex; }
 
 /* Кнопка внутри обёртки занимает её ширину целиком, чтобы выпадающий список совпадал
    с полем по ширине. */
