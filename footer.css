@@ -4793,8 +4793,11 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    /* Свайп по превью листает саму ленту, а не страницу и не жест «назад» браузера. */
-    touch-action: pan-x;
+    /* Свайп по превью листает саму ленту. Оси НЕ запираем: pan-x pan-y оставляет
+       браузеру и горизонталь, и вертикаль — иначе на телефоне палец, начавший движение
+       на фотографии, не мог прокрутить панель вниз. За то, что свайп не тянет страницу
+       вбок, отвечает overscroll-behavior-x. */
+    touch-action: pan-x pan-y;
     overscroll-behavior-x: contain;
 }
 .h24d-room-photos::-webkit-scrollbar { display: none; }
