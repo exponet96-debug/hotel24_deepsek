@@ -2617,6 +2617,71 @@
         window.location.href = url;
     }
 
+    // ---- Промокод -----------------------------------------------------------
+    // Разметка и классы — те же, что у HotelsFormat.PromoCodeBlockHtml: .promo,
+    // .promo-box, .promo-label, .promo-code, .promo-copy, .promo-text. Стили оттуда же
+    // (footer.css), а обработчик копирования в footer.js повешен на документ, поэтому
+    // работает и для блока, нарисованного панелью.
+    //
+    // Значения повторяют константы HotelsApp.HotelsCommon (PromoCodeValue и рядом).
+    // Дублирование вынужденное: панель считает в браузере и VB-констант не видит.
+    // Менять промокод — менять оба места.
+    var PROMO = {
+        code: 'DI-HOTEL24-2027',
+        amount: 'Минус 1000 ₽',
+        threshold: 'при заказе от 10 000 ₽',
+        joke: 'Как найти тысячу в кармане старой куртки — только искать не надо',
+        where: 'Вводится при оплате на Яндекс.Путешествиях',
+        stay: 'Проживание с 01.01.2027 по 31.12.2027.',
+        // Последний день проживания: после него блок не показывается — просроченный
+        // промокод хуже, чем никакого.
+        until: new Date(2027, 11, 31)
+    };
+
+    function buildPromoBlock() {
+        if (todayDate() > PROMO.until) { return null; }
+
+        var block = make('div', 'promo h24d-promo');
+
+        var box = make('div', 'promo-box');
+        var label = make('div', 'promo-label');
+        label.textContent = '🎁 Промокод';
+        box.appendChild(label);
+
+        var code = make('div', 'promo-code');
+        code.textContent = PROMO.code;
+        box.appendChild(code);
+
+        var copy = make('button', 'promo-copy');
+        copy.type = 'button';
+        copy.textContent = 'Скопировать';
+        copy.setAttribute('data-promo-code', PROMO.code);
+        box.appendChild(copy);
+
+        block.appendChild(box);
+
+        var text = make('div', 'promo-text');
+
+        var offer = make('span', 'h24d-promo-offer');
+        var strong = document.createElement('b');
+        strong.textContent = PROMO.amount;
+        offer.appendChild(strong);
+        offer.appendChild(document.createTextNode(' ' + PROMO.threshold + '. ' + PROMO.joke + '.'));
+        text.appendChild(offer);
+
+        var em = document.createElement('em');
+        em.textContent = PROMO.where + '.';
+        text.appendChild(em);
+
+        var stay = document.createElement('span');
+        stay.textContent = PROMO.stay;
+        text.appendChild(stay);
+
+        block.appendChild(text);
+
+        return block;
+    }
+
     function buildRooms(rooms, link, card) {
         if (!rooms || !rooms.length) { return null; }
 
@@ -3335,6 +3400,11 @@
             panel.appendChild(roomsBlock);
             updateRoomTrends(hotelIdOf(card));
         }
+
+        // Промокод — сразу под номерами: человек посмотрел цены, и код со скидкой стоит
+        // здесь, а не в самом низу, где до него не доходят.
+        var promoBlock = buildPromoBlock();
+        if (promoBlock) { panel.appendChild(promoBlock); }
 
         // ---- Нижняя полоса действий ----
         // Оценки гостей — перед удобствами: блок короткий и наглядный, а список удобств

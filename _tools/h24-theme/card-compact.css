@@ -2916,4 +2916,39 @@ html[data-theme='dark'] .h24d-feel-name { color: #b9c6d4; }
 html[data-theme='dark'] .h24d-feel-value { color: #e6eaef; }
 html[data-theme='dark'] .h24d-feel-track { background: #232e3a; }
 
+/* Промокод внутри панели: разметка и стили общие с блоком страницы гостиницы
+   (.promo в footer.css), здесь только поправки под узкую панель — боковые отступы
+   как у остальных блоков и перенос текста условиями вниз. */
+.h24d-promo {
+    margin: 1rem 1rem 0;
+    padding: .875rem;
+    gap: .75rem;
+    align-items: flex-start;
+    flex-direction: column;
+}
+
+.h24d-promo .promo-box { width: 100%; }
+.h24d-promo .promo-text { flex: 1 1 auto; min-width: 0; }
+.h24d-promo .h24d-promo-offer { display: block; }
+
+@media (max-width: 899px) {
+    .h24d-promo { order: 8; }
+}
+
+html[data-theme='dark'] .h24d-promo {
+    border-color: #7c4a12;
+    background: linear-gradient(135deg, #2a1f14 0%, #33240f 55%, #2b2410 100%);
+    box-shadow: none;
+}
+html[data-theme='dark'] .h24d-promo .promo-label { color: #fdba74; }
+html[data-theme='dark'] .h24d-promo .promo-code {
+    background: #1b2431;
+    border-color: #f97316;
+    color: #fdba74;
+}
+html[data-theme='dark'] .h24d-promo .promo-text { color: #e6eaef; }
+html[data-theme='dark'] .h24d-promo .promo-text b { color: #fdba74; }
+html[data-theme='dark'] .h24d-promo .promo-text em,
+html[data-theme='dark'] .h24d-promo .promo-text span { color: #b9c6d4; }
+
 /* h24-card-compact — конец блока. */
