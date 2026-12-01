@@ -1125,6 +1125,10 @@
             cell.className = 'h24d-dp-day' +
                 (isPast ? ' is-past' : '') +
                 (isWeekend ? ' is-weekend' : '') +
+                // День без свободных номеров помечаем, но НЕ блокируем: его можно выбрать
+                // выездом — ночевать в нём не нужно. Блокировать значило бы запретить
+                // человеку уехать в единственный доступный день.
+                (price === null && !isPast ? ' is-sold' : '') +
                 (sameDay(date, pickerStart) || sameDay(date, pickerEnd) ? ' is-edge' : '') +
                 (pickerStart && pickerEnd && date > pickerStart && date < pickerEnd ? ' is-range' : '');
             cell.disabled = isPast;
@@ -1187,6 +1191,8 @@
         }
 
         var summary = picker.querySelector('.h24d-dp-summary');
+        summary.classList.remove('is-warn');
+
         if (!pickerStart) {
             summary.textContent = 'Выберите дату заезда';
             return;
@@ -1200,6 +1206,35 @@
         var nights = Math.round((rangeEnd.getTime() - pickerStart.getTime()) / 86400000);
         summary.textContent = formatDayMonth(pickerStart) + ' — ' + formatDayMonth(rangeEnd) +
             ' · ' + nights + ' ' + (nights === 1 ? 'ночь' : (nights < 5 ? 'ночи' : 'ночей'));
+
+        // Ночи внутри диапазона без мест. Выезд в такой день выбрать можно, а вот ночевать
+        // в нём нельзя — говорим об этом прямо, иначе выбор выглядит удачным, а номеров нет.
+        var sold = soldOutNights(pickerStart, rangeEnd);
+        if (!sold.length) { return; }
+
+        summary.classList.add('is-warn');
+        summary.textContent += ' · ' + (sold.length === 1 ? 'ночь без мест: ' : 'ночи без мест: ') +
+            (sold.length > 3
+                ? formatDayMonth(sold[0]) + ' и ещё ' + (sold.length - 1)
+                : sold.map(formatDayMonth).join(', '));
+    }
+
+    // Какие НОЧИ внутри диапазона без мест. Выездной день не считается: в нём не ночуют,
+    // поэтому диапазон может заканчиваться днём без свободных номеров.
+    function soldOutNights(from, to) {
+        var out = [];
+        if (!from || !to) { return out; }
+
+        var hotelId = pickerCard ? hotelIdOf(pickerCard) : '';
+        if (!hotelId) { return out; }
+
+        var cache = dayPriceMap(hotelId);
+
+        for (var date = new Date(from.getTime()); date < to; date = addDays(date, 1)) {
+            if (cache[dayKey(date)] === null) { out.push(new Date(date.getTime())); }
+        }
+
+        return out;
     }
 
     function setPickerHover(date) {

@@ -2660,6 +2660,18 @@ html[data-theme='dark'] .h24d-dp-day.is-edge .h24d-dp-price.is-empty { color: #f
     color: #334155;
 }
 
+/* В выбранном диапазоне есть ночи без мест — предупреждение в подписи. */
+.h24d-dp-summary.is-warn { color: #b91c1c; }
+
+/* День без свободных номеров: его можно выбрать выездом, поэтому он не заблокирован,
+   только подкрашен. */
+.h24d-dp-day.is-sold:not(.is-edge):not(.is-range) { background: #fef2f2; }
+.h24d-dp-day.is-sold .h24d-dp-number { color: #b91c1c; }
+
+html[data-theme='dark'] .h24d-dp-summary.is-warn { color: #f87171; }
+html[data-theme='dark'] .h24d-dp-day.is-sold:not(.is-edge):not(.is-range) { background: rgba(239, 68, 68, .12); }
+html[data-theme='dark'] .h24d-dp-day.is-sold .h24d-dp-number { color: #f87171; }
+
 .h24d-dp-close {
     padding: .5rem 1rem;
     border: 0;
