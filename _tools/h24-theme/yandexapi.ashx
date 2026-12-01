@@ -27,10 +27,12 @@ Public Class YandexApiHandler
     Implements IHttpHandler
 
     ''' <summary>
-    ''' Запросов с одного адреса в минуту. Панель делает два запроса на открытие
-    ''' (предложения → карточка предложения), остальное закрывает кэш на полчаса.
+    ''' Запросов с одного адреса в минуту. Считаются только те, что реально уходят к
+    ''' партнёру: попадание в кэш лимит не тратит. 120, а не 60: календарь панели грузит
+    ''' цены на весь показываемый месяц, это до 31 запроса за одно открытие, и при холодном
+    ''' кэше человек упирался в лимит на ровном месте — видел 429 и «нет мест» вместо цен.
     ''' </summary>
-    Private Const PerMinuteLimit As Integer = 60
+    Private Const PerMinuteLimit As Integer = 120
 
     Public Sub ProcessRequest(context As HttpContext) Implements IHttpHandler.ProcessRequest
         context.Response.ContentType = "application/json; charset=utf-8"
@@ -40,13 +42,24 @@ Public Class YandexApiHandler
         context.Response.Cache.SetCacheability(HttpCacheability.Private)
         context.Response.Cache.SetMaxAge(TimeSpan.FromMinutes(5))
 
-        If IsOverLimit(context) Then
-            WriteError(context)
+        Dim path As String = If(context.Request.QueryString("path"), String.Empty)
+        Dim query As String = If(context.Request.QueryString("query"), String.Empty)
+
+        ' Кэш проверяем ДО лимита: повторный показ того же месяца не должен стоить запроса.
+        Dim cached As String = HotelImagesClient.CachedPartnerJson(path, query)
+        If cached IsNot Nothing Then
+            context.Response.Write(cached)
             Return
         End If
 
-        Dim path As String = If(context.Request.QueryString("path"), String.Empty)
-        Dim query As String = If(context.Request.QueryString("query"), String.Empty)
+        If IsOverLimit(context) Then
+            ' Настоящий 429 с Retry-After: панель по нему понимает, что это отказ по частоте,
+            ' а не «мест нет», и делает паузу вместо рисования прочерков.
+            context.Response.StatusCode = 429
+            context.Response.AddHeader("Retry-After", "6")
+            WriteError(context)
+            Return
+        End If
 
         ' Диагностика для владельца: ?debug=1 показывает, что именно ответил партнёр —
         ' адрес, статус и начало ответа. Иначе не отличить неверный путь от отказа в правах.

@@ -368,6 +368,22 @@ Namespace HotelsApp
         ''' Белый список путей обязателен: иначе ручка превратилась бы в открытый прокси к
         ''' партнёрскому API под нашим токеном.
         ''' </summary>
+        ''' <summary>
+        ''' Ответ из кэша без обращения к партнёру. Нужен ручке /yandexapi.ashx: попадание в
+        ''' кэш не должно расходовать лимит запросов с адреса, иначе календарь на месяц
+        ''' (до 31 запроса) упирается в лимит и получает 429 на ровном месте.
+        ''' </summary>
+        Public Shared Function CachedPartnerJson(path As String, query As String) As String
+            If Not IsAllowedPartnerPath(path) Then Return Nothing
+            If String.IsNullOrEmpty(query) Then Return Nothing
+
+            ' Ключ кэша строится из пути и запроса БЕЗ affiliate_clid — он добавляется позже.
+            Dim withClid As String = query & "&affiliate_clid=" &
+                HttpUtility.UrlEncode(CleanSetting(ConfigurationManager.AppSettings("YandexTravelAffiliateClid")))
+
+            Return TryCast(HttpRuntime.Cache("partner_json|" & path & "|" & withClid), String)
+        End Function
+
         Public Shared Function FetchPartnerJson(path As String, query As String) As String
             If Not IsAllowedPartnerPath(path) Then Return Nothing
 

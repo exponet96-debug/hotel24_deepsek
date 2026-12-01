@@ -308,6 +308,11 @@
     // Запрос с таймаутом. Без него подвисший ответ партнёра держит соединения браузера,
     // и страница выглядит заклинившей: очередь цен идёт по одному запросу и ждала бы
     // каждый сколько угодно. Таймаут обрывает ожидание, и очередь идёт дальше.
+    // Статус из ошибки getJson: 429 — «слишком часто», всё прочее — сбой.
+    function errorStatus(error) {
+        return (error && typeof error.status === 'number') ? error.status : 0;
+    }
+
     function getJson(url, timeoutMs) {
         var limit = timeoutMs || 12000;
 
@@ -322,7 +327,15 @@
         return fetch(url, options)
             .then(function (response) {
                 clearTimeout(timer);
-                return response.ok ? response.json() : null;
+
+                if (response.ok) { return response.json(); }
+
+                // Не-2xx — это ошибка, а не «данных нет». Статус несём в самой ошибке: по
+                // нему вызывающий отличает отказ по частоте (429) от пустого ответа —
+                // 429 значит «спроси позже», а не «мест нет».
+                var failure = new Error('http_' + response.status);
+                failure.status = response.status;
+                throw failure;
             })
             .catch(function (error) {
                 clearTimeout(timer);
@@ -955,6 +968,10 @@
         var cache = priceCache[hotelId];
         if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
 
+        // Не смогли спросить (отказ по частоте) — молчим: «нет мест» здесь было бы
+        // неправдой, а «от …» без числа выглядело бы поломкой.
+        if (cache[index] === 'error') { return ''; }
+
         // В полосе — словами: «от —» выглядело как сломанная подпись. Прочерк остаётся
         // только в клетках календаря, где места нет вовсе.
         if (cache[index] === null) { return 'нет мест'; }
@@ -1155,6 +1172,7 @@
         if (!pending.length) { return; }
 
         var workers = Math.min(2, pending.length);
+        var dayAttempts = {};
         var running = 0;
         var lastPaint = 0;
 
@@ -1179,8 +1197,27 @@
                         .then(function (data) {
                             cache[key] = minOfferPrice(data && data.rooms);
                         })
-                        .catch(function () {
-                            // Ошибка — тоже «нет данных»: клетка не должна висеть на «…».
+                        .catch(function (error) {
+                            // Отказ по частоте — не «нет мест»: день возвращаем в очередь и
+                            // ждём. Иначе календарь рисовал бы прочерки на весь месяц,
+                            // хотя цены просто не успели спросить.
+                            if (errorStatus(error) === 429) {
+                                dayAttempts[key] = (dayAttempts[key] || 0) + 1;
+
+                                // Три попытки на день — предел: дальше оставляем клетку
+                                // пустой, а «—» не рисуем, это была бы неправда.
+                                if (dayAttempts[key] >= 3) {
+                                    cache[key] = 'error';
+                                    return;
+                                }
+
+                                delete cache[key];
+                                pending.push(date);
+                                window.setTimeout(pump, 1500);
+                                return;
+                            }
+
+                            // Прочие ошибки — «нет данных»: клетка не должна висеть на «…».
                             cache[key] = null;
                         })
                         .then(function () {
@@ -1350,6 +1387,10 @@
                 priceNode.textContent = '…';
             } else if (price && price.value) {
                 priceNode.textContent = Math.round(price.value) + ' ₽';
+            } else if (price === 'error') {
+                // Спросить не удалось — клетка остаётся пустой: прочерк означал бы
+                // «мест нет», а это неправда.
+                priceNode.textContent = '';
             } else if (price === null) {
                 // Ответ пришёл, мест нет: прочерк красным. Слово «нет мест» занимало всю
                 // ширину клетки и ломало сетку календаря; тире читается там лучше.
@@ -1916,6 +1957,7 @@
         });
 
         var failures = 0;
+        var attempts = {};
 
         var finish = function () {
             priceQueue[id] = false;
@@ -1950,10 +1992,32 @@
 
                     step();
                 })
-                .catch(function () {
-                    cache[index] = null;
+                .catch(function (error) {
                     updatePriceNode(id, index);
                     failures++;
+
+                    // Отказ по частоте (429) — это НЕ «нет мест». Возвращаем окно в очередь
+                    // и ждём: иначе полоса честно сообщала бы «нет мест» там, где цены
+                    // просто не успели спросить.
+                    if (errorStatus(error) === 429) {
+                        attempts[index] = (attempts[index] || 0) + 1;
+
+                        // Три вежливые попытки — дальше молчим: писать «нет мест» нельзя,
+                        // это неправда, а держать очередь вечно тоже нельзя.
+                        if (attempts[index] >= 3) {
+                            cache[index] = 'error';
+                            updatePriceNode(id, index);
+                            step();
+                            return;
+                        }
+
+                        delete cache[index];
+                        pending.push(index);
+                        window.setTimeout(step, 1500);
+                        return;
+                    }
+
+                    cache[index] = null;
 
                     // Два провала подряд — партнёр или сеть лежат. Не держим страницу
                     // оставшимися запросами: помечаем окна «нет мест» и выходим.
