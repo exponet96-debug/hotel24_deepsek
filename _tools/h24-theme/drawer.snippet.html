@@ -3260,6 +3260,12 @@
             }
         } catch (e) { }
 
+        // Хеш с номером гостиницы — единственное, что меняется в адресе. Через
+        // replaceState, а не pushState: новая запись в истории сломала бы «Назад»,
+        // который должен закрывать панель. С хешем ссылку можно переслать, а F5
+        // открывает ту же карточку (см. openFromHash).
+        setDrawerHash(card);
+
         // Фокус в панель: иначе Tab продолжает ходить по странице под ней.
         var focusTarget = panel.querySelector('.h24d-back') || panel;
         try { focusTarget.focus(); } catch (e) { }
@@ -3294,6 +3300,61 @@
     // увидеть флаг ещё поднятым.
     var drawerPushed = false;
 
+    // ---- Ссылка на открытую карточку: хеш #hotel-<id> ----------------------
+    // Единственное изменение адреса при открытии панели, и только через replaceState:
+    // pushState добавил бы запись в историю, и «Назад» перестал бы закрывать панель.
+    // Хеш даёт две вещи: ссылку можно переслать, а F5 открывает ту же карточку.
+    // Сервер хеш не видит вовсе — маршрутизация и подписи адресов не затрагиваются.
+    var HASH_PREFIX = '#hotel-';
+
+    function setDrawerHash(card) {
+        var id = card ? hotelIdOf(card) : '';
+        if (!id) { return; }
+
+        try {
+            history.replaceState(history.state, '', HASH_PREFIX + encodeURIComponent(id));
+        } catch (e) { }
+    }
+
+    function clearDrawerHash() {
+        if (!location.hash || location.hash.indexOf(HASH_PREFIX) !== 0) { return; }
+
+        try {
+            history.replaceState(history.state, '', location.pathname + location.search);
+        } catch (e) { }
+    }
+
+    // Открыть карточку из адреса. Список на страницах доезжает по ajax, поэтому карточки
+    // может ещё не быть: пробуем несколько секунд, а не один раз.
+    function openFromHash() {
+        var match = /^#hotel-([^\s]+)$/.exec(location.hash || '');
+        if (!match) { return; }
+
+        var wanted = decodeURIComponent(match[1]);
+        var attempts = 0;
+
+        var attempt = function () {
+            var cards = document.querySelectorAll('.hotel-card[data-hotel-id]');
+
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute('data-hotel-id') === wanted) {
+                    open(cards[i]);
+                    // Открытие из ссылки — тоже открытие: считаем его целью.
+                    if (typeof ym === 'function') {
+                        ym(9288445, 'reachGoal', 'open_card_hotel');
+                    }
+                    return;
+                }
+            }
+
+            attempts++;
+            if (attempts > 20) { return; }   // ~5 секунд ожидания списка
+            window.setTimeout(attempt, 250);
+        };
+
+        attempt();
+    }
+
     function close(fromHistory) {
         if (!panel) { return; }
 
@@ -3317,10 +3378,15 @@
         if (!fromHistory && drawerPushed) {
             // Отматываем нашу запись. Флаг намеренно оставляем поднятым: popstate от этого
             // же back() не должен запустить перерисовку выдачи — снимет его обработчик ниже.
+            // Адрес при этом вернётся сам: back уходит на запись, где хеша ещё не было.
             drawerPushed = false;
             try { history.back(); } catch (e) { window.__hotelDrawerOpen = false; }
             return;
         }
+
+        // Сюда попадаем при закрытии «Назад» или когда своей записи в истории нет:
+        // убираем хеш вручную, иначе адрес останется «карточкой», которой уже нет.
+        if (fromHistory) { clearDrawerHash(); }
 
         drawerPushed = false;
         window.__hotelDrawerOpen = false;
@@ -3345,6 +3411,10 @@
 
     // Подпись «на какие даты список» — сразу при загрузке страницы, если карточки есть.
     updateListDatesBanner();
+
+    // Ссылка вида /catalog/...#hotel-123 — открыть эту карточку. Список может доехать
+    // позже, поэтому openFromHash ждёт появления карточки несколько секунд.
+    openFromHash();
 
     // Фаза перехвата (true) и stopPropagation нужны там, где перехватываем: у страницы
     // выдачи свой обработчик карточки, и для клика мимо ссылки он делает window.open на
