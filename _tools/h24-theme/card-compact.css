@@ -1257,6 +1257,9 @@ html[data-theme='dark'] .h24d-rate-note { color: #93a1b1; }
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    /* Свайп по превью листает саму ленту, а не страницу и не жест «назад» браузера. */
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
 }
 .h24d-room-photos::-webkit-scrollbar { display: none; }
 
@@ -1620,6 +1623,9 @@ html[data-theme='dark'] .h24d-rate-days { color: #93a1b1; }
     align-items: center;
     justify-content: center;
     overflow: auto;
+    /* pan-y: вертикальная прокрутка остаётся браузеру, горизонтальные движения приходят
+       нам — по ним листаем кадры свайпом. */
+    touch-action: pan-y;
 }
 
 .h24d-viewer-photo {
