@@ -958,6 +958,24 @@
     function shiftPickerMonth(delta) {
         pickerMonth = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth() + delta, 1);
         renderPicker();
+        loadPickerMonthPrices();
+    }
+
+    // Цены для показанного месяца. Вызывается при каждом открытии календаря и при смене
+    // месяца: раньше цены грузились только для того месяца, с которого календарь открыли,
+    // и после листания сетка оставалась пустой.
+    function loadPickerMonthPrices() {
+        if (!pickerCard || !pickerMonth) { return; }
+
+        var month = pickerMonth;
+
+        loadDayPrices(hotelIdOf(pickerCard), month, function () {
+            if (!picker || !picker.classList.contains('is-open')) { return; }
+            if (!pickerMonth || pickerMonth.getMonth() !== month.getMonth() ||
+                pickerMonth.getFullYear() !== month.getFullYear()) { return; }
+
+            renderPicker();
+        });
     }
 
     function renderPicker() {
@@ -986,6 +1004,7 @@
                 monthBtn.addEventListener('click', function () {
                     pickerMonth = target;
                     renderPicker();
+                    loadPickerMonthPrices();
                 });
             })(monthDate);
 
@@ -1209,9 +1228,7 @@
         document.documentElement.classList.add('h24d-dp-lock');
 
         // Цены — после показа: сначала человек видит календарь, потом подставляются числа.
-        loadDayPrices(hotelIdOf(card), pickerMonth, function () {
-            if (picker && picker.classList.contains('is-open')) { renderPicker(); }
-        });
+        loadPickerMonthPrices();
     }
 
     function closePicker() {
