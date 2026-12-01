@@ -4431,8 +4431,8 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
        ДО базовых правил формы, и при равной специфичности проигрывало бы им. Лишний
        класс делает его сильнее независимо от порядка. */
     .h24d-search .h24d-search-row { flex-wrap: nowrap; }
-    .h24d-search .h24d-field.is-range { flex: 1 1 auto; }
-    .h24d-search .h24d-guests { flex: 0 0 auto; }
+    .h24d-search .h24d-field.is-range { flex: 2 1 auto; }
+    .h24d-search .h24d-guests { flex: 0 1 auto; }
 
     .h24d-head {
         background: #4f46e5;
@@ -5800,15 +5800,16 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
    Поля дат, число гостей и кнопка «Найти». Нужны, чтобы человек мог посмотреть номера
    не только на «сегодня→завтра»: по нажатию пересчитываются цены и номера. */
 
+/* Форма стоит прямо в панели, без своей карточки: рамка, подложка и тень убраны по
+   просьбе владельца. Акцент создают сами поля — янтарная рамка и синяя кнопка.
+   Отступы по бокам как у остальных блоков панели, чтобы ничего не выпирало. */
 .h24d-search {
-    /* Блок «Даты и гости» — как строка поиска на сайте: белая подложка, поля с янтарной
-       рамкой, синяя кнопка. Подсветка тут больше не нужна: акцент создают сами поля. */
-    margin: .875rem .75rem 0;
-    padding: .875rem .875rem .875rem;
-    border: 1px solid #e6ebf3;
-    border-radius: .875rem;
-    background: #fff;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, .05);
+    margin: .875rem 1rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
 }
 
 .h24d-search-title {
@@ -5965,7 +5966,7 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 
 .h24d-search-go {
     flex: 0 0 auto;
-    padding: .625rem 1.25rem;
+    padding: .5rem 1rem;
     border: 0;
     border-radius: .625rem;
     /* Ярко-синяя кнопка в янтарной оправе — как у главного поиска сайта. Оправа сделана
@@ -5992,8 +5993,8 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 }
 
 html[data-theme='dark'] .h24d-search {
-    border-color: #3d4f6d;
-    background: #1b2431;
+    border: 0;
+    background: none;
     box-shadow: none;
 }
 html[data-theme='dark'] .h24d-search-title { color: #c7d2fe; }
