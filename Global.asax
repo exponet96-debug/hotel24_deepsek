@@ -1700,6 +1700,31 @@
                     Exit Sub
                 End If
 
+                ' ---- Заслонка для запросов вообще без Accept-Language ----
+                '
+                ' Правило владельца: заголовка нет вовсе и это не робот Яндекса или Google —
+                ' капча. Браузеры присылают Accept-Language всегда (он берётся из настроек
+                ' системы), скрипты и самописные обходчики — почти никогда. Для них это самый
+                ' дешёвый признак: одно чтение заголовка.
+                '
+                ' Про роботов. Подтверждённые по DNS роботы Яндекса и Google проходят: страну
+                ' и язык они не присылают, а капча им бессмысленна — они её не проходят, и
+                ' страница выпала бы из индекса. Поэтому обе проверки: подтверждение по DNS
+                ' (IsVerifiedCrawler) и по имени агента (IsCrawlerBypassAgent).
+                '
+                ' Работает при выключенной общей заслонке (третий параметр), только GET и
+                ' только страницы: заслонка отдаёт разметку и подменила бы ответ ручки.
+                If Not ownerBypass AndAlso _
+                   String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+                   AcceptsHtml() AndAlso _
+                   Not LanguageHeaderPresent() AndAlso _
+                   Not IsVerifiedCrawler(clientIp) AndAlso _
+                   Not IsCrawlerBypassAgent() AndAlso _
+                   Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
+                    RespondChallenge(clientIp, False, True)
+                    Exit Sub
+                End If
+
                 If Not String.IsNullOrEmpty(country) Then
 
                     ' Жёсткий список стран. Русскоязычный проходит и сюда — решение
@@ -3453,6 +3478,25 @@
         End Try
 
         Return False
+    End Function
+
+    ''' <summary>
+    ''' Пришёл ли заголовок Accept-Language непустым.
+    '''
+    ''' Отдельно от LanguageHeaderHasRussian: тому важно СОДЕРЖИМОЕ («есть ли ru»), а здесь
+    ''' вопрос другой — прислали ли заголовок вообще. Браузер присылает всегда, скрипты
+    ''' почти никогда, и по этому признаку ловится перебор.
+    ''' </summary>
+    Function LanguageHeaderPresent() As Boolean
+        Dim raw As String = ""
+
+        Try
+            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
+        Catch ex As Exception
+            raw = ""
+        End Try
+
+        Return Not String.IsNullOrEmpty(raw) AndAlso raw.Trim().Length > 0
     End Function
 
     ''' <summary>
