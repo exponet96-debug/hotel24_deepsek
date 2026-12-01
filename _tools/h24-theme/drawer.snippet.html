@@ -1224,7 +1224,11 @@
                 '</span>' +
                 '<span class="h24d-field-text">' +
                     '<span class="h24d-field-caption">Количество гостей</span>' +
-                    '<span class="h24d-field-value">' + guestsLabel(guestsValue) + ' · 1 номер</span>' +
+                    '<span class="h24d-field-value">' + guestsLabel(guestsValue) +
+                        // «· 1 номер» — отдельным куском: на узкой панели он скрывается
+                        // стилями, иначе значение не влезало и обрезалось посреди слова.
+                        '<span class="h24d-guests-rooms"> · 1 номер</span>' +
+                    '</span>' +
                 '</span>' +
                 '<span class="h24d-field-caret" aria-hidden="true">' +
                     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +

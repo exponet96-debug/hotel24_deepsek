@@ -5868,6 +5868,7 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
     display: flex;
     flex-direction: column;
     min-width: 0;
+    overflow: hidden;
     line-height: 1.25;
 }
 
@@ -5896,6 +5897,33 @@ html[data-theme='dark'] .h24d-rates-arrow:hover { background: #303b49; }
 .h24d-field-caret svg { width: 100%; height: 100%; }
 
 .h24d-field.is-range { flex: 1 1 100%; min-width: 0; }
+
+/* Телефон: панель уже 520px, и три контрола в строку влезают только в компактном виде.
+   Подписи убираем (значения понятны по иконкам), отступы и иконки уменьшаем,
+   «· 1 номер» скрываем. Так форма остаётся одной строкой, а не тремя. */
+@media (max-width: 520px) {
+    .h24d-search-row { flex-wrap: nowrap; }
+
+    .h24d-field {
+        padding: .5rem .5rem;
+        gap: .375rem;
+        border-radius: .625rem;
+    }
+
+    .h24d-field.is-range { flex: 1 1 auto; }
+    .h24d-guests { flex: 0 0 auto; }
+
+    .h24d-field-caption { display: none; }
+    .h24d-field-icon { width: 1.125rem; height: 1.125rem; }
+    .h24d-field-value { font-size: .8125rem; }
+    .h24d-guests-rooms { display: none; }
+
+    .h24d-search-go {
+        padding: .5rem .75rem;
+        font-size: .8125rem;
+        box-shadow: 0 0 0 3px #ffc800, 0 4px 12px rgba(26, 115, 232, .32);
+    }
+}
 .h24d-field.is-guests { flex: 0 0 auto; }
 
 /* Обёртка нужна для выпадающего списка: он позиционируется от неё. */
