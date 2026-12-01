@@ -3272,19 +3272,7 @@
                     bandCount.textContent = (index + 1) + ' / ' + nodes.length;
                 };
 
-                if (dots) {
-                    for (var q = 0; q < photos.length; q++) {
-                        var dot = make('button', 'h24d-dot');
-                        dot.type = 'button';
-                        dot.setAttribute('aria-label', 'Фото ' + (q + 1));
-                        (function (index) {
-                            dot.addEventListener('click', function () {
-                                gallery.scrollTo({ left: index * step(), behavior: 'smooth' });
-                            });
-                        })(q);
-                        dots.appendChild(dot);
-                    }
-                }
+                // Кружков нет вовсе (см. выше), поэтому и создавать их негде.
 
                 prev.addEventListener('click', function () {
                     gallery.scrollBy({ left: -step(), behavior: 'smooth' });
