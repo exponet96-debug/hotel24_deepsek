@@ -6369,7 +6369,10 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
 
 .h24d-feel-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr), а не 1fr: у 1fr минимальная ширина равна содержимому, поэтому
+       длинное название («Соотношение цены и качества») растягивало свою колонку и
+       полоски в двух колонках выходили разной длины. Ноль в minmax это запрещает. */
+    grid-template-columns: minmax(0, 1fr);
     gap: .75rem 1.5rem;
 }
 
@@ -6386,9 +6389,11 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
 .h24d-feel-name {
     font-size: .875rem;
     color: #334155;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* Длинное название переносится, а не обрезается: обрезка «Соотношение цены и
+       качества» до «Соотношение це…» скрывала смысл. Полоска при этом не смещается —
+       её ширина задаётся колонкой, а не текстом. */
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .h24d-feel-value {
@@ -6414,7 +6419,7 @@ html[data-theme='dark'] .h24d-rate-old { color: #94a3b8; text-decoration-color: 
 }
 
 @media (min-width: 761px) {
-    .h24d-feel-grid { grid-template-columns: 1fr 1fr; }
+    .h24d-feel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 899px) {
