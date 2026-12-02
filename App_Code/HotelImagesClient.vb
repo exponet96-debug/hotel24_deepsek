@@ -424,6 +424,27 @@ Namespace HotelsApp
             Dim body As String = RequestUrl(url, token, extra)
             If body Is Nothing Then Return Nothing
 
+            ' Пустой ответ по предложениям — чаще всего «слишком частые обращения», а не
+            ' «нет мест»: партнёр на серию запросов по разным датам отвечает пустым списком
+            ' номеров, и панель честно показывала это как «нет мест». Повторяем до двух раз
+            ' с паузой, а пустое НЕ кэшируем — следующий посетитель спросит заново.
+            If IsOffersPath(path) Then
+                Dim attempt As Integer = 0
+
+                While attempt < 2 AndAlso OffersEmpty(body)
+                    System.Threading.Thread.Sleep(700)
+                    Dim retryBody As String = RequestUrl(url, token, extra)
+
+                    If Not String.IsNullOrEmpty(retryBody) Then
+                        body = retryBody
+                    End If
+
+                    attempt += 1
+                End While
+
+                If OffersEmpty(body) Then Return body
+            End If
+
             ' Предложения меняются, но не посекундно. Цены (hotels/hotel/offers) держим час:
             ' календарь спрашивает по запросу на день, и при получасе активный посетитель
             ' успевал сходить к партнёру дважды за одни сутки. Остальные ответы — полчаса.
@@ -434,6 +455,47 @@ Namespace HotelsApp
                 DateTime.UtcNow.AddMinutes(minutes), Cache.NoSlidingExpiration)
 
             Return body
+        End Function
+
+        ''' <summary>Ручка предложений: по ней и только по ней повторяем пустой ответ.</summary>
+        Private Shared Function IsOffersPath(path As String) As Boolean
+            Return path.Trim("/"c).ToLowerInvariant() = "hotels/hotel/offers"
+        End Function
+
+        ''' <summary>
+        ''' Пусто ли предложение: нет номеров или партнёр сам сказал complete = false.
+        ''' Разбираем ответ, а не ищем подстроку: формат меняется, а поле — стабильно.
+        ''' </summary>
+        Private Shared Function OffersEmpty(body As String) As Boolean
+            If String.IsNullOrEmpty(body) Then Return True
+
+            Try
+                Dim root As Dictionary(Of String, Object) =
+                    New JavaScriptSerializer().Deserialize(Of Dictionary(Of String, Object))(body)
+
+                If root Is Nothing Then Return True
+
+                If root.ContainsKey("complete") Then
+                    Dim complete As Object = root("complete")
+
+                    If complete IsNot Nothing AndAlso Not Convert.ToBoolean(complete) Then Return True
+                End If
+
+                If Not root.ContainsKey("rooms") Then Return True
+
+                Dim rooms As Object = root("rooms")
+
+                If rooms Is Nothing Then Return True
+
+                Dim list As Object() = TryCast(rooms, Object())
+
+                If list Is Nothing Then Return False
+
+                Return list.Length = 0
+            Catch ex As Exception
+                ' Не разобралось — считаем пустым: лишний повтор дешевле ложных «нет мест».
+                Return True
+            End Try
         End Function
 
         ''' <summary>
