@@ -3875,6 +3875,7 @@
 
         document.body.appendChild(backdrop);
         document.body.appendChild(panel);
+        watchPanelScroll();
 
         backdrop.addEventListener('click', function () { close(); });
     }
@@ -3894,6 +3895,18 @@
         text.appendChild(strong);
         cell.appendChild(text);
         return cell;
+    }
+
+    // Панель не должна ездить вбок: scrollIntoView и перевод фокуса умеют прокрутить её
+    // даже при overflow-x: hidden, и содержимое уезжало влево — заголовок и текст
+    // обрезались. Возвращаем на место сразу, как только кто-то сдвинул.
+    function watchPanelScroll() {
+        if (!panel || panel.__h24ScrollGuard) { return; }
+        panel.__h24ScrollGuard = true;
+
+        panel.addEventListener('scroll', function () {
+            if (panel.scrollLeft !== 0) { panel.scrollLeft = 0; }
+        }, { passive: true });
     }
 
     function open(card) {
