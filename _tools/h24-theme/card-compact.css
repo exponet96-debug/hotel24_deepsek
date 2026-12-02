@@ -456,6 +456,10 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
 .h24-drawer {
     display: block;
     overflow-y: auto;
+    /* Вбок панель не прокручивается: если какой-то блок оказывался шире (длинное слово,
+       непереносимый код, условия промокода), содержимое начинало ездить по горизонтали, и
+       панель выглядела сдвинутой влево — заголовок и текст обрезались. */
+    overflow-x: hidden;
     padding: 0;
     width: min(30rem, 100%);
     background: #fff;
@@ -3010,7 +3014,22 @@ html[data-theme='dark'] .h24d-feel-track { background: #232e3a; }
 }
 
 .h24d-promo .promo-box { width: 100%; }
-.h24d-promo .promo-text { flex: 1 1 auto; min-width: 0; }
+
+/* Условия и код переносятся: в узкой панели «Минус 1000 ₽ при заказе от 10 000 ₽» и код
+   в пунктирной рамке оказывались шире панели и растягивали её содержимое. */
+.h24d-promo .promo-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.h24d-promo .promo-code {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .h24d-promo .h24d-promo-offer { display: block; }
 
 @media (max-width: 899px) {
@@ -3164,6 +3183,8 @@ html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
 
 .h24d-about-text {
     margin: 0;
+    /* Текст модели: длинные слова и адреса переносятся, а не выпихивают блок за панель. */
+    overflow-wrap: anywhere;
     color: #475569;
     font-size: .875rem;
     line-height: 1.5;
