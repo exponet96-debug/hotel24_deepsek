@@ -4485,11 +4485,12 @@
         panel.appendChild(stage);
         panel.appendChild(stack);
 
-        // Толщину полосы прокрутки запоминаем ДО блокировки: по ней CSS держит отступ у
-        // body, чтобы содержимое лендинга не прыгало, когда полоса исчезнет. Ширину самой
-        // панели не задаём — её даёт пара left: 0 / right: 0.
-        var scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-        document.documentElement.style.setProperty('--h24-sb', Math.max(0, scrollbarWidth) + 'px');
+        // Панель и подложка закрывают ВСЁ окно, включая место полосы прокрутки страницы.
+        // Прокрутку страницы не блокируем: это и было причиной вспышки — полоса исчезала,
+        // лендинг сдвигался на её толщину, а по краю мелькала полоса фона. Страница
+        // остаётся как есть, панель просто ложится поверх.
+        panel.style.width = window.innerWidth + 'px';
+        if (backdrop) { backdrop.style.width = window.innerWidth + 'px'; }
 
         document.documentElement.classList.add('h24-drawer-open');
 
@@ -4634,7 +4635,8 @@
         panel.classList.remove('is-open');
         backdrop.classList.remove('is-open');
         document.documentElement.classList.remove('h24-drawer-open');
-        document.documentElement.style.removeProperty('--h24-sb');
+        panel.style.width = '';
+        if (backdrop) { backdrop.style.width = ''; }
         currentCard = null;
 
         // Освобождаем содержимое панели ПОСЛЕ того, как она уехала. Иначе в скрытом узле
@@ -4687,6 +4689,13 @@
         drawerPushed = false;
         window.__hotelDrawerOpen = false;
     }
+
+    window.addEventListener('resize', function () {
+        if (panel && panel.classList.contains('is-open')) {
+            panel.style.width = window.innerWidth + 'px';
+            if (backdrop) { backdrop.style.width = window.innerWidth + 'px'; }
+        }
+    });
 
     window.addEventListener('popstate', function () {
         // Карта, открытая из панели, закрывается своей кнопкой и своим Escape. Её закрытие
