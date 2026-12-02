@@ -3047,6 +3047,11 @@ html[data-theme='dark'] .h24d-promo .promo-text span { color: #b9c6d4; }
     white-space: nowrap;
 }
 
+/* Скрытые плашки. Класс, а не атрибут hidden: у .h24d-room-chip задан display, и он
+   перебивал встроенное [hidden] { display: none } — плашки не скрывались. */
+.h24d-room-chip.is-extra { display: none; }
+.h24d-room-feats.is-open .h24d-room-chip.is-extra { display: inline-flex; }
+
 /* «Ещё N» — кнопка, но выглядит такой же плашкой: так она не выбивается из ряда. */
 .h24d-room-chip.is-more {
     border: 0;

@@ -296,39 +296,28 @@
         var chips = make('div', 'h24d-room-chips');
         box.appendChild(chips);
 
-        var makeChip = function (text, extra) {
-            var chip = make('span', 'h24d-room-chip' + (extra || ''));
-            chip.textContent = text;
+        for (var i = 0; i < names.length; i++) {
+            // Плашки за пределами шести скрываются КЛАССОМ, а не атрибутом hidden:
+            // у .h24d-room-chip задан display, и он перебивал встроенное правило
+            // [hidden] { display: none } — атрибут ничего не скрывал, кнопка «Ещё»
+            // визуально ничего не меняла.
+            var chip = make('span', 'h24d-room-chip' + (i >= VISIBLE ? ' is-extra' : ''));
+            chip.textContent = names[i];
             chips.appendChild(chip);
-            return chip;
-        };
+        }
 
-        for (var i = 0; i < Math.min(names.length, VISIBLE); i++) { makeChip(names[i]); }
         if (names.length <= VISIBLE) { return box; }
+
+        var extra = names.length - VISIBLE;
 
         var more = make('button', 'h24d-room-chip is-more');
         more.type = 'button';
-        more.textContent = 'Ещё ' + (names.length - VISIBLE);
-
-        var expanded = false;
-        var hiddenChips = [];
-
-        for (var h = VISIBLE; h < names.length; h++) {
-            var hiddenChip = make('span', 'h24d-room-chip');
-            hiddenChip.textContent = names[h];
-            hiddenChip.hidden = true;
-            chips.appendChild(hiddenChip);
-            hiddenChips.push(hiddenChip);
-        }
+        more.textContent = 'Ещё ' + extra;
 
         more.addEventListener('click', function () {
-            expanded = !expanded;
-
-            for (var k = 0; k < hiddenChips.length; k++) {
-                hiddenChips[k].hidden = !expanded;
-            }
-
-            more.textContent = expanded ? 'Свернуть' : 'Ещё ' + hiddenChips.length;
+            var open = box.className.indexOf('is-open') < 0;
+            box.className = open ? 'h24d-room-feats is-open' : 'h24d-room-feats';
+            more.textContent = open ? 'Свернуть' : 'Ещё ' + extra;
         });
 
         chips.appendChild(more);
