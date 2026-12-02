@@ -2186,7 +2186,17 @@
 
     var pendingMapOpen = null;
 
+    // Карта открыта из карточки гостиницы? Тогда запись в истории уже занята панелью, и
+    // второй pushState приводил к тому, что закрытие карты отматывало историю на запись
+    // панели — панель закрывалась вместе с картой.
+    function drawerIsOpen() {
+        return !!(window.__hotelDrawerOpen ||
+                  document.documentElement.classList.contains('h24-drawer-open'));
+    }
+
     function pushMapHistoryState() {
+        if (drawerIsOpen()) { return; }
+
         try {
             history.pushState({ hotelMapOpen: true }, '', location.href);
         } catch (e) {
@@ -2202,7 +2212,9 @@
     }
 
     function requestCloseMap() {
-        if (history.state && history.state.hotelMapOpen) {
+        // Из карточки гостиницы карту закрываем напрямую: history.back() отмотал бы запись
+        // панели, и она закрылась бы вместе с картой.
+        if (!drawerIsOpen() && history.state && history.state.hotelMapOpen) {
             history.back();
         } else {
             closeMapNow();

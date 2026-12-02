@@ -4503,6 +4503,11 @@
     }
 
     window.addEventListener('popstate', function () {
+        // Карта, открытая из панели, закрывается своей кнопкой и своим Escape. Её закрытие
+        // отматывает запись истории, и раньше это же событие закрывало панель — человек
+        // закрывал карту, а вместе с ней исчезала и карточка гостиницы.
+        if (window.__hotelMapOverlayOpen) { return; }
+
         if (panel && panel.classList.contains('is-open')) { close(true); }
         drawerPushed = false;
         window.setTimeout(function () { window.__hotelDrawerOpen = false; }, 0);
