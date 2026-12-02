@@ -6743,4 +6743,30 @@ html[data-theme='dark'] .h24d-about-note { color: #7c8b9b; }
 
 html[data-theme='dark'] .h24d-rate-cheap { background: #15803d; }
 
+/* Прелоадер цены в карточке даты: вместо многоточия — кольцо. Точки читались как
+   «цена такая и есть», кольцо сразу говорит «идёт загрузка». */
+.h24d-rate-spin {
+    display: inline-block;
+    width: .875rem;
+    height: .875rem;
+    border: 2px solid #dfe4ea;
+    border-top-color: #94a3b8;
+    border-radius: 50%;
+    animation: h24d-rate-spin .8s linear infinite;
+    vertical-align: -.125rem;
+}
+
+@keyframes h24d-rate-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .h24d-rate-spin { animation: none; }
+}
+
+html[data-theme='dark'] .h24d-rate-spin {
+    border-color: #33404f;
+    border-top-color: #94a3b8;
+}
+
 /* h24-card-compact — конец блока. */

@@ -1143,6 +1143,23 @@
         return best;
     }
 
+    // Цена в карточке даты. Пока грузим — прелоадер-кольцо вместо многоточия: точки
+    // читались как «цена такая и есть», а кольцо сразу говорит «идёт загрузка».
+    function applyPriceNode(node, hotelId, index) {
+        if (!node) { return; }
+
+        var cache = priceCache[hotelId];
+        var state = cache ? cache[index] : undefined;
+        var loading = state === undefined || state === 'loading';
+
+        if (loading) {
+            node.innerHTML = '<span class="h24d-rate-spin" aria-label="Загружаем цену"></span>';
+            return;
+        }
+
+        node.textContent = priceTextFor(hotelId, index);
+    }
+
     function priceTextFor(hotelId, index) {
         var cache = priceCache[hotelId];
         if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
@@ -1219,7 +1236,7 @@
         if (!strip || !strip.children[index]) { return; }
 
         var target = strip.children[index].querySelector('.h24d-rate-min');
-        if (target) { target.textContent = priceTextFor(hotelId, index); }
+        if (target) { applyPriceNode(target, hotelId, index); }
 
         markCheaperDates(hotelId);
     }
@@ -1983,7 +2000,7 @@
             cardNode.appendChild(dates);
 
             var priceNode = make('span', 'h24d-rate-min');
-            priceNode.textContent = priceTextFor(id, i);
+            applyPriceNode(priceNode, id, i);
             cardNode.appendChild(priceNode);
 
             var days = make('span', 'h24d-rate-days');
