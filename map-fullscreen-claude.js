@@ -1,4 +1,4 @@
-﻿
+
 (function () {
     'use strict';
 
@@ -379,8 +379,85 @@
         }
     }
 
+    // Даты, выбранные в панели-карточке: панель публикует их в window.h24Stay и сообщает
+    // событием h24:stay. Без этого на карте оставались цены и ссылки за те сутки, с
+    // которыми открылась страница.
+    function stayOf() {
+        var stay = window.h24Stay;
+        if (!stay || !stay.checkin || !stay.checkout) { return null; }
+        return stay;
+    }
+
+    // Переписать даты и гостей в адресе: у travel.yandex.ru это checkinDate/checkoutDate,
+    // у наших страниц гостиниц — checkin/checkout. Партнёрскую метку и erid сохраняем.
+    function withStayDates(href) {
+        var stay = stayOf();
+        if (!href || !stay) { return href; }
+
+        var ours = href.indexOf('/hotel/') >= 0 && href.indexOf('travel.yandex.ru') < 0;
+        var inName = ours ? 'checkin' : 'checkinDate';
+        var outName = ours ? 'checkout' : 'checkoutDate';
+
+        var fragment = '';
+        var head = href;
+        var hashAt = head.indexOf('#');
+        if (hashAt >= 0) { fragment = head.substring(hashAt); head = head.substring(0, hashAt); }
+
+        var query = '';
+        var askAt = head.indexOf('?');
+        if (askAt >= 0) { query = head.substring(askAt + 1); head = head.substring(0, askAt); }
+
+        var keep = [];
+
+        if (query) {
+            var pairs = query.split('&');
+
+            for (var i = 0; i < pairs.length; i++) {
+                if (!pairs[i]) { continue; }
+
+                var name = pairs[i].split('=')[0].toLowerCase();
+                if (name === 'checkindate' || name === 'checkoutdate' ||
+                    name === 'checkin' || name === 'checkout' || name === 'adults') {
+                    continue;
+                }
+
+                keep.push(pairs[i]);
+            }
+        }
+
+        keep.push(inName + '=' + stay.checkin);
+        keep.push(outName + '=' + stay.checkout);
+        keep.push('adults=' + stay.adults);
+
+        return head + '?' + keep.join('&') + fragment;
+    }
+
+    function minStayPrice(rooms) {
+        var best = 0;
+        if (!rooms) { return best; }
+
+        for (var i = 0; i < rooms.length; i++) {
+            var offers = (rooms[i] && rooms[i].offers) || [];
+
+            for (var j = 0; j < offers.length; j++) {
+                var value = Number(offers[j] && offers[j].price && offers[j].price.value);
+                if (!value) { continue; }
+                if (!best || value < best) { best = value; }
+            }
+        }
+
+        return best;
+    }
+
+    function moneyText(value) {
+        return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
+    }
+
     function cardUrl(card) {
-        return card.getAttribute('data-map-url') || card.getAttribute('href') || card.href || '';
+        // data-map-url собран сервером под даты страницы — переписываем их на выбранные в
+        // панели, иначе человек с другими сутками попадал к партнёру на старые даты.
+        return withStayDates(card.getAttribute('data-map-url') ||
+                             card.getAttribute('href') || card.href || '');
     }
 
     function findBalloonEl() {
@@ -939,6 +1016,7 @@
                 priceValue: priceDigits ? parseInt(priceDigits, 10) : null,
                 price: priceText.replace(/\s+/g, ' '),
                 url: cardUrl(card),
+                hotelId: card.getAttribute('data-hotel-id') || '',
                 img: extractBgImage(card.querySelector('.myimg')),
                 images: cardImages,
                 galleryId: galleryEl ? galleryEl.getAttribute('data-gallery-id') : '',
@@ -1197,6 +1275,60 @@
         return (priceText || '').replace(MARKER_PRICE_PREFIX_RE, '');
     }
 
+    // Цена и ссылка балуна — на даты, выбранные в панели. Ссылку меняем сразу, цену
+    // спрашиваем у нашего прокси: одно обращение на открытый балун, ответ кэшируется на
+    // час, поэтому повторные открытия бесплатны.
+    function refreshBalloonStay(placemark) {
+        var stay = stayOf();
+        if (!placemark || !stay) { return; }
+
+        var current = placemark.properties.get('hotelUrl');
+        var fresh = withStayDates(current);
+        if (fresh && fresh !== current) { placemark.properties.set('hotelUrl', fresh); }
+
+        var hotelId = placemark.properties.get('hotelId');
+        if (!hotelId) { return; }
+
+        var stamp = stay.checkin + '|' + stay.checkout + '|' + stay.adults;
+        if (placemark.properties.get('stayAsked') === stamp) { return; }
+
+        placemark.properties.set('stayAsked', stamp);
+
+        var url = '/yandexapi.ashx?path=' + encodeURIComponent('hotels/hotel/offers') +
+                  '&query=' + encodeURIComponent('hotel_id=' + hotelId +
+                      '&checkin_date=' + stay.checkin +
+                      '&checkout_date=' + stay.checkout +
+                      '&adults=' + stay.adults);
+
+        fetch(url, { credentials: 'same-origin' })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                var price = minStayPrice(data && data.rooms);
+                if (!price) { return; }
+
+                placemark.properties.set('hotelPrice', 'от ' + moneyText(price));
+                placemark.properties.set('price', moneyText(price));
+            })
+            .catch(function () { /* не смогли — остаётся цена страницы */ });
+    }
+
+    // Даты в панели поменялись — переписываем ссылки у всех маркеров сразу; цены обновятся
+    // при открытии балуна, чтобы не дёргать партнёра десятками запросов.
+    document.addEventListener('h24:stay', function () {
+        if (!loadedHotels) { return; }
+
+        loadedHotels.forEach(function (entry) {
+            var placemark = entry && entry.placemark;
+            if (!placemark) { return; }
+
+            var current = placemark.properties.get('hotelUrl');
+            var fresh = withStayDates(current);
+
+            if (fresh && fresh !== current) { placemark.properties.set('hotelUrl', fresh); }
+            placemark.properties.set('stayAsked', '');
+        });
+    });
+
     function addHotelPlacemark(hotel, isSelected) {
         if (!hotel.price) return null;
         if (loadedHotels.has(hotelKey(hotel.url))) return null;
@@ -1213,6 +1345,7 @@
             hotelType: typeLabel,
             hotelDest: hotel.dest || '',
             hotelUrl: hotel.url,
+            hotelId: hotel.hotelId || '',
             img: hotel.img || '',
             /* Все фото — для галереи в балуне (см. buildBalloonGallery). */
             images: (hotel.images && hotel.images.length) ? hotel.images : (hotel.img ? [hotel.img] : []),
@@ -1231,6 +1364,8 @@
         placemark.events.add('balloonopen', function () {
             openBalloonPlacemark = placemark;
             if (typeof ym === 'function') ym(9288445, 'reachGoal', 'marker');
+
+            refreshBalloonStay(placemark);
         });
 
         placemark.events.add('click', function (e) {

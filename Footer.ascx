@@ -1022,6 +1022,24 @@
     // начинала с «сегодня → завтра», хотя человек уже выбрал диапазон.
     var globalSearch = { start: todayDate(), nights: 1, adults: 1 };
 
+    // Выбранные даты — наружу, для карты на странице: балуны и ссылки должны быть на те
+    // же сутки, что человек выбрал в панели, иначе на карте висят цены за старые даты.
+    function publishStay() {
+        var stay = {
+            checkin: isoFromDate(globalSearch.start),
+            checkout: isoFromDate(addDays(globalSearch.start, globalSearch.nights)),
+            adults: globalSearch.adults || 1
+        };
+
+        window.h24Stay = stay;
+
+        try {
+            document.dispatchEvent(new CustomEvent('h24:stay', { detail: stay }));
+        } catch (e) {
+            // Старый браузер без CustomEvent — карта просто останется с прежними датами.
+        }
+    }
+
     function todayDate() {
         var now = new Date();
         return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1938,6 +1956,7 @@
 
             // Даты — в хранилище и в поля формы: по ним фильтры строят адрес выдачи.
             persistStay();
+            publishStay();
             updateListDatesBanner();
 
             // Список пересчитываем фоном — панель при этом не закрываем: человек продолжает
@@ -2017,6 +2036,7 @@
                     var current = searchOf(id);
                     globalSearch.start = addDays(current.start, index);
                     globalSearch.nights = 1;
+                    publishStay();
 
                     userWindow[id] = 0;
                     windowIndex[id] = 0;
@@ -4416,6 +4436,10 @@
 
         // Отметка для afterDrawerSlide: всё, что придёт раньше конца выезда, отложим.
         drawerOpenedAt = Date.now();
+
+        // Даты — карте на странице: балуны и ссылки на партнёра должны быть на те же сутки,
+        // что человек видит в панели.
+        publishStay();
 
         // Прогреваем соединение с партнёром заранее: к моменту клика по «Выбрать» DNS и TLS
         // уже установлены. Никаких вкладок и скрытых фреймов при этом не открывается.
