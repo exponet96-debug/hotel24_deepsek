@@ -2569,6 +2569,119 @@
         return names;
     }
 
+    // ---- Описание гостиницы от модели ---------------------------------------
+    // Текст пишет серверная ручка /hotelabout.ashx (модель Gemini через Cloud.ru; ключ
+    // живёт на сервере, в браузер не попадает). Здесь только показ: блок скрыт, пока
+    // ответ не пришёл, и не появляется вовсе, если текста нет.
+    //
+    // Кэш в памяти страницы обязателен: панель перерисовывается при смене дат, и без
+    // него каждый выбор даты тянул бы описание заново.
+    var aboutCache = {};
+
+    // Факты для описания: только то, что панель знает сама. Ничего не выдумываем —
+    // если данных мало, функция вернёт пустую строку и описания не будет.
+    function hotelAboutFacts(card) {
+        var id = hotelIdOf(card);
+        var api = hotelCache[id] || null;
+        var details = detailsCache[id] || null;
+
+        var parts = [];
+        var name = plainText(card.querySelector('.hotel-name')) || (api && api.Name) || '';
+        if (name) { parts.push('Название: ' + name); }
+
+        var stars = plainText(card.querySelector('.stars')) || (api && api.Stars) || '';
+        if (stars) { parts.push('Звёзд: ' + stars); }
+
+        var type = plainText(card.querySelector('.hotel-type')) || '';
+        if (type) { parts.push('Тип: ' + type); }
+
+        var city = plainText(card.querySelector('.hotel-city')) || '';
+        if (city) { parts.push('Город: ' + city); }
+
+        var address = '';
+        if (details && details.location && details.location.address) {
+            address = String(details.location.address);
+        } else if (api && api.Address) {
+            address = String(api.Address);
+        }
+        if (address) { parts.push('Адрес: ' + address); }
+
+        var rating = plainText(card.querySelector('.rating-pill')) || (api && api.Rating) || '';
+        if (rating) { parts.push('Оценка гостей: ' + rating); }
+
+        var reviews = (api && api.ReviewCount) || (details && details.total_review_count) || '';
+        if (reviews) { parts.push('Отзывов: ' + reviews); }
+
+        var amen = amenityNames(card) || [];
+        if (amen.length) { parts.push('Удобства: ' + amen.slice(0, 12).join(', ')); }
+
+        // Названия и города достаточно, чтобы рассказывать: без них не начинаем.
+        if (!name && !address) { return ''; }
+
+        return parts.join('; ');
+    }
+
+    function loadHotelAbout(card, block) {
+        var id = hotelIdOf(card);
+        if (!id || !block) { return; }
+
+        var render = function (text, note) {
+            if (!text) {
+                if (block.parentNode) { block.parentNode.removeChild(block); }
+                return;
+            }
+
+            block.innerHTML = '';
+
+            var title = make('h3', 'h24d-about-title');
+            title.textContent = 'Об гостинице';
+            block.appendChild(title);
+
+            var body = make('p', 'h24d-about-text');
+            body.textContent = text;
+            block.appendChild(body);
+
+            if (note) {
+                var noteNode = make('p', 'h24d-about-note');
+                noteNode.textContent = note;
+                block.appendChild(noteNode);
+            }
+
+            block.hidden = false;
+        };
+
+        if (aboutCache[id] !== undefined) {
+            render(aboutCache[id].text, aboutCache[id].note);
+            return;
+        }
+
+        // Факты собираем здесь, а не на сервере: панель их уже знает и показывает, а
+        // серверный поход за теми же данными к партнёру был вторым запросом на каждое
+        // описание. Если фактов мало — модель не спрашиваем вовсе.
+        var facts = hotelAboutFacts(card);
+        if (!facts) {
+            aboutCache[id] = { text: '', note: '' };
+            if (block.parentNode) { block.parentNode.removeChild(block); }
+            return;
+        }
+
+        getJson('/hotelabout.ashx?hotel_id=' + encodeURIComponent(id) +
+                '&facts=' + encodeURIComponent(facts), 15000)
+            .then(function (data) {
+                var payload = (data && data.ok && data.text)
+                    ? { text: String(data.text), note: String(data.note || '') }
+                    : { text: '', note: '' };
+
+                aboutCache[id] = payload;
+                render(payload.text, payload.note);
+            })
+            .catch(function () {
+                // Сбой — не повод показывать пустую рамку: блока просто не будет.
+                aboutCache[id] = { text: '', note: '' };
+                if (block.parentNode) { block.parentNode.removeChild(block); }
+            });
+    }
+
     // ---- Пилюля «пешком до метро» ------------------------------------------
     // Ближайшая станция метро из location_features[], цвет точки — цвет линии.
     // Время считаем по шагу 80 м/мин (обычный пешеходный), меньше минуты не показываем.
@@ -3786,6 +3899,14 @@
         } else {
             panel.appendChild(textBox);
         }
+
+        // Описание от модели — под адресом, до формы поиска: человек читает, что это за
+        // гостиница, и уже потом выбирает даты. Текст пишет модель (ручка /hotelabout.ashx),
+        // это секунды, поэтому блок появляется с заглушкой и заполняется ответом.
+        var aboutBlock = make('section', 'h24d-about');
+        aboutBlock.hidden = true;
+        textBox.appendChild(aboutBlock);
+        loadHotelAbout(card, aboutBlock);
 
         // Номера с тарифами — отдельным блоком под описанием: их приезжает вторым запросом,
         // и панель тогда перерисовывается.

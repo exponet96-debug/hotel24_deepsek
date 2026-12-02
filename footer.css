@@ -6675,4 +6675,36 @@ html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
    правило гасит старую разметку, если она где-то осталась. */
 .h24d-room-trend { display: none; }
 
+/* ---- Описание гостиницы от ИИ ---------------------------------------------
+   Абзац от модели: спокойный текст под адресом, без рамок и плашек — он должен читаться
+   как обычное описание, а подпись об авторстве стоит мелко под ним. */
+.h24d-about { margin: .75rem 0 0; }
+.h24d-about[hidden] { display: none !important; }
+
+.h24d-about-title {
+    margin: 0 0 .25rem;
+    font-size: .9375rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #0f172a;
+}
+
+.h24d-about-text {
+    margin: 0;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.h24d-about-note {
+    margin: .375rem 0 0;
+    color: #94a3b8;
+    font-size: .75rem;
+    line-height: 1.35;
+}
+
+html[data-theme='dark'] .h24d-about-title { color: #e6eaef; }
+html[data-theme='dark'] .h24d-about-text { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-about-note { color: #7c8b9b; }
+
 /* h24-card-compact — конец блока. */
