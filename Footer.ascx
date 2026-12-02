@@ -514,6 +514,34 @@
         return 'Всего в номере: ' + places + ' ' + tail;
     }
 
+    // Описание номера: три строки, дальше — «Показать полностью». Длинный текст в каждом
+    // номере отодвигал тарифы вниз, а они и есть главное в карточке.
+    function buildRoomDescription(text) {
+        var LIMIT = 180;
+
+        var box = make('div', 'h24d-room-desc');
+
+        var body = make('span', 'h24d-room-desc-text');
+        body.textContent = text;
+        box.appendChild(body);
+
+        if (text.length <= LIMIT) { return box; }
+
+        var toggle = make('button', 'h24d-room-desc-more');
+        toggle.type = 'button';
+        toggle.textContent = 'Показать полностью';
+
+        var open = false;
+        toggle.addEventListener('click', function () {
+            open = !open;
+            box.className = open ? 'h24d-room-desc is-open' : 'h24d-room-desc';
+            toggle.textContent = open ? 'Свернуть' : 'Показать полностью';
+        });
+
+        box.appendChild(toggle);
+        return box;
+    }
+
     function roomPhotoUrls(room) {
         var out = [];
         var images = (room && room.images) || [];
@@ -3240,6 +3268,13 @@
                 var capacityNode = make('div', 'h24d-room-capacity');
                 capacityNode.textContent = capacityText;
                 roomCard.appendChild(capacityNode);
+            }
+
+            // Описание номера. Партнёр заполняет его редко — строку выводим только когда
+            // текст есть, чтобы у остальных номеров не оставалось пустого места.
+            var roomDescription = String(room.description || '').replace(/\s+/g, ' ').trim();
+            if (roomDescription) {
+                roomCard.appendChild(buildRoomDescription(roomDescription));
             }
 
             // Площадь и остаток номеров — мелкой строкой: это справка, а не главное.

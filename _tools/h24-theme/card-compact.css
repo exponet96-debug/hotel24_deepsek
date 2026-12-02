@@ -3083,4 +3083,41 @@ html[data-theme='dark'] .h24d-room-chip.is-more:hover { background: #35455a; }
 html[data-theme='dark'] .h24d-room-beds { color: #b9c6d4; }
 html[data-theme='dark'] .h24d-room-capacity { color: #93a3b3; }
 
+/* ---- Описание номера ------------------------------------------------------
+   Показываем только когда партнёр его заполнил. Три строки по умолчанию: длинный текст
+   в каждом номере отодвигал тарифы с ценами, а они и есть главное. */
+.h24d-room-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: .4375rem 0 0;
+    color: #64748b;
+    font-size: .875rem;
+    line-height: 1.4;
+}
+
+.h24d-room-desc.is-open {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+}
+
+.h24d-room-desc-more {
+    display: block;
+    margin: .25rem 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #1a73e8;
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.h24d-room-desc-more:hover { text-decoration: underline; }
+
+html[data-theme='dark'] .h24d-room-desc { color: #93a3b3; }
+html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
+
 /* h24-card-compact — конец блока. */
