@@ -1873,9 +1873,54 @@
 
         var block = make('section', 'h24d-rates');
 
+        // Заголовок и кнопка «назад по датам» в одной строке. Кнопка появляется, когда даты
+        // уже сдвинуты: человек выбрал другую дату в полосе, а вернуться к прежним суткам
+        // без календаря было нечем.
+        var header = make('div', 'h24d-rates-head');
+
         var title = make('h3', 'h24d-rates-title');
         title.textContent = 'Цены на соседние даты';
-        block.appendChild(title);
+        header.appendChild(title);
+
+        var backToDates = prevStay[id];
+
+        if (backToDates) {
+            var backBtn = make('button', 'h24d-rates-back');
+            backBtn.type = 'button';
+            backBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="m14.5 5.5-7 6.5 7 6.5"/></svg><span>Прежние даты</span>';
+            backBtn.setAttribute('aria-label',
+                'Вернуться к датам ' + formatDayMonth(backToDates.start) + ' — ' +
+                formatDayMonth(addDays(backToDates.start, backToDates.nights)));
+
+            backBtn.addEventListener('click', function () {
+                globalSearch.start = backToDates.start;
+                globalSearch.nights = backToDates.nights;
+                globalSearch.adults = backToDates.adults;
+
+                prevStay[id] = null;
+
+                userWindow[id] = 0;
+                windowIndex[id] = 0;
+                fallbackNote[id] = false;
+                fallbackDone[id] = false;
+                roomsCache[id] = undefined;
+                priceCache[id] = undefined;
+                roomPriceCache[id] = undefined;
+                priceQueue[id] = false;
+
+                publishStay();
+                persistStay();
+                updateListDatesBanner();
+
+                if (currentCard === card) { open(card); }
+            });
+
+            header.appendChild(backBtn);
+        }
+
+        block.appendChild(header);
 
         var scroller = make('div', 'h24d-rates-scroller');
 
@@ -1924,6 +1969,14 @@
                     // считается от нового заезда: и полоса дат, и номера. Даты общие, поэтому
                     // следующая карточка откроется на этот же день.
                     var current = searchOf(id);
+
+                    // Запоминаем, откуда ушли: кнопка «Прежние даты» вернёт обратно.
+                    prevStay[id] = {
+                        start: current.start,
+                        nights: current.nights,
+                        adults: current.adults
+                    };
+
                     globalSearch.start = addDays(current.start, index);
                     globalSearch.nights = 1;
                     publishStay();
@@ -2074,6 +2127,9 @@
     // параллельных обращений к партнёру подвешивали прокрутку на телефоне. Цены не зависят
     // от выбранного окна, поэтому кэш по индексу окна, а не по гостинице целиком.
     // Сколько окон цен уже запрашивали по этой гостинице: полоса спрашивает партиями.
+    // Даты до последнего сдвига: кнопка «Прежние даты» возвращает к ним. Хранится на
+    // гостиницу, живёт до перезагрузки страницы.
+    var prevStay = {};
     var ratesAsked = {};
     var ratesAutoExtended = {};
 

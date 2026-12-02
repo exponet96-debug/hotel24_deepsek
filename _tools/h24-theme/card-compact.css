@@ -3233,4 +3233,42 @@ html[data-theme='dark'] .h24d-rate-spin {
     border-top-color: #94a3b8;
 }
 
+/* ---- Шапка полосы дат: заголовок и «Прежние даты» ------------------------
+   Кнопка появляется, когда даты уже сдвинуты по карточке полосы: вернуться к прежним
+   суткам без календаря было нечем. */
+.h24d-rates-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.h24d-rates-back {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .3125rem .625rem .3125rem .375rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f2937;
+    font-family: inherit;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background .16s ease, border-color .16s ease;
+}
+
+.h24d-rates-back svg { width: .875rem; height: .875rem; flex: 0 0 auto; }
+.h24d-rates-back:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+html[data-theme='dark'] .h24d-rates-back {
+    background: #1b2431;
+    border-color: #2c3947;
+    color: #e6eaef;
+}
+html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
+
 /* h24-card-compact — конец блока. */
