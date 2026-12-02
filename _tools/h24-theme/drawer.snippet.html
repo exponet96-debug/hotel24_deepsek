@@ -3727,7 +3727,12 @@
 
                 gallery.appendChild(img);
             }
-            panel.appendChild(gallery);
+            // Лента сразу кладётся в обёртку: она даёт тёмный фон, поля по краям и место
+            // для стрелок. Раньше кадр сначала добавлялся прямо в панель, а обёртка
+            // появлялась следом — в этот миг лента показывалась во всю ширину, без полей.
+            var stripWrap = make('div', 'h24d-gallery-wrap');
+            stripWrap.appendChild(gallery);
+            panel.appendChild(stripWrap);
 
             // Клик по кадру ведёт к партнёру — с той же целью Метрики, что и клик по карточке.
             gallery.addEventListener('click', function () {
@@ -3744,11 +3749,8 @@
                 next.setAttribute('aria-label', 'Следующее фото');
                 next.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 7 6.5-7 6.5"/></svg>';
 
-                var stripWrap = make('div', 'h24d-gallery-wrap');
-                // Обёртка нужна ради стрелок поверх ленты: у самой ленты overflow-x.
-                panel.appendChild(stripWrap);
-                panel.removeChild(gallery);
-                stripWrap.appendChild(gallery);
+                // Обёртка уже создана выше, когда лента добавлялась в панель: здесь только
+                // стрелки поверх неё (у самой ленты overflow-x).
                 stripWrap.appendChild(prev);
                 stripWrap.appendChild(next);
 
