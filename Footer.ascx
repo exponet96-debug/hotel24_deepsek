@@ -4241,11 +4241,6 @@
             updateRoomTrends(hotelIdOf(card));
         }
 
-        // Промокод — сразу под номерами: человек посмотрел цены, и код со скидкой стоит
-        // здесь, а не в самом низу, где до него не доходят.
-        var promoBlock = buildPromoBlock();
-        if (promoBlock) { panel.appendChild(promoBlock); }
-
         // ---- Нижняя полоса действий ----
         // Оценки гостей — перед удобствами: блок короткий и наглядный, а список удобств
         // длинный и отодвинул бы его вниз.
@@ -4259,6 +4254,11 @@
         // Расположение — следом: адрес и что рядом.
         var locationBlock = buildLocation(card);
         if (locationBlock) { panel.appendChild(locationBlock); }
+
+        // Промокод — в самом низу карточки, перед полосой действий: по просьбе владельца
+        // он закрывает содержимое. Раньше стоял под номерами.
+        var promoBlock = buildPromoBlock();
+        if (promoBlock) { panel.appendChild(promoBlock); }
 
         var foot = make('div', 'h24d-foot');
         var footIcons = make('div', 'h24d-foot-icons');
