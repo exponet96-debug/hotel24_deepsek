@@ -3612,7 +3612,10 @@
 
                 if (photos.length > 1) {
                     dots = make('div', 'h24d-dots');
-                    panel.appendChild(dots);
+                    // Внутрь обёртки ленты, а не в панель: точки лежат поверх нижнего края
+                    // фотографии, поэтому их появление НЕ добавляет высоты — иначе блок
+                    // галереи вырастал на высоту полосы и контент под ним прыгал.
+                    stripWrap.appendChild(dots);
 
                     var dotCount = Math.min(photos.length, DOT_WINDOW);
 
@@ -3861,7 +3864,7 @@
         if (band) { photoParts.push(band); }
         if (stripWrap) { photoParts.push(stripWrap); }
         if (gallery) { photoParts.push(gallery); }
-        if (dots) { photoParts.push(dots); }
+        // Точки отдельным узлом не двигаем: они внутри обёртки ленты и переезжают вместе с ней.
 
         var setStageMode = function (mode) {
             var isMap = mode === 'map';
