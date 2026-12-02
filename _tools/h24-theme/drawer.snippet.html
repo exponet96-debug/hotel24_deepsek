@@ -1898,6 +1898,19 @@
         // Первый пересчёт — после вставки в документ, иначе ширина нулевая.
         window.setTimeout(syncStrip, 0);
 
+        // Панель собирается «вслепую» (display: none), а полоса пересобирается и позже —
+        // когда приедут цены. В такие моменты ширина ленты ещё нулевая, и стрелка «дальше»
+        // оставалась спрятанной навсегда: syncStrip срабатывал один раз и ошибался.
+        // Пересчитываем ещё дважды после того, как раскладка устоялась, и следим за шириной.
+        window.setTimeout(syncStrip, 150);
+        window.setTimeout(syncStrip, 500);
+
+        if (typeof ResizeObserver === 'function') {
+            try { new ResizeObserver(syncStrip).observe(strip); } catch (e) { }
+        }
+
+        window.addEventListener('resize', syncStrip);
+
         block.appendChild(scroller);
 
         return block;
