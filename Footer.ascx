@@ -3599,11 +3599,19 @@
                 stripWrap.appendChild(prev);
                 stripWrap.appendChild(next);
 
-                // Точек-кружков под лентой нет: по просьбе владельца их не рисуем вовсе.
-                // Навигация осталась стрелками по бокам и счётчиком «3 / 60» в полосе
-                // раздела — этого достаточно, а кружки на телефоне ещё и попадать пальцем
-                // мешали. Переменная dots оставлена, чтобы не перекраивать sync().
+                // Кружки под лентой. Показываются только на телефоне (CSS: базово
+                // display: none, в мобильном медиа-запросе — flex): на телефоне стрелки
+                // мелкие и не видно, сколько всего кадров, а на широкой панели лента
+                // длинная и точки на ней не нужны.
+                //
+                // Рисуем не больше десяти: партнёр отдаёт до шестидесяти кадров, и при
+                // таком числе полоса превращалась в «штрих-код» из неразличимых чёрточек.
+                var maxDots = 10;
                 var dots = null;
+                if (photos.length > 1 && photos.length <= maxDots) {
+                    dots = make('div', 'h24d-dots');
+                    panel.appendChild(dots);
+                }
 
                 var step = function () {
                     var nodes = gallery.querySelectorAll('.h24d-photo');
@@ -3624,7 +3632,22 @@
                     bandCount.textContent = (index + 1) + ' / ' + nodes.length;
                 };
 
-                // Кружков нет вовсе (см. выше), поэтому и создавать их негде.
+                // Кружки: по клику лента прокручивается к нужному кадру.
+                if (dots) {
+                    for (var q = 0; q < photos.length; q++) {
+                        var dot = make('button', 'h24d-dot');
+                        dot.type = 'button';
+                        dot.setAttribute('aria-label', 'Фото ' + (q + 1));
+
+                        (function (index) {
+                            dot.addEventListener('click', function () {
+                                gallery.scrollTo({ left: index * step(), behavior: 'smooth' });
+                            });
+                        })(q);
+
+                        dots.appendChild(dot);
+                    }
+                }
 
                 prev.addEventListener('click', function () {
                     gallery.scrollBy({ left: -step(), behavior: 'smooth' });
