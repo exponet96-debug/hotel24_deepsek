@@ -418,7 +418,11 @@ html.h24-drawer-open {
     color: #8b98a9;
 }
 
-.h24-drawer-open {
+/* :not(html) — не украшение. Тем же классом помечается <html>, пока карточка открыта
+   (html.h24-drawer-open). Без этого исключения кнопка раздавала свои стили самому <html>:
+   тот получал индиго-фон и отступы 17 px, body сдвигался вправо, и слева появлялась
+   синяя полоса. */
+.h24-drawer-open:not(html) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -430,7 +434,7 @@ html.h24-drawer-open {
     font-weight: 600;
     text-decoration: none;
 }
-.h24-drawer-open:hover { background: #4338ca; }
+.h24-drawer-open:not(html):hover { background: #4338ca; }
 
 /* Тёмная тема: панель такого же цвета, что и карточки, тени на тёмном не видно. */
 html[data-theme='dark'] .h24-drawer {
