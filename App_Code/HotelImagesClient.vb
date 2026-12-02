@@ -432,7 +432,9 @@ Namespace HotelsApp
                 Dim attempt As Integer = 0
 
                 While attempt < 2 AndAlso OffersEmpty(body)
-                    System.Threading.Thread.Sleep(700)
+                    ' Пауза короткая: партнёру хватает передышки в четверть секунды, а
+                    ' посетитель не ждёт лишнего. Вторая попытка идёт сразу за первой.
+                    System.Threading.Thread.Sleep(250)
                     Dim retryBody As String = RequestUrl(url, token, extra)
 
                     If Not String.IsNullOrEmpty(retryBody) Then

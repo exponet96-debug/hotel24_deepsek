@@ -1995,7 +1995,7 @@
             var index = pending.shift();
             cache[index] = 'loading';
 
-            getJson(offerUrl(id, index), 9000)
+            getJson(offerUrl(id, index), 15000)
                 .then(function (data) {
                     var rooms = data && data.rooms;
                     var complete = !data || data.complete !== false;
