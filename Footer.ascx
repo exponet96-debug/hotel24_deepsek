@@ -4485,6 +4485,13 @@
         panel.appendChild(stage);
         panel.appendChild(stack);
 
+        // Толщину полосы прокрутки страницы запоминаем ДО блокировки: по ней
+        // html.h24-drawer-open держит отступ справа, чтобы панель шириной 100vw покрыла
+        // всё окно и не пришлось отдавать место под прокрутку (иначе панель короче окна
+        // на её толщину и справа видна полоска фона).
+        var scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        document.documentElement.style.setProperty('--h24-sb', Math.max(0, scrollbarWidth) + 'px');
+
         document.documentElement.classList.add('h24-drawer-open');
 
         // Содержимое собрано — возвращаем панель в раскладку. Порядок важен: сначала
@@ -4628,6 +4635,7 @@
         panel.classList.remove('is-open');
         backdrop.classList.remove('is-open');
         document.documentElement.classList.remove('h24-drawer-open');
+        document.documentElement.style.removeProperty('--h24-sb');
         currentCard = null;
 
         // Освобождаем содержимое панели ПОСЛЕ того, как она уехала. Иначе в скрытом узле
