@@ -3982,13 +3982,35 @@
         document.documentElement.classList.remove('h24-drawer-open');
         currentCard = null;
 
-        // Освобождаем содержимое панели после того, как она уехала. Иначе в скрытом узле
+        // Освобождаем содержимое панели ПОСЛЕ того, как она уехала. Иначе в скрытом узле
         // остаются десятки раскодированных фотографий, и чем дольше листаешь выдачу, тем
         // тяжелее становится каждый следующий выезд. Кэши данных (фото, номера, цены)
         // остаются — повторное открытие той же гостиницы по-прежнему без запросов.
-        window.setTimeout(function () {
-            if (panel && !panel.classList.contains('is-open')) { panel.innerHTML = ''; }
-        }, 320);
+        //
+        // Ждём transitionend самой панели, а не фиксированные 320 мс: длительность перехода
+        // задаёт CSS (сейчас .26s), и при её изменении контент очищался бы ещё во время
+        // выезда — панель «мигала» бы пустотой на полпути. Таймер оставлен страховкой на
+        // случай, если transitionend не придёт (вкладка в фоне).
+        (function () {
+            var emptied = false;
+
+            var onSlideOut = function (event) {
+                if (event && event.target !== panel) { return; }
+                if (event && event.propertyName && event.propertyName !== 'transform') { return; }
+                window.setTimeout(emptyPanel, 40);
+            };
+
+            var emptyPanel = function () {
+                if (emptied) { return; }
+                emptied = true;
+
+                panel.removeEventListener('transitionend', onSlideOut);
+                if (panel && !panel.classList.contains('is-open')) { panel.innerHTML = ''; }
+            };
+
+            panel.addEventListener('transitionend', onSlideOut);
+            window.setTimeout(emptyPanel, 600);
+        })();
 
         if (lastFocus && lastFocus.focus) {
             try { lastFocus.focus(); } catch (e) { }
