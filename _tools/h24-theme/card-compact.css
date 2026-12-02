@@ -468,7 +468,12 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
        обрезалось по левому краю. */
     overflow-x: clip;
     padding: 0;
-    width: min(30rem, 100vw);
+    /* Ширина — из left и right, без вычислений: любые «100vw» и пиксели из скрипта
+       давали расхождение со стороной right: 0, и у края оставалась полоса фона. */
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
     background: #fff;
     -webkit-overflow-scrolling: touch;
 
