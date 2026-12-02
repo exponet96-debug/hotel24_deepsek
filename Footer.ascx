@@ -1133,9 +1133,10 @@
         var cache = priceCache[hotelId];
         if (!cache || cache[index] === undefined || cache[index] === 'loading') { return '…'; }
 
-        // Не смогли спросить (отказ по частоте) — молчим: «нет мест» здесь было бы
-        // неправдой, а «от …» без числа выглядело бы поломкой.
-        if (cache[index] === 'error') { return ''; }
+        // Не смогли спросить (таймаут, отказ по частоте) — многоточие вместо числа:
+        // «нет мест» здесь было бы неправдой. Окно с 'error' переспрашивается при
+        // следующей загрузке полосы.
+        if (cache[index] === 'error') { return '…'; }
 
         // В полосе — словами: «от —» выглядело как сломанная подпись. Прочерк остаётся
         // только в клетках календаря, где места нет вовсе.
@@ -2058,7 +2059,9 @@
         var pending = [];
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
-            if (cache[i] === undefined) { pending.push(i); }
+            // error — тоже «ещё не знаем»: окно, у которого запрос не удался, должно быть
+            // переспрошено, иначе один таймаут навсегда писал «нет мест» на эти даты.
+            if (cache[i] === undefined || cache[i] === 'error') { pending.push(i); }
         }
         if (!pending.length) { return; }
 
@@ -2091,7 +2094,23 @@
 
             getJson(offerUrl(id, index), 9000)
                 .then(function (data) {
-                    cache[index] = minOfferPrice(data && data.rooms);
+                    var rooms = data && data.rooms;
+                    var complete = !data || data.complete !== false;
+
+                    // complete: false значит «партнёр отдал не всё». Пустой список при этом
+                    // ещё не «нет мест» — окно переспросим, а не напишем неправду.
+                    if ((!rooms || !rooms.length) && !complete) {
+                        attempts[index] = (attempts[index] || 0) + 1;
+
+                        if (attempts[index] < 3) {
+                            delete cache[index];
+                            pending.push(index);
+                            window.setTimeout(step, 1200);
+                            return;
+                        }
+                    }
+
+                    cache[index] = minOfferPrice(rooms);
 
                     // Цены по номерам запоминаем отдельно: по ним считается динамика
                     // в блоке «Номера и цены» (см. updateRoomTrends).
@@ -2132,14 +2151,27 @@
                         return;
                     }
 
-                    cache[index] = null;
+                    // Прочие сбои (таймаут, 5xx, сеть) — это НЕ «нет мест». Пробуем ещё раз,
+                    // а если и он не удался, ставим 'error': полоса покажет «…» и окно
+                    // переспросится при следующей загрузке, но неправды на карточке не будет.
+                    attempts[index] = (attempts[index] || 0) + 1;
+
+                    if (attempts[index] < 2) {
+                        delete cache[index];
+                        pending.push(index);
+                        window.setTimeout(step, 1200);
+                        return;
+                    }
+
+                    cache[index] = 'error';
+                    updatePriceNode(id, index);
 
                     // Два провала подряд — партнёр или сеть лежат. Не держим страницу
-                    // оставшимися запросами: помечаем окна «нет мест» и выходим.
+                    // оставшимися запросами: помечаем их «не спросили» и выходим.
                     if (failures >= 2) {
                         while (pending.length) {
                             var rest = pending.shift();
-                            cache[rest] = null;
+                            cache[rest] = 'error';
                             updatePriceNode(id, rest);
                         }
                         finish();
