@@ -3765,7 +3765,7 @@ html.h24-drawer-open { overflow: hidden; }
     right: 0;
     bottom: 0;
     z-index: 901;
-    width: min(28rem, 94%);
+    width: min(28rem, 94vw);
     display: flex;
     flex-direction: column;
     background: #fff;
@@ -3998,6 +3998,7 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     overflow-x: hidden;
     padding: 0;
     width: min(30rem, 100%);
+    max-width: 100vw;
     background: #fff;
     -webkit-overflow-scrolling: touch;
 
@@ -4279,7 +4280,11 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
 
 /* ---- Текст ---- */
 
-.h24d-text { padding: .875rem 1rem; }
+.h24d-text {
+    padding: .875rem 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 
 .h24d-note {
     margin: 0 0 .5rem;
@@ -4308,6 +4313,7 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
 }
 
 .h24d-desc {
+    overflow-wrap: anywhere;
     margin: .5rem 0 0;
     font-size: .875rem;
     line-height: 1.5;
@@ -4421,7 +4427,8 @@ html[data-theme='dark'] .h24d-details p { color: #b9c6d4; }
 html[data-theme='dark'] .h24d-photo { background: #232e3a; }
 html[data-theme='dark'] .h24d-name { color: #eef2f6; }
 html[data-theme='dark'] .h24d-rating { background: #14301f; color: #79e0a2; }
-html[data-theme='dark'] .h24d-desc { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-desc {
+    overflow-wrap: anywhere; color: #b9c6d4; }
 html[data-theme='dark'] .h24d-note { color: #93a1b1; }
 
 html[data-theme='dark'] .h24d-foot {
@@ -4542,16 +4549,22 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
         display: flex;
         flex-direction: column;
 
-        /* Во всю ширину экрана. Раньше стоял min(30rem, 100vw): на телефоне 360-430 px
-           это и было 100%, а на аппаратах и планшетах шире 480 px панель оставляла
-           полосу фона справа. 100% от вьюпорта, а не 100vw — чтобы не ловить сдвиг
-           от полосы прокрутки. */
+        /* Ширина — по клиентской области окна: 100vw включает полосу прокрутки, и панель
+           выходила на её толщину шире экрана, правый край обрезался. max-width страхует от
+           предков с transform, у которых процент считается иначе. */
         width: 100%;
-        max-width: none;
+        max-width: 100vw;
         border-left: 0;
     }
 
-    .h24-drawer > * { flex: 0 0 auto; }
+    /* min-width: 0 обязателен: flex-элемент по умолчанию не сжимается уже своего
+       содержимого, и блок с длинным текстом раздвигал панель шире экрана — текст
+       обрезался по правому краю. */
+    .h24-drawer > * {
+        flex: 0 0 auto;
+        min-width: 0;
+        max-width: 100%;
+    }
 
     .h24d-stage,
     .h24d-stack { display: contents; }
