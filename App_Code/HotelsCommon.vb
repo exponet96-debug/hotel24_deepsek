@@ -20586,7 +20586,9 @@ namespace HotelsApp
 
             dim result as string = url
 
-            For Each name as string in New String() {"affiliate_clid", "affiliate_vid"}
+            ' Заодно те же даты и гости: их ставим свои, а старые убираем. Иначе в адресе
+            ' оказывались два комплекта «checkinDate=…», и партнёр брал не те сутки.
+            For Each name as string in New String() {"affiliate_clid", "affiliate_vid", "checkinDate", "checkoutDate", "adults"}
                 result = System.Text.RegularExpressions.Regex.Replace(result, "[?&]" & name & "=[^&]*", "")
             Next
 
@@ -20596,6 +20598,40 @@ namespace HotelsApp
 
             if result.EndsWith("?", StringComparison.Ordinal) then
                 result = result.Substring(0, result.Length - 1)
+            end if
+
+            return result
+        End Function
+
+        ''' <summary>
+        ''' Приводит партнёрский адрес к одному запросу: «&amp;param» сразу после пути
+        ''' становится «?param», а второй и следующие «?» — это уже продолжение запроса,
+        ''' поэтому меняются на «&amp;», приклеенная перед ними черта убирается.
+        '''
+        ''' Зачем. Адрес мог прийти уже собранным кем-то другим, и разделители в нём бывали
+        ''' неверными: встречался вид
+        ''' "…/buddotel/&amp;checkinDate=…&amp;adults=1/?affiliate_clid=…" — с «&amp;» вместо
+        ''' «?» и со вторым «?» после «/». На такой адрес Яндекс открывает страницу без дат.
+        ''' </summary>
+        Private Shared Function NormalizePartnerUrl(url as string) as string
+            if String.IsNullOrEmpty(url) then
+                return url
+            end if
+
+            dim result as string = url
+
+            ' «/&name=» → «/?name=»: амперсанд не может быть первым разделителем запроса.
+            result = System.Text.RegularExpressions.Regex.Replace(result, "/&(?=[A-Za-z_][A-Za-z0-9_]*=)", "/?")
+
+            ' Второй «?» — уже часть запроса. Заодно снимаем черту, которую вставили перед ним.
+            dim firstAsk as integer = result.IndexOf("?"c)
+
+            if firstAsk >= 0 then
+                dim head as string = result.Substring(0, firstAsk + 1)
+                dim tail as string = result.Substring(firstAsk + 1)
+                tail = tail.Replace("/?", "&")
+                tail = tail.Replace("?", "&")
+                result = head & tail
             end if
 
             return result
@@ -20637,6 +20673,11 @@ namespace HotelsApp
             ' адресе получалось «affiliate_clid=…&affiliate_clid=…», и часть систем считает
             ' такую метку битой. Свои параметры ставим вместо чужих, а не рядом с ними.
             dim cleaned as string = StripAffiliateParams(hotelUrl)
+
+            ' Приводим разделители в порядок: «&» вместо «?» и второй «?» после «/»
+            ' давали адрес вида «…/buddotel/&checkinDate=…&adults=1/?affiliate_clid=…»,
+            ' по которому партнёр открывает страницу без дат.
+            cleaned = NormalizePartnerUrl(cleaned)
 
             ' Черта в конце пути — до того, как припишем параметры: иначе "?" прилип бы к
             ' имени страницы, а Яндекс ответил бы переадресацией (WithTrailingPathSlash).
