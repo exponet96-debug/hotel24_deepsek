@@ -209,7 +209,14 @@ html[data-theme='dark'] .hotel-card .hotel-photo:not(.photo-ready) {
    «вспышка»). Панель и подложка растянуты на всё окно (left/right), поэтому перекрывают
    страницу целиком, а overscroll-behavior не даёт прокрутке панели «проваливаться» в
    страницу под ней. */
-html.h24-drawer-open { overscroll-behavior: none; }
+/* Пока панель открыта, страницу нельзя прокрутить ВБОК. На узких экранах у лендинга есть
+   горизонтальное переполнение: страница уезжала в сторону, и панель (она прибита к окну)
+   выглядела сдвинутой — слева торчала полоска лендинга, справа полоса прокрутки.
+   По вертикали страницу не трогаем, панель и так лежит поверх. */
+html.h24-drawer-open {
+    overflow-x: hidden;
+    overscroll-behavior: none;
+}
 
 .h24-drawer-backdrop {
     position: fixed;
@@ -464,11 +471,12 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
        обрезалось по левому краю. */
     overflow-x: clip;
     padding: 0;
-    /* Ширину выставляет скрипт (window.innerWidth), чтобы панель закрывала и полосу
-       прокрутки страницы; левый край — у нуля окна. */
+    /* Панель занимает всё окно. 100vw включает место полосы прокрутки (в отличие от 100%),
+       поэтому справа не остаётся полосы фона. Ширина обязана быть в CSS, а не только в
+       скрипте: при width: auto панель схлопывалась по содержимому и была уже окна. */
     left: 0;
     right: auto;
-    width: auto;
+    width: 100vw;
     max-width: none;
     background: #fff;
     -webkit-overflow-scrolling: touch;
@@ -1020,8 +1028,8 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
         display: flex;
         flex-direction: column;
 
-        /* Ширину задают left и right — она всегда равна окну. */
-        width: auto;
+        /* 100vw — ширина окна вместе с местом полосы прокрутки. */
+        width: 100vw;
         border-left: 0;
     }
 
@@ -1057,8 +1065,8 @@ html[data-theme='dark'] .h24d-map svg { color: #a5b4fc; }
 
 @media (min-width: 900px) {
     .h24-drawer {
-        /* Ширину задают left и right — она всегда равна окну. */
-        width: auto;
+        /* 100vw — ширина окна вместе с местом полосы прокрутки. */
+        width: 100vw;
         display: grid;
         /* Ровно пополам: фото слева, карточка справа. Прошлый вариант отдавал фотографиям
            всё, что осталось после карточки в 44rem, и на широком экране перекос был заметен. */
