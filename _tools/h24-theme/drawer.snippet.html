@@ -3490,15 +3490,14 @@
                 stripWrap.appendChild(next);
 
                 // Кружки под лентой. Показываются только на телефоне (CSS: базово
-                // display: none, в мобильном медиа-запросе — flex): на телефоне стрелки
-                // мелкие и не видно, сколько всего кадров, а на широкой панели лента
-                // длинная и точки на ней не нужны.
+                // display: none, в мобильном медиа-запросе — flex): там стрелки мелкие и
+                // не видно, сколько всего кадров.
                 //
-                // Рисуем не больше десяти: партнёр отдаёт до шестидесяти кадров, и при
-                // таком числе полоса превращалась в «штрих-код» из неразличимых чёрточек.
-                var maxDots = 10;
+                // Ограничения в десять кадров больше нет: у гостиниц бывает по шестьдесят
+                // фотографий, и для них точки просто не рисовались. Теперь полоса точек
+                // прокручивается вбок, а активная подкручивается к центру (см. sync).
                 var dots = null;
-                if (photos.length > 1 && photos.length <= maxDots) {
+                if (photos.length > 1) {
                     dots = make('div', 'h24d-dots');
                     panel.appendChild(dots);
                 }
@@ -3517,6 +3516,15 @@
                         var items = dots.children;
                         for (var k = 0; k < items.length; k++) {
                             items[k].className = k === index ? 'h24d-dot is-active' : 'h24d-dot';
+                        }
+
+                        // Доточек бывает шестьдесят: полоса прокручивается, и активную
+                        // подкручиваем к центру, иначе на экране остаются первые точки,
+                        // а человек смотрит двадцатый кадр.
+                        var active = items[index];
+                        if (active && dots.scrollWidth > dots.clientWidth + 1) {
+                            dots.scrollLeft = active.offsetLeft -
+                                (dots.clientWidth - active.offsetWidth) / 2;
                         }
                     }
                     bandCount.textContent = (index + 1) + ' / ' + nodes.length;

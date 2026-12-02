@@ -4225,16 +4225,23 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     display: none;
     align-items: center;
     justify-content: center;
-    gap: .375rem;
-    padding: .5rem;
+    gap: .3rem;
+    padding: .5rem .875rem;
     background: #2c3136;
+
+    /* У гостиницы бывает шестьдесят кадров — шестьдесят точек в строку не влезают.
+       Полоса прокручивается вбок, активная подкручивается к центру скриптом. */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
 }
+.h24d-dots::-webkit-scrollbar { display: none; }
+
 .h24d-dot {
-    /* flex: 0 0 auto обязателен: точек бывает до десяти, и при сжатии (flex-shrink по
-       умолчанию равен единице) они превращаются в вертикальные чёрточки вместо кружков. */
+    /* flex: 0 0 auto обязателен: без него точки сжимаются в вертикальные чёрточки. */
     flex: 0 0 auto;
-    width: .5rem;
-    height: .5rem;
+    width: .4375rem;
+    height: .4375rem;
     padding: 0;
     border: 0;
     border-radius: 9999px;
