@@ -3180,4 +3180,31 @@ html[data-theme='dark'] .h24d-about-title { color: #e6eaef; }
 html[data-theme='dark'] .h24d-about-text { color: #b9c6d4; }
 html[data-theme='dark'] .h24d-about-note { color: #7c8b9b; }
 
+/* «Дешевле» — зелёная плашка на карточке даты, где цена ниже выбранных суток.
+   Как на странице гостиницы: сравнение с «вашими датами» видно сразу, без чтения цифр. */
+.h24d-rate-cheap {
+    position: absolute;
+    top: -.625rem;
+    right: .75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .1875rem;
+    padding: .0625rem .4375rem;
+    border-radius: .25rem;
+    background: #16a34a;
+    color: #fff;
+    font-size: .6875rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.h24d-rate-cheap svg {
+    width: .625rem;
+    height: .625rem;
+    flex: 0 0 auto;
+}
+
+html[data-theme='dark'] .h24d-rate-cheap { background: #15803d; }
+
 /* h24-card-compact — конец блока. */

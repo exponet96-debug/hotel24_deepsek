@@ -1220,6 +1220,64 @@
 
         var target = strip.children[index].querySelector('.h24d-rate-min');
         if (target) { target.textContent = priceTextFor(hotelId, index); }
+
+        markCheaperDates(hotelId);
+    }
+
+    // Плашки «Дешевле» на датах дешевле выбранных суток. Сравниваем с ценой окна «ваши
+    // даты»: это та цена, которую человек видит в номерах, и разница с ней осмысленна.
+    // Отличие меньше 3 % — шум округления, плашку не ставим.
+    function markCheaperDates(hotelId) {
+        var strip = panel && panel.querySelector('.h24d-rates-strip');
+        if (!strip) { return; }
+
+        var cache = priceCache[hotelId];
+        if (!cache) { return; }
+
+        var own = userWindowOf(hotelId);
+        var base = cache[own];
+
+        // База неизвестна (своё окно ещё грузится) — берём самое дешёвое из известных.
+        if (!base || typeof base !== 'object' || !base.value) {
+            for (var key in cache) {
+                if (!Object.prototype.hasOwnProperty.call(cache, key)) { continue; }
+                var probe = cache[key];
+                if (probe && typeof probe === 'object' && probe.value &&
+                    (!base || probe.value < base.value)) {
+                    base = probe;
+                }
+            }
+        }
+
+        if (!base || !base.value) { return; }
+
+        for (var i = 0; i < strip.children.length; i++) {
+            var cardNode = strip.children[i];
+            if (!cardNode || !cardNode.classList || !cardNode.classList.contains('h24d-rate-card')) { continue; }
+
+            var price = cache[i];
+            var cheaper = !!(price && typeof price === 'object' && price.value &&
+                             price.value < base.value * 0.97);
+
+            // Своё окно дешевле самого себя не бывает — на нём плашки не ставим.
+            if (i === own) { cheaper = false; }
+
+            var badge = cardNode.querySelector('.h24d-rate-cheap');
+
+            if (!cheaper) {
+                if (badge && badge.parentNode) { badge.parentNode.removeChild(badge); }
+                continue;
+            }
+
+            if (badge) { continue; }
+
+            badge = make('span', 'h24d-rate-cheap');
+            badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+                'stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ' +
+                'aria-hidden="true"><path d="M12 5v14"/><path d="m5.5 13 6.5 6 6.5-6"/></svg>' +
+                '<span>Дешевле</span>';
+            cardNode.appendChild(badge);
+        }
     }
 
     // ---- Дата-пикер с календарём -------------------------------------------
