@@ -335,6 +335,75 @@
         return box;
     }
 
+    // Размер кровати для подписи в скобках: партнёр присылает код (bed_type), а человеку
+    // нужны привычные слова. Нет в таблице — скобок не будет, название и так понятное.
+    var BED_SIZE_HINTS = {
+        'king_size_bed': 'king-size',
+        'king_bed': 'king-size',
+        'queen_size_bed': 'queen-size',
+        'queen_bed': 'queen-size',
+        'double_bed': 'double',
+        'twin_bed': 'twin'
+    };
+
+    // Сколько спальных мест даёт одна кровать такого типа.
+    function bedPlaces(bedItem) {
+        var type = String((bedItem && bedItem.bed_type) || '').toLowerCase();
+
+        if (type.indexOf('king') >= 0 || type.indexOf('queen') >= 0 ||
+            type.indexOf('double') >= 0) {
+            return 2;
+        }
+
+        return 1;
+    }
+
+    // «1 двуспальная кровать (king-size)» — как на карточке у партнёра. Пары одного типа
+    // складываем: две односпальные — «2 односпальные кровати», а не «1 ×» дважды.
+    function roomBedsText(room) {
+        var groups = (room && room.bed_groups) || [];
+        var parts = [];
+        var places = 0;
+
+        for (var g = 0; g < groups.length; g++) {
+            var config = (groups[g] && groups[g].configuration) || [];
+
+            for (var i = 0; i < config.length; i++) {
+                var bed = config[i] || {};
+                var name = bed.name_initial_form || bed.name_inflected_form || bed.bed_type;
+                if (!name) { continue; }
+
+                var quantity = Number(bed.quantity) || 1;
+                if (quantity < 1) { continue; }
+
+                places += quantity * bedPlaces(bed);
+
+                // Для нескольких кроватей берём форму во множественном числе, если она есть.
+                var word = quantity > 1
+                    ? (bed.name_inflected_form || name)
+                    : name;
+
+                var hint = BED_SIZE_HINTS[String(bed.bed_type || '').toLowerCase()];
+                parts.push(quantity + ' ' + word + (hint ? ' (' + hint + ')' : ''));
+            }
+        }
+
+        room.__places = places;
+        return parts.join(' · ');
+    }
+
+    // «Всего в номере: 2 основных места» — считаем по кроватям, отдельного поля нет.
+    function roomCapacityText(room) {
+        var places = Number(room && room.__places) || 0;
+        if (places < 1) { return ''; }
+
+        var tail = places === 1
+            ? 'основное место'
+            : (places < 5 ? 'основных места' : 'основных мест');
+
+        return 'Всего в номере: ' + places + ' ' + tail;
+    }
+
     function roomPhotoUrls(room) {
         var out = [];
         var images = (room && room.images) || [];
@@ -3044,6 +3113,26 @@
             roomName.textContent = room.name || 'Номер';
             roomCard.appendChild(roomName);
 
+            // Кровати — отдельной строкой, как у партнёра: «1 двуспальная кровать (king-size)».
+            // В общей строке с площадью это читалось как справка, а кровать — главный
+            // параметр выбора номера.
+            var bedsText = roomBedsText(room);
+            if (bedsText) {
+                var bedsNode = make('div', 'h24d-room-beds');
+                bedsNode.textContent = bedsText;
+                roomCard.appendChild(bedsNode);
+            }
+
+            // Сколько человек номер принимает. Отдельным полем партнёр этого не отдаёт —
+            // считаем по кроватям: двуспальная и king/queen — два места, остальные по одному.
+            var capacityText = roomCapacityText(room);
+            if (capacityText) {
+                var capacityNode = make('div', 'h24d-room-capacity');
+                capacityNode.textContent = capacityText;
+                roomCard.appendChild(capacityNode);
+            }
+
+            // Площадь и остаток номеров — мелкой строкой: это справка, а не главное.
             var metaBits = [];
             if (room.area && room.area.value) {
                 // unit приходит кодом схемы (SQUARE_METERS), а не подписью.
@@ -3052,16 +3141,10 @@
                 metaBits.push(room.area.value + ' ' + areaUnit);
             }
 
-            var bedGroups = room.bed_groups || [];
-            for (var bg = 0; bg < bedGroups.length; bg++) {
-                var bedConfig = (bedGroups[bg] && bedGroups[bg].configuration) || [];
-                for (var cf = 0; cf < bedConfig.length; cf++) {
-                    var bedItem = bedConfig[cf];
-                    if (!bedItem) { continue; }
-                    var bedName = bedItem.name_inflected_form || bedItem.name_initial_form || bedItem.bed_type;
-                    if (!bedName) { continue; }
-                    metaBits.push(bedItem.quantity > 1 ? bedItem.quantity + ' × ' + bedName : bedName);
-                }
+            var availableCount = Number(room.available_count);
+            if (availableCount > 0 && availableCount <= 3) {
+                metaBits.push('осталось ' + availableCount + ' ' +
+                    (availableCount === 1 ? 'номер' : 'номера'));
             }
 
             if (metaBits.length) {

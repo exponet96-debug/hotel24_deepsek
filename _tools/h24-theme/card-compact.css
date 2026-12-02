@@ -3063,4 +3063,24 @@ html[data-theme='dark'] .h24d-room-chip { background: #232e3a; color: #e6eaef; }
 html[data-theme='dark'] .h24d-room-chip.is-more { background: #2c3947; color: #cfe0f0; }
 html[data-theme='dark'] .h24d-room-chip.is-more:hover { background: #35455a; }
 
+/* ---- Кровати и вместимость номера ----------------------------------------
+   Отдельными строками, как у партнёра: кровать — главный параметр выбора, а не справка
+   рядом с площадью. */
+.h24d-room-beds {
+    margin: .375rem 0 0;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+
+.h24d-room-capacity {
+    margin: .1875rem 0 0;
+    color: #64748b;
+    font-size: .875rem;
+    line-height: 1.35;
+}
+
+html[data-theme='dark'] .h24d-room-beds { color: #b9c6d4; }
+html[data-theme='dark'] .h24d-room-capacity { color: #93a3b3; }
+
 /* h24-card-compact — конец блока. */
