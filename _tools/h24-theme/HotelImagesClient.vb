@@ -435,11 +435,13 @@ Namespace HotelsApp
             If IsOffersPath(path) Then
                 Dim attempt As Integer = 0
 
-                While attempt < 2 AndAlso OffersEmpty(body)
-                    ' Пауза растёт: 250 мс хватает, когда партнёр просто «моргнул», но если
-                    ' он придерживает серию запросов, нужна передышка подольше. Итого
-                    ' добавка не больше 1,15 с, и только на пустом ответе.
-                    System.Threading.Thread.Sleep(If(attempt = 0, 250, 900))
+                ' Пустой ответ — почти всегда «слишком часто спрашиваешь», а не «нет мест».
+                ' Проверено на боевом: дата, пустая в серии, отдельным запросом отдаёт семь
+                ' тарифов. Поэтому на пустом ответе ждём по-настоящему: 0,5 с, потом 2 с,
+                ' третья попытка — последняя. Это только на пустом ответе; нормальный
+                ' приходит сразу и ничего не ждёт.
+                While attempt < 3 AndAlso OffersEmpty(body)
+                    System.Threading.Thread.Sleep(If(attempt = 0, 500, 2000))
                     WaitOffersGap()
                     Dim retryBody As String = RequestUrl(url, token, extra)
 
