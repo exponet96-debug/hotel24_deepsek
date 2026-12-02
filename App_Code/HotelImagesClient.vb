@@ -421,6 +421,10 @@ Namespace HotelsApp
             Dim url As String = ApiHost & "/" & path
             If Not String.IsNullOrEmpty(query) Then url = url & "?" & query
 
+            Dim offersCall As Boolean = IsOffersPath(path)
+
+            If offersCall Then WaitOffersGap()
+
             Dim body As String = RequestUrl(url, token, extra)
             If body Is Nothing Then Return Nothing
 
@@ -436,6 +440,7 @@ Namespace HotelsApp
                     ' он придерживает серию запросов, нужна передышка подольше. Итого
                     ' добавка не больше 1,15 с, и только на пустом ответе.
                     System.Threading.Thread.Sleep(If(attempt = 0, 250, 900))
+                    WaitOffersGap()
                     Dim retryBody As String = RequestUrl(url, token, extra)
 
                     If Not String.IsNullOrEmpty(retryBody) Then
@@ -459,6 +464,35 @@ Namespace HotelsApp
 
             Return body
         End Function
+
+        ' ---- Шлюз для запросов цен -----------------------------------------------
+        ' Партнёр придерживает серии: если спросить несколько дат подряд, первые ответы
+        ' приходят с пустым списком номеров, и панель честно показывала «нет мест».
+        ' Поэтому запросы за ценами идут через общий шлюз — не чаще одного в 500 мс, — а не
+        ' зависят от того, сколько карточек открыто и как быстро они работают.
+        Private Shared ReadOnly OffersGate As New Object()
+        Private Shared LastOffersCallUtc As DateTime = DateTime.MinValue
+        Private Const OffersMinGapMs As Integer = 500
+
+        Private Shared Sub WaitOffersGap()
+            SyncLock OffersGate
+                ' Первый вызов за всю жизнь приложения считается от DateTime.MinValue — там
+                ' разница в тысячи лет, и CInt на ней падает с OverflowException. Ограничиваем
+                ' до «давно не звонили».
+                Dim elapsed As Double = (DateTime.UtcNow - LastOffersCallUtc).TotalMilliseconds
+
+                If elapsed < 0 Then elapsed = 0
+                If elapsed > 60000 Then elapsed = 60000
+
+                Dim since As Integer = CInt(elapsed)
+
+                If since < OffersMinGapMs Then
+                    System.Threading.Thread.Sleep(OffersMinGapMs - since)
+                End If
+
+                LastOffersCallUtc = DateTime.UtcNow
+            End SyncLock
+        End Sub
 
         ''' <summary>Ручка предложений: по ней и только по ней повторяем пустой ответ.</summary>
         Private Shared Function IsOffersPath(path As String) As Boolean
