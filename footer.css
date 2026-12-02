@@ -6560,4 +6560,43 @@ html[data-theme='dark'] .h24d-promo .promo-text b { color: #fdba74; }
 html[data-theme='dark'] .h24d-promo .promo-text em,
 html[data-theme='dark'] .h24d-promo .promo-text span { color: #b9c6d4; }
 
+/* ---- Удобства номера плашками --------------------------------------------
+   Как у партнёра: серые «пилюли» под названием и параметрами номера. По названию номера
+   не видно, есть ли фен, кондиционер или чайник, а это половина выбора. */
+.h24d-room-feats { margin: .5rem 0 0; }
+
+.h24d-room-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.h24d-room-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: .3125rem .625rem;
+    border-radius: 999px;
+    background: #f1f3f6;
+    color: #0f172a;
+    font-size: .8125rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* «Ещё N» — кнопка, но выглядит такой же плашкой: так она не выбивается из ряда. */
+.h24d-room-chip.is-more {
+    border: 0;
+    background: #e6eaf0;
+    color: #1f2937;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .16s ease;
+}
+.h24d-room-chip.is-more:hover { background: #dbe1e9; }
+
+html[data-theme='dark'] .h24d-room-chip { background: #232e3a; color: #e6eaef; }
+html[data-theme='dark'] .h24d-room-chip.is-more { background: #2c3947; color: #cfe0f0; }
+html[data-theme='dark'] .h24d-room-chip.is-more:hover { background: #35455a; }
+
 /* h24-card-compact — конец блока. */

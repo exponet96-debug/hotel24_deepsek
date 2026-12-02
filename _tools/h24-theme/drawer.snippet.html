@@ -256,6 +256,85 @@
         return best || 'L';
     }
 
+    // Удобства номера из ответа партнёра: amenities.groups[].amenities[] = { id, name,
+    // is_important }. Одинаковые удобства встречаются в двух группах («Главное» и
+    // «Электроника»), поэтому склеиваем по id. Важные — вперёд: с них начинают читать.
+    //
+    // Площадь приходит тем же списком строкой «Площадь номера кв.м.: 37», но она уже
+    // стоит строкой под названием — второй раз не показываем.
+    function roomFeatureNames(room) {
+        var groups = (room && room.amenities && room.amenities.groups) || [];
+        var seen = {};
+        var important = [];
+        var rest = [];
+
+        for (var g = 0; g < groups.length; g++) {
+            var list = (groups[g] && groups[g].amenities) || [];
+
+            for (var a = 0; a < list.length; a++) {
+                var item = list[a] || {};
+                if (!item.name) { continue; }
+
+                var key = String(item.id || item.name).toLowerCase();
+                if (key.indexOf('room-size-square-meters') === 0) { continue; }
+                if (seen[key]) { continue; }
+
+                seen[key] = true;
+                if (item.is_important) { important.push(item.name); } else { rest.push(item.name); }
+            }
+        }
+
+        return important.concat(rest);
+    }
+
+    // Плашки удобств номера. Видимых — шесть, остальные за кнопкой «Ещё N»: иначе блок
+    // удобств в каждом номере растягивал панель на пол-экрана.
+    function buildRoomFeatures(names) {
+        var VISIBLE = 6;
+        var box = make('div', 'h24d-room-feats');
+
+        var chips = make('div', 'h24d-room-chips');
+        box.appendChild(chips);
+
+        var makeChip = function (text, extra) {
+            var chip = make('span', 'h24d-room-chip' + (extra || ''));
+            chip.textContent = text;
+            chips.appendChild(chip);
+            return chip;
+        };
+
+        for (var i = 0; i < Math.min(names.length, VISIBLE); i++) { makeChip(names[i]); }
+        if (names.length <= VISIBLE) { return box; }
+
+        var more = make('button', 'h24d-room-chip is-more');
+        more.type = 'button';
+        more.textContent = 'Ещё ' + (names.length - VISIBLE);
+
+        var expanded = false;
+        var hiddenChips = [];
+
+        for (var h = VISIBLE; h < names.length; h++) {
+            var hiddenChip = make('span', 'h24d-room-chip');
+            hiddenChip.textContent = names[h];
+            hiddenChip.hidden = true;
+            chips.appendChild(hiddenChip);
+            hiddenChips.push(hiddenChip);
+        }
+
+        more.addEventListener('click', function () {
+            expanded = !expanded;
+
+            for (var k = 0; k < hiddenChips.length; k++) {
+                hiddenChips[k].hidden = !expanded;
+            }
+
+            more.textContent = expanded ? 'Свернуть' : 'Ещё ' + hiddenChips.length;
+        });
+
+        chips.appendChild(more);
+        return box;
+    }
+
     function roomPhotoUrls(room) {
         var out = [];
         var images = (room && room.images) || [];
@@ -2989,6 +3068,13 @@
                 var meta = make('div', 'h24d-room-meta');
                 meta.textContent = metaBits.join(' · ');
                 roomCard.appendChild(meta);
+            }
+
+            // Удобства номера — плашками, как у партнёра: по названию номера не видно,
+            // есть ли в нём фен, кондиционер или чайник, а это половина выбора.
+            var features = roomFeatureNames(room);
+            if (features.length) {
+                roomCard.appendChild(buildRoomFeatures(features));
             }
 
             // Фотолента номера. Клик ведёт туда же, куда и весь блок — на бронирование
