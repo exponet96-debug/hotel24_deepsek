@@ -714,8 +714,13 @@ html[data-theme='dark'] .h24-drawer-price { color: #35c88a; }
     transition: background .2s ease, transform .2s ease;
 }
 
-.h24d-dot.is-active { background: #fff; transform: scale(1.15); }
-.h24d-dot.is-active { background: #fff; }
+/* Активная точка — вытянутая белая «пилюля». При окне из семи точек это единственный
+   ориентир, поэтому она заметно шире остальных, а не просто чуть светлее. */
+.h24d-dot.is-active {
+    background: #fff;
+    width: 1.125rem;
+    border-radius: 9999px;
+}
 
 /* ---- Текст ---- */
 

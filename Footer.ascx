@@ -3599,17 +3599,40 @@
                 stripWrap.appendChild(prev);
                 stripWrap.appendChild(next);
 
-                // Кружки под лентой. Показываются только на телефоне (CSS: базово
-                // display: none, в мобильном медиа-запросе — flex): там стрелки мелкие и
-                // не видно, сколько всего кадров.
+                // Кружки под лентой. Только телефон (CSS: базово display: none, в мобильном
+                // медиа-запросе — flex).
                 //
-                // Ограничения в десять кадров больше нет: у гостиниц бывает по шестьдесят
-                // фотографий, и для них точки просто не рисовались. Теперь полоса точек
-                // прокручивается вбок, а активная подкручивается к центру (см. sync).
+                // Точек ровно столько, сколько помещается в окно: семь. При шестидесяти
+                // кадрах полоса из шестидесяти точек читалась как пунктирная линия — по ней
+                // не понять ни где ты, ни сколько всего. Окно едет за лентой, активная точка
+                // вытянута в белую «пилюлю».
+                var DOT_WINDOW = 7;
                 var dots = null;
+                var dotsStart = 0;
+
                 if (photos.length > 1) {
                     dots = make('div', 'h24d-dots');
                     panel.appendChild(dots);
+
+                    var dotCount = Math.min(photos.length, DOT_WINDOW);
+
+                    for (var q = 0; q < dotCount; q++) {
+                        var dot = make('button', 'h24d-dot');
+                        dot.type = 'button';
+
+                        (function (slot) {
+                            dot.addEventListener('click', function () {
+                                // slot — место в окне, а не номер кадра: окно едет, поэтому
+                                // переводим его в номер кадра на момент нажатия.
+                                gallery.scrollTo({
+                                    left: (dotsStart + slot) * step(),
+                                    behavior: 'smooth'
+                                });
+                            });
+                        })(q);
+
+                        dots.appendChild(dot);
+                    }
                 }
 
                 var step = function () {
@@ -3622,40 +3645,31 @@
                     var index = Math.round(gallery.scrollLeft / Math.max(1, step()));
                     if (index < 0) { index = 0; }
                     if (index > nodes.length - 1) { index = nodes.length - 1; }
+
                     if (dots) {
                         var items = dots.children;
-                        for (var k = 0; k < items.length; k++) {
-                            items[k].className = k === index ? 'h24d-dot is-active' : 'h24d-dot';
+                        var total = items.length;
+
+                        // Окно держим так, чтобы активная точка была в середине; у краёв
+                        // оно просто прижимается к началу или концу.
+                        if (nodes.length <= total) {
+                            dotsStart = 0;
+                        } else {
+                            dotsStart = index - Math.floor(total / 2);
+                            if (dotsStart < 0) { dotsStart = 0; }
+                            if (dotsStart > nodes.length - total) { dotsStart = nodes.length - total; }
                         }
 
-                        // Доточек бывает шестьдесят: полоса прокручивается, и активную
-                        // подкручиваем к центру, иначе на экране остаются первые точки,
-                        // а человек смотрит двадцатый кадр.
-                        var active = items[index];
-                        if (active && dots.scrollWidth > dots.clientWidth + 1) {
-                            dots.scrollLeft = active.offsetLeft -
-                                (dots.clientWidth - active.offsetWidth) / 2;
+                        for (var k = 0; k < total; k++) {
+                            items[k].className = (dotsStart + k) === index
+                                ? 'h24d-dot is-active' : 'h24d-dot';
+                            items[k].setAttribute('aria-label',
+                                'Фото ' + (dotsStart + k + 1) + ' из ' + nodes.length);
                         }
                     }
+
                     bandCount.textContent = (index + 1) + ' / ' + nodes.length;
                 };
-
-                // Кружки: по клику лента прокручивается к нужному кадру.
-                if (dots) {
-                    for (var q = 0; q < photos.length; q++) {
-                        var dot = make('button', 'h24d-dot');
-                        dot.type = 'button';
-                        dot.setAttribute('aria-label', 'Фото ' + (q + 1));
-
-                        (function (index) {
-                            dot.addEventListener('click', function () {
-                                gallery.scrollTo({ left: index * step(), behavior: 'smooth' });
-                            });
-                        })(q);
-
-                        dots.appendChild(dot);
-                    }
-                }
 
                 prev.addEventListener('click', function () {
                     gallery.scrollBy({ left: -step(), behavior: 'smooth' });
