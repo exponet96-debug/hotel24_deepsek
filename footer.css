@@ -5500,6 +5500,15 @@ html[data-theme='dark'] .h24d-rooms--loading .h24d-room { border-color: #24303c;
     color: #b6c0cc;
 }
 
+/* «Бесплатная отмена до …» — жирным зелёным по просьбе владельца: это главная причина
+   выбрать тариф, и в сером тексте условий она терялась. */
+.h24d-rate-refund {
+    color: #15803d;
+    font-weight: 700;
+}
+
+html[data-theme='dark'] .h24d-rate-refund { color: #4ade80; }
+
 .h24d-rate-meal.is-included {
     color: #15803d;
     font-weight: 600;
