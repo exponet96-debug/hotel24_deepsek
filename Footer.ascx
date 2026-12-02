@@ -1203,61 +1203,11 @@
     }
 
     function updateRoomTrends(hotelId) {
-        if (!panel || !currentCard || hotelIdOf(currentCard) !== hotelId) { return; }
-        if (!panel.classList.contains('is-open')) { return; }
-
-        var cache = roomPriceCache[hotelId] || {};
-        var base = cache[0];
-        var compareIndex = nextRoomWindow(hotelId);
-
-        if (!base || base === 'loading' || !compareIndex) { return; }
-
-        var compare = cache[compareIndex];
-        if (!compare || compare === 'loading') { return; }
-
-        var stripStart = searchOf(hotelId).start;
-        var nights = nightCountOf(hotelId);
-        var when = windowRangeLabel(compareIndex, stripStart, nights);
-
-        var nodes = panel.querySelectorAll('.h24d-room[data-room-id]');
-
-        for (var i = 0; i < nodes.length; i++) {
-            var node = nodes[i];
-            var roomId = node.getAttribute('data-room-id');
-            var now = base[roomId];
-            var later = compare[roomId];
-
-            var slot = node.querySelector('.h24d-room-trend');
-
-            if (!now || !later || now === later) {
-                if (slot) { slot.parentNode.removeChild(slot); }
-                continue;
-            }
-
-            var percent = Math.round((later - now) / now * 100);
-
-            if (!percent) {
-                if (slot) { slot.parentNode.removeChild(slot); }
-                continue;
-            }
-
-            if (!slot) {
-                slot = make('span', 'h24d-room-trend');
-                var anchor = node.querySelector('.h24d-room-name');
-                if (anchor && anchor.parentNode === node) {
-                    node.insertBefore(slot, anchor.nextSibling);
-                } else {
-                    node.insertBefore(slot, node.firstChild);
-                }
-            }
-
-            // later дешевле — цена падает (зелёная стрелка вниз); дороже — растёт.
-            var cheaper = later < now;
-            slot.className = 'h24d-room-trend ' + (cheaper ? 'is-down' : 'is-up');
-            slot.textContent = (cheaper ? '▼ ' : '▲ ') + Math.abs(percent) + '%';
-            slot.setAttribute('title', (cheaper ? 'Дешевле на ' : 'Дороже на ') +
-                when + ' — на ' + Math.abs(percent) + '%');
-        }
+        // Плашки «▲ 1%» у номеров убраны по просьбе владельца: рядом с ценой они читались
+        // как наценка к тарифу, а не как сравнение с соседними датами. Функция оставлена
+        // пустой, потому что её вызовы разбросаны по загрузке цен — удалять их значит
+        // трогать логику кэша, которая работает.
+        return;
     }
 
     function updatePriceNode(hotelId, index) {

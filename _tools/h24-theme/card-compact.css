@@ -3120,4 +3120,8 @@ html[data-theme='dark'] .h24d-room-capacity { color: #93a3b3; }
 html[data-theme='dark'] .h24d-room-desc { color: #93a3b3; }
 html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
 
+/* Плашки динамики цены у номеров («▲ 1%») убраны: панель их больше не рисует, а это
+   правило гасит старую разметку, если она где-то осталась. */
+.h24d-room-trend { display: none; }
+
 /* h24-card-compact — конец блока. */
