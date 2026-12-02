@@ -1,4 +1,4 @@
-﻿imports System
+imports System
 imports System.Collections
 imports System.Collections.Generic
 imports System.Configuration
@@ -20574,6 +20574,33 @@ namespace HotelsApp
         ''' рекламы, привязан к конкретному запросу/креативу, размножать его на все ссылки
         ''' нельзя.
         ''' </summary>
+        ''' <summary>
+        ''' Убирает из адреса уже стоящие affiliate_clid и affiliate_vid: свои параметры
+        ''' ставим вместо них, а не вторым комплектом. Двойной affiliate_clid в адресе —
+        ''' это метка, которую часть систем считает битой.
+        ''' </summary>
+        Private Shared Function StripAffiliateParams(url as string) as string
+            if String.IsNullOrEmpty(url) then
+                return url
+            end if
+
+            dim result as string = url
+
+            For Each name as string in New String() {"affiliate_clid", "affiliate_vid"}
+                result = System.Text.RegularExpressions.Regex.Replace(result, "[?&]" & name & "=[^&]*", "")
+            Next
+
+            ' Если адрес кончался ровно этими параметрами, на месте «?» мог остаться пустой
+            ' хвост — убираем, иначе получится ".../?&checkinDate=...".
+            result = result.Replace("?&", "?")
+
+            if result.EndsWith("?", StringComparison.Ordinal) then
+                result = result.Substring(0, result.Length - 1)
+            end if
+
+            return result
+        End Function
+
         Public Shared Function EnrichBigDataHotelUrl(hotelUrl as string, cityName as string) as string
             if String.IsNullOrEmpty(hotelUrl) then
                 return hotelUrl
@@ -20605,9 +20632,15 @@ namespace HotelsApp
             queryParts.Add("checkoutDate=" & checkOut)
             queryParts.Add("adults=1")
 
+            ' В адресе могли уже стоять affiliate_clid и affiliate_vid — например, ссылку из
+            ' балуна карты собрал сам партнёр. Дописывать второй affiliate_clid нельзя: в
+            ' адресе получалось «affiliate_clid=…&affiliate_clid=…», и часть систем считает
+            ' такую метку битой. Свои параметры ставим вместо чужих, а не рядом с ними.
+            dim cleaned as string = StripAffiliateParams(hotelUrl)
+
             ' Черта в конце пути — до того, как припишем параметры: иначе "?" прилип бы к
             ' имени страницы, а Яндекс ответил бы переадресацией (WithTrailingPathSlash).
-            dim target as string = WithTrailingPathSlash(hotelUrl)
+            dim target as string = WithTrailingPathSlash(cleaned)
             dim separator as string = if(target.Contains("?"), "&", "?")
             return target & separator & String.Join("&", queryParts)
         End Function
