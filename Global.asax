@@ -1407,6 +1407,10 @@
                 " кодов): " & IsBlockedCountry(dbgCountry).ToString() & vbCrLf)
             Response.Write("В списке ""кроме поисковых роботов"": " & IsBlockedCountryExceptCrawlers(dbgCountry).ToString() & vbCrLf)
             Response.Write("В списке ""кроме русскоязычных"": " & IsBlockedCountryExceptRussianSpeakers(dbgCountry).ToString() & vbCrLf)
+            ' Страна под заслонкой (ChallengedCountries) — видно на этой же странице: правило
+            ' не запрещает, а просит пройти проверку, и по журналу его от обычной страницы
+            ' не отличить (у заслонки тот же код 200).
+            Response.Write("Страна под заслонкой (ChallengedCountries): " & IsChallengedCountry(dbgCountry).ToString() & vbCrLf)
             ' Адрес под заслонкой (ChallengedIpPrefixes) — так же показываем на этой странице:
             ' правило по одиночному адресу не видно ни в одном списке стран, и проверять его
             ' иначе приходилось бы запросами с чужого адреса.
