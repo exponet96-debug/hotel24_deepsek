@@ -139,7 +139,13 @@
     var currentCard = null;
 
     // Кнопки внутри карточки, которые НЕ должны открывать панель.
-    var skipSelector = '.wishlist-heart, .map-pin-btn, .btn-availability, .hotel-gallery-arrow, .hotel-gallery-dot, .hotel-gallery-dots, .h24-drawer, .h24-drawer-backdrop';
+    //
+    // .btn-availability («Наличие мест») здесь больше нет: владелец попросил, чтобы на
+    // лендингах гостиниц Яндекса она открывала панель, а не уводила к партнёру. Кнопка
+    // лежит внутри .hotel-card, поэтому её ловит тот же обработчик, что и клик по карточке;
+    // у карточек без data-hotel-id он выходит раньше и не отменяет переход — там кнопка
+    // по-прежнему обычная ссылка.
+    var skipSelector = '.wishlist-heart, .map-pin-btn, .hotel-gallery-arrow, .hotel-gallery-dot, .hotel-gallery-dots, .h24-drawer, .h24-drawer-backdrop';
 
     var icons = {
         bed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M4 11V7.5A1.5 1.5 0 0 1 5.5 6H10v5"/><path d="M4 11v7"/><path d="M20 11v7"/></svg>',
