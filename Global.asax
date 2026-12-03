@@ -770,8 +770,14 @@
     '
     ' Убрать сеть из-под заслонки — убрать запись из этой строки, больше нигде она не
     ' упоминается.
+    '
+    ' Одиночный адрес пишется полным адресом БЕЗ точки на конце: такая запись сравнивается
+    ' целиком (см. IsChallengedIp), а не по началу, поэтому соседние адреса из той же /24
+    ' под заслонку не попадут. С точкой на конце — это сеть, сравнение по началу.
+    '
+    '   5.164.34.158 — решение владельца от 03.12.2026: один адрес, капча на любой странице.
     Const ChallengedIpPrefixes As String = _
-        "162.120.187.,162.120.188."
+        "162.120.187.,162.120.188.,5.164.34.158"
 
     ' ---- «Из поиска прямо на главную» ----
     '
@@ -1401,6 +1407,10 @@
                 " кодов): " & IsBlockedCountry(dbgCountry).ToString() & vbCrLf)
             Response.Write("В списке ""кроме поисковых роботов"": " & IsBlockedCountryExceptCrawlers(dbgCountry).ToString() & vbCrLf)
             Response.Write("В списке ""кроме русскоязычных"": " & IsBlockedCountryExceptRussianSpeakers(dbgCountry).ToString() & vbCrLf)
+            ' Адрес под заслонкой (ChallengedIpPrefixes) — так же показываем на этой странице:
+            ' правило по одиночному адресу не видно ни в одном списке стран, и проверять его
+            ' иначе приходилось бы запросами с чужого адреса.
+            Response.Write("Адрес под заслонкой (ChallengedIpPrefixes): " & IsChallengedIp(dbgIp).ToString() & vbCrLf)
             Response.Write(vbCrLf)
             Response.Write("Имя узла по обратному DNS: " & GetHostNameCached(dbgIp) & vbCrLf)
 
@@ -3205,6 +3215,13 @@
 
     ''' Начинается ли адрес с одного из префиксов ChallengedIpPrefixes — сетей, которым
     ''' на всём сайте показывается заслонка. Пустой список и пустой адрес не ловят.
+    '''
+    ''' Две формы записи, и разница между ними важна:
+    '''   с точкой на конце ("162.120.187.") — вся сеть, сравнение по началу адреса;
+    '''   полный адрес ("5.164.34.158") — ровно этот адрес, сравнение целиком.
+    ''' Без второго правила одиночный адрес под заслонкой задевал бы соседей по /24:
+    ''' "5.164.34.158" как префикс совпал бы и с 5.164.34.1580-подобной записью, а главное —
+    ''' такие записи писали бы, рассчитывая на один адрес, и получали бы сеть.
     Function IsChallengedIp(clientIp As String) As Boolean
         If String.IsNullOrEmpty(clientIp) Then
             Return False
@@ -3215,7 +3232,15 @@
         For Each prefix As String In ChallengedIpPrefixes.Split(","c)
             Dim trimmed As String = prefix.Trim()
 
-            If trimmed.Length > 0 AndAlso value.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase) Then
+            If trimmed.Length = 0 Then
+                Continue For
+            End If
+
+            If trimmed.EndsWith(".", StringComparison.Ordinal) Then
+                If value.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase) Then
+                    Return True
+                End If
+            ElseIf String.Equals(value, trimmed, StringComparison.OrdinalIgnoreCase) Then
                 Return True
             End If
         Next
