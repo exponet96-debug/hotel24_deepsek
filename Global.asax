@@ -1557,6 +1557,36 @@
                 Exit Sub
             End If
 
+            ' ---- Заслонка: казахский язык браузера (в Accept-Language есть kk) ----
+            '
+            ' Правило владельца: «Accept-Language like '%kk%' — капча».
+            '
+            ' Признак языковой, а не адресный: посетитель с казахским языком интерфейса
+            ' видит проверку один раз в сутки, а перебор адресов по шаблону отметку не
+            ' получает и дальше не проходит. Русскоязычных не касается — в их заголовке kk
+            ' нет.
+            '
+            ' Стоит ПОСЛЕ закрытых сетей: адрес из BlockedIpPrefixes по-прежнему получает
+            ' 403, заслонка его не подменяет. До проверок частоты — капча дешевле, чем
+            ' вести перебор до 429.
+            '
+            ' Только GET и только там, где браузер ждёт страницу (AcceptsHtml): иначе
+            ' заслонка подменила бы ответ ручки (.ashx) разметкой. Поисковых роботов не
+            ' трогаем — их разметку читают поисковики. Владельца не трогаем вовсе.
+            '
+            ' Третий параметр RespondChallenge — True: общий выключатель капчи сейчас
+            ' погашен (BrowserChallenge.CaptchaEnabled = False), но это точечное правило
+            ' должно работать. Так же сделано для прихода из Google без русского языка.
+            If Not ownerBypass AndAlso _
+               String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+               LanguageHeaderHasKazakh() AndAlso _
+               AcceptsHtml() AndAlso _
+               Not IsCrawlerBypassAgent() AndAlso _
+               Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
+                RespondChallenge(clientIp, False, True)
+                Exit Sub
+            End If
+
             If Not String.IsNullOrEmpty(clientIp) AndAlso Not ownerBypass Then
 
                 ' Googlebot и роботы Яндекса не ограничиваются ни по частоте, ни по
@@ -3580,6 +3610,37 @@
         End If
 
         Return accept.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
+    End Function
+
+    ''' <summary>
+    ''' Есть ли в заголовке Accept-Language казахский язык (kk).
+    '''
+    ''' Смотрим метки по одной, а не подстрокой "kk": подстрока нашлась бы и в чужом теге,
+    ''' и правило срабатывало бы не там, где нужно ("kk" внутри названия региона или в
+    ''' нестандартном коде). Метка разбирается до ";" — параметры q её не касаются.
+    ''' </summary>
+    Function LanguageHeaderHasKazakh() As Boolean
+        Dim raw As String = ""
+
+        Try
+            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
+        Catch ex As Exception
+            raw = ""
+        End Try
+
+        If String.IsNullOrEmpty(raw) Then
+            Return False
+        End If
+
+        For Each part As String In raw.Split(","c)
+            Dim tag As String = part.Split(";"c)(0).Trim().ToLowerInvariant()
+
+            If tag = "kk" OrElse tag.StartsWith("kk-", StringComparison.Ordinal) Then
+                Return True
+            End If
+        Next
+
+        Return False
     End Function
 
     ''' <summary>
