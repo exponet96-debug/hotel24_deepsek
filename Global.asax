@@ -354,6 +354,17 @@
     ' Внести обратно — значит отменить это решение; см. также BlockedCountriesNoExceptions.
     Const RussianLanguageMarkers As String = "ru,be"
 
+    ''' Языки браузера, которым вместо страницы показывается заслонка с капчей.
+    '''
+    ''' Правило владельца: «Accept-Language like '%kk%'» и «%fr%» — капча.
+    '''
+    ''' kk казахский, fr французский. Сравнение по коду языка до дефиса, поэтому "kk"
+    ''' покрывает kk-KZ, kk-KG, а "fr" — fr-FR, fr-CA, fr-BE.
+    '''
+    ''' Дописать новый язык — одна строка здесь. Правило в Application_BeginRequest
+    ''' смотрит только на этот список, больше нигде языки не перечисляются.
+    Const CaptchaLanguageMarkers As String = "kk,fr"
+
     ' Те же списки множествами, по тем же причинам, что и BlockedCountrySet.
     Shared ReadOnly BlockedCountryExceptRussianSpeakersSet As HashSet(Of String) =
         BuildCountrySet(BlockedCountriesExceptRussianSpeakers)
@@ -1557,14 +1568,15 @@
                 Exit Sub
             End If
 
-            ' ---- Заслонка: казахский язык браузера (в Accept-Language есть kk) ----
+            ' ---- Заслонка: языки браузера из CaptchaLanguageMarkers (kk, fr) ----
             '
-            ' Правило владельца: «Accept-Language like '%kk%' — капча».
+            ' Правило владельца: «Accept-Language like '%kk%'» и «%fr%» — капча.
+            ' Список языков лежит в одной константе, здесь только вызов проверки.
             '
-            ' Признак языковой, а не адресный: посетитель с казахским языком интерфейса
-            ' видит проверку один раз в сутки, а перебор адресов по шаблону отметку не
-            ' получает и дальше не проходит. Русскоязычных не касается — в их заголовке kk
-            ' нет.
+            ' Признак языковой, а не адресный: посетитель с казахским или французским
+            ' языком интерфейса видит проверку один раз в сутки, а перебор адресов по
+            ' шаблону отметку не получает и дальше не проходит. Русскоязычных не касается —
+            ' в их заголовке ни kk, ни fr нет.
             '
             ' Стоит ПОСЛЕ закрытых сетей: адрес из BlockedIpPrefixes по-прежнему получает
             ' 403, заслонка его не подменяет. До проверок частоты — капча дешевле, чем
@@ -1579,7 +1591,7 @@
             ' должно работать. Так же сделано для прихода из Google без русского языка.
             If Not ownerBypass AndAlso _
                String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
-               LanguageHeaderHasKazakh() AndAlso _
+               LanguageHeaderHasCaptchaMarker() AndAlso _
                AcceptsHtml() AndAlso _
                Not IsCrawlerBypassAgent() AndAlso _
                Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
@@ -3613,13 +3625,14 @@
     End Function
 
     ''' <summary>
-    ''' Есть ли в заголовке Accept-Language казахский язык (kk).
+    ''' Есть ли в заголовке Accept-Language язык из CaptchaLanguageMarkers (сейчас kk и fr).
     '''
-    ''' Смотрим метки по одной, а не подстрокой "kk": подстрока нашлась бы и в чужом теге,
-    ''' и правило срабатывало бы не там, где нужно ("kk" внутри названия региона или в
-    ''' нестандартном коде). Метка разбирается до ";" — параметры q её не касаются.
+    ''' Смотрим метки по одной, а не подстрокой: "kk" или "fr" находятся и в чужом теге
+    ''' (название региона, нестандартный код), и правило срабатывало бы не там, где нужно.
+    ''' Метка разбирается до ";" — параметры q её не касаются, и до дефиса — "kk-KZ" это
+    ''' язык kk.
     ''' </summary>
-    Function LanguageHeaderHasKazakh() As Boolean
+    Function LanguageHeaderHasCaptchaMarker() As Boolean
         Dim raw As String = ""
 
         Try
@@ -3632,12 +3645,28 @@
             Return False
         End If
 
+        Dim markers As String() = CaptchaLanguageMarkers.Split(","c)
+
         For Each part As String In raw.Split(","c)
             Dim tag As String = part.Split(";"c)(0).Trim().ToLowerInvariant()
 
-            If tag = "kk" OrElse tag.StartsWith("kk-", StringComparison.Ordinal) Then
-                Return True
+            If tag.Length = 0 Then
+                Continue For
             End If
+
+            ' Основной код языка: "kk-KZ" → "kk", "fr-CA" → "fr", "fr" → "fr".
+            Dim primary As String = tag
+            Dim dash As Integer = tag.IndexOf("-"c)
+
+            If dash > 0 Then
+                primary = tag.Substring(0, dash)
+            End If
+
+            For Each marker As String In markers
+                If String.Equals(primary, marker.Trim(), StringComparison.OrdinalIgnoreCase) Then
+                    Return True
+                End If
+            Next
         Next
 
         Return False
