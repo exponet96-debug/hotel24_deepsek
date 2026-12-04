@@ -3315,8 +3315,72 @@
         return { lat: lat, lon: lon, name: String(temp.location || '') };
     }
 
-    function buildLocationMap(card, raw, api) {
-        var hotel = hotelCoords(card, raw, api);
+    // Короткая подпись для метки на карте: не длиннее max символов, обрезка по границе
+    // слова (обрывок посреди слова в подписи читается как опечатка) и многоточие.
+    function shortLabel(text, max) {
+        var value = String(text || '').replace(/\s+/g, ' ').trim();
+
+        if (!value) { return ''; }
+
+        var limit = max || 16;
+
+        if (value.length <= limit) { return value; }
+
+        var cut = value.slice(0, limit);
+        var space = cut.lastIndexOf(' ');
+
+        if (space > limit / 2) { cut = cut.slice(0, space); }
+
+        return cut.replace(/[\s,.;:—–-]+$/, '') + '…';
+    }
+
+    // Подпись гостиницы для метки на карте. Служебное слово в начале («Бутик-отель»,
+    // «Гостиница», «Мини-отель») выбрасываем: человек и так знает, что смотрит на
+    // гостиницу, а без этого от «Бутик-отель Петровка 26» в метке оставалось
+    // неразличимое «Бутик-отель…» — ровно то, что видно на карте у всех подряд.
+    function shortHotelLabel(text) {
+        var value = String(text || '').replace(/\s+/g, ' ').trim();
+
+        if (!value) { return 'Отель'; }
+
+        var stripped = value.replace(
+            /^(бутик[-\s]?отель|мини[-\s]?отель|апарт[-\s]?отель|гостевой дом|гостиница|отель|хостел|hotel|hostel)\s+/i,
+            ''
+        );
+
+        if (stripped.length >= 3) { value = stripped; }
+
+        return shortLabel(value, 16);
+    }
+
+    // Подпись точки лендинга: длинные «улица», «проспект», «переулок», «метро» переводим в
+    // привычные сокращения — так в метку влезает само название, а не служебное слово.
+    function shortPlaceLabel(text) {
+        var value = String(text || '').replace(/\s+/g, ' ').trim();
+
+        if (!value) { return 'Объект'; }
+
+        value = value
+            .replace(/^метро\s+/i, 'м. ')
+            .replace(/^улица\s+/i, 'ул. ')
+            .replace(/^проспект\s+/i, 'пр-т ')
+            .replace(/^переулок\s+/i, 'пер. ')
+            .replace(/^набережная\s+/i, 'наб. ')
+            .replace(/^площадь\s+/i, 'пл. ')
+            .replace(/^город\s+/i, 'г. ');
+
+        // Служебное слово в конце («… проезд», «… улица») отбрасываем: в метке оно места не
+        // занимает, а именно из-за него название обрезалось посреди слова —
+        // «1-й Автозаводски…» вместо «1-й Автозаводский».
+        value = value.replace(
+            /\s+(проезд|проспект|переулок|улица|площадь|набережная|бульвар|шоссе|тупик|микрорайон|магистраль)$/i,
+            ''
+        );
+
+        return shortLabel(value, 18);
+    }
+
+    function buildLocationMap(card, raw, api) {        var hotel = hotelCoords(card, raw, api);
 
         if (!hotel) { return null; }
 
@@ -3344,16 +3408,21 @@
             box.__h24Map = map;
 
             map.geoObjects.add(new window.ymaps.Placemark([hotel.lat, hotel.lon], {
+                // Внутри метки — короткое название: растянутая метка с полным названием
+                // («Бутик-отель … на Чистопрудном») закрыла бы собой половину карты.
+                // Полное имя осталось в подсказке и в балуне.
+                iconContent: shortHotelLabel(name),
                 hintContent: name,
                 balloonContent: name
-            }, { preset: 'islands#redIcon' }));
+            }, { preset: 'islands#violetStretchyIcon' }));
 
             if (!target) { return; }
 
             map.geoObjects.add(new window.ymaps.Placemark([target.lat, target.lon], {
+                iconContent: shortPlaceLabel(target.name),
                 hintContent: target.name || 'Точка отсчёта',
                 balloonContent: target.name || 'Точка отсчёта'
-            }, { preset: 'islands#blueIcon' }));
+            }, { preset: 'islands#darkBlueStretchyIcon' }));
 
             // Линию «гостиница → объект» рисуем СРАЗУ, до маршрутизатора. Он отвечает не
             // всегда: при проверке на нашем же сервере ymaps.route вернул scriptError, и
