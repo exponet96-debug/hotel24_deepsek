@@ -3771,6 +3771,16 @@ html[data-theme='dark'] .hotel-card:hover {
     font-weight: 500;
 }
 
+/* Строка «N км до центра» крупнее прочего мелкого текста карточки (просил владелец):
+   это один из двух показателей, по которым выбирают гостиницу, — он и должен читаться
+   сразу, а не сливаться с адресом.
+
+   Четыре класса в селекторе не случайны: у `.hotel-list:not(.view-list) .hotel-card
+   .hotel-distance-line` ровно та же сила (считается как четыре класса), и правило
+   из классов послабее проиграло бы ей независимо от места в файле. */
+.hotel-card .hotel-distance-line.center-distance,
+.hotel-list .hotel-card .hotel-distance-line.center-distance { font-size: .85rem; }
+
 /* ---- Низ карточки: цена и условия -------------------------------------- */
 
 .hotel-card .hotel-stats {
