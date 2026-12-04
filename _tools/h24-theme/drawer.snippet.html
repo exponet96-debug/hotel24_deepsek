@@ -123,6 +123,12 @@
         try { return window.matchMedia('(min-width: 900px)').matches; } catch (e) { return true; }
     }
 
+    // Телефон — всё, что уже 900 px: там панель занимает экран целиком, и до вкладки
+    // «Карта» человеку приходится идти вниз через всю карточку (см. карту в «Расположении»).
+    function isMobileView() {
+        try { return window.matchMedia('(max-width: 899px)').matches; } catch (e) { return false; }
+    }
+
     function gallerySizeUrl(url) {
         if (!isDesktopWidth()) { return url; }
 
@@ -3126,6 +3132,159 @@
     // ---- Расположение ------------------------------------------------------
     // Адрес и что рядом — из того же ответа /hotels/hotel/: location и location_features[]
     // (метро с цветом линии, достопримечательности, расстояния в метрах).
+    // ---- Карта с маршрутом в «Расположении» (телефон) ----------------------
+    // Показываем гостиницу и точку отсчёта лендинга (улица, метро, музей — смотря по
+    // странице) и пеший маршрут между ними. Просил владелец: на телефоне до вкладки
+    // «Карта» в панели далеко, а вопрос «далеко ли от метро» решается здесь же.
+    //
+    // Адрес загрузчика тот же, что у полноэкранной карты (map-fullscreen-claude.js):
+    // тот же ключ, тот же coordorder=latlong. Один и тот же <script> второй раз не
+    // добавляется — проверяем window.ymaps, а обещание держим на window: панель
+    // пересобирается на каждое открытие, и своя копия на каждую сборку грузила бы карту
+    // заново.
+    var YMAPS_SRC = 'https://api-maps.yandex.ru/2.1?&coordorder=latlong&lang=ru-RU' +
+        '&apikey=f4c1980d-6b6d-4195-adb1-cadd74595273&csp=true';
+
+    function ensureDrawerMap() {
+        if (window.__h24DrawerMapPromise) { return window.__h24DrawerMapPromise; }
+
+        window.__h24DrawerMapPromise = new Promise(function (resolve, reject) {
+            if (window.ymaps) { window.ymaps.ready(resolve); return; }
+
+            var script = document.createElement('script');
+            script.src = YMAPS_SRC;
+            script.onload = function () { window.ymaps.ready(resolve); };
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
+
+        return window.__h24DrawerMapPromise;
+    }
+
+    // Координаты гостиницы: сначала ответ партнёра, потом разметка карточки (там координаты
+    // лежат в .badge-way), потом серверная карточка. Любой источник может отсутствовать —
+    // без координат карту не рисуем.
+    function hotelCoords(card, raw, api) {
+        if (raw && raw.location) {
+            var lat = Number(raw.location.lat);
+            var lon = Number(raw.location.lon);
+
+            if (lat && lon) { return { lat: lat, lon: lon }; }
+        }
+
+        if (card) {
+            var node = card.querySelector('.badge-way [data-lat][data-lng]');
+
+            if (node) {
+                var cardLat = Number(node.getAttribute('data-lat'));
+                var cardLon = Number(node.getAttribute('data-lng'));
+
+                if (cardLat && cardLon) { return { lat: cardLat, lon: cardLon }; }
+            }
+        }
+
+        if (api && api.Latitude && api.Longitude) {
+            return { lat: Number(api.Latitude), lon: Number(api.Longitude) };
+        }
+
+        return null;
+    }
+
+    // Точка отсчёта лендинга — из window.temp (см. MapTempJson в Landing.aspx.vb). Там же
+    // её название: «м. Авиамоторная», улица или город.
+    function landingPoint() {
+        var temp = window.temp;
+
+        if (!temp) { return null; }
+
+        var lat = Number(temp.latitude);
+        var lon = Number(temp.longitude);
+
+        if (!lat || !lon) { return null; }
+
+        return { lat: lat, lon: lon, name: String(temp.location || '') };
+    }
+
+    function buildLocationMap(card, raw, api) {
+        var hotel = hotelCoords(card, raw, api);
+
+        if (!hotel) { return null; }
+
+        var box = make('div', 'h24d-loc-mapbox');
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', 'Расположение гостиницы на карте');
+
+        var target = landingPoint();
+        var name = plainText(card.querySelector('.hotel-name')) || 'Гостиница';
+
+        ensureDrawerMap().then(function () {
+            // Панель успели закрыть, пока карта грузилась — рисовать некуда.
+            if (!box.isConnected) { return; }
+
+            var map = new window.ymaps.Map(box, {
+                center: [hotel.lat, hotel.lon],
+                zoom: 15,
+                controls: ['zoomControl']
+            }, { suppressMapOpenBlock: true });
+
+            // Ссылка на карту — на самом узле, а не глобальной переменной: панель
+            // пересобирается на каждое открытие, и глобальная ссылка держала бы в памяти
+            // карту от прошлой гостиницы. Через неё удобно проверить, что именно попало на
+            // карту (geoObjects), когда приходит жалоба «карта пустая».
+            box.__h24Map = map;
+
+            map.geoObjects.add(new window.ymaps.Placemark([hotel.lat, hotel.lon], {
+                hintContent: name,
+                balloonContent: name
+            }, { preset: 'islands#redIcon' }));
+
+            if (!target) { return; }
+
+            map.geoObjects.add(new window.ymaps.Placemark([target.lat, target.lon], {
+                hintContent: target.name || 'Точка отсчёта',
+                balloonContent: target.name || 'Точка отсчёта'
+            }, { preset: 'islands#blueIcon' }));
+
+            // Линию «гостиница → объект» рисуем СРАЗУ, до маршрутизатора. Он отвечает не
+            // всегда: при проверке на нашем же сервере ymaps.route вернул scriptError, и
+            // без этой линии остались бы две точки, между которыми ничего не видно.
+            // Настоящий маршрут, когда построится, заменит её.
+            var directLine = new window.ymaps.Polyline(
+                [[hotel.lat, hotel.lon], [target.lat, target.lon]],
+                { hintContent: target.name || '' },
+                { strokeColor: '#4f46e5', strokeWidth: 4, strokeOpacity: 0.8, strokeStyle: 'dash' }
+            );
+
+            map.geoObjects.add(directLine);
+
+            var fitBounds = function () {
+                if (!box.isConnected) { return; }
+
+                var bounds = map.geoObjects.getBounds();
+
+                if (bounds) { map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 32 }); }
+            };
+
+            // Пешком: до объекта лендинга обычно идут ногами, а не едут. mapStateAutoApply
+            // сам подгоняет центр и масштаб под весь маршрут.
+            window.ymaps.route([[hotel.lat, hotel.lon], [target.lat, target.lon]], {
+                routingMode: 'pedestrian',
+                mapStateAutoApply: true
+            }).then(function (route) {
+                if (!box.isConnected) { return; }
+
+                map.geoObjects.remove(directLine);
+                route.options.set('viaPointVisible', false);
+                map.geoObjects.add(route);
+            }, fitBounds);
+        }, function () {
+            // API карт не загрузился — пустой рамки на месте карты быть не должно.
+            if (box.parentNode) { box.parentNode.removeChild(box); }
+        });
+
+        return box;
+    }
+
     function buildLocation(card) {
         var id = hotelIdOf(card);
         var raw = detailsCache[id];
@@ -3237,6 +3396,13 @@
             }
 
             block.appendChild(list);
+        }
+
+        // Карта с маршрутом — только на телефоне (просил владелец): на компьютере в панели
+        // есть отдельная вкладка «Карта» с тем же, а на узком экране до неё далеко.
+        if (isMobileView()) {
+            var mapBox = buildLocationMap(card, raw, api);
+            if (mapBox) { block.appendChild(mapBox); }
         }
 
         // Кнопка на карту: жмём по существующей вкладке, чтобы не дублировать логику.

@@ -3771,16 +3771,6 @@ html[data-theme='dark'] .hotel-card:hover {
     font-weight: 500;
 }
 
-/* Строка «N км до центра» крупнее прочего мелкого текста карточки (просил владелец):
-   это один из двух показателей, по которым выбирают гостиницу, — он и должен читаться
-   сразу, а не сливаться с адресом.
-
-   Четыре класса в селекторе не случайны: у `.hotel-list:not(.view-list) .hotel-card
-   .hotel-distance-line` ровно та же сила (считается как четыре класса), и правило
-   из классов послабее проиграло бы ей независимо от места в файле. */
-.hotel-card .hotel-distance-line.center-distance,
-.hotel-list .hotel-card .hotel-distance-line.center-distance { font-size: .85rem; }
-
 /* ---- Низ карточки: цена и условия -------------------------------------- */
 
 .hotel-card .hotel-stats {
@@ -5843,6 +5833,23 @@ html[data-theme='dark'] .h24d-amen-more:hover { background: #212c39; }
     transition: background .18s ease;
 }
 .h24d-loc-map:hover { background: #e0e7ff; }
+
+/* Карта в «Расположении» (телефон): гостиница, точка отсчёта лендинга и пеший маршрут
+   между ними. Высота фиксированная — карте нужен размер, иначе она схлопывается в ноль.
+   Скругление и обрезка по краям: рамка карты прямоугольная, в карточке она смотрелась бы
+   чужой. */
+.h24d-loc-mapbox {
+    height: 13rem;
+    margin: .875rem 0 0;
+    border-radius: .75rem;
+    overflow: hidden;
+    background: #eef2ff;
+}
+
+.h24d-loc-mapbox .ymaps-2-1-79-map-copyrights-promo,
+.h24d-loc-mapbox .ymaps-2-1-79-copyright__wrap { font-size: .625rem; }
+
+html[data-theme='dark'] .h24d-loc-mapbox { background: #1b2431; }
 
 /* На телефоне — после удобств, до кнопок. */
 @media (max-width: 899px) {

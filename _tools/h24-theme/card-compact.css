@@ -2215,6 +2215,23 @@ html[data-theme='dark'] .h24d-amen-more:hover { background: #212c39; }
 }
 .h24d-loc-map:hover { background: #e0e7ff; }
 
+/* Карта в «Расположении» (телефон): гостиница, точка отсчёта лендинга и пеший маршрут
+   между ними. Высота фиксированная — карте нужен размер, иначе она схлопывается в ноль.
+   Скругление и обрезка по краям: рамка карты прямоугольная, в карточке она смотрелась бы
+   чужой. */
+.h24d-loc-mapbox {
+    height: 13rem;
+    margin: .875rem 0 0;
+    border-radius: .75rem;
+    overflow: hidden;
+    background: #eef2ff;
+}
+
+.h24d-loc-mapbox .ymaps-2-1-79-map-copyrights-promo,
+.h24d-loc-mapbox .ymaps-2-1-79-copyright__wrap { font-size: .625rem; }
+
+html[data-theme='dark'] .h24d-loc-mapbox { background: #1b2431; }
+
 /* На телефоне — после удобств, до кнопок. */
 @media (max-width: 899px) {
     .h24d-loc-block { order: 8; }
