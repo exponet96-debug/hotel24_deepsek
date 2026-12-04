@@ -1,4 +1,4 @@
-﻿<%@ Control Language="VB" AutoEventWireup="true" CodeFile="SearchForm.ascx.vb" Inherits="SearchForm" %>
+<%@ Control Language="VB" AutoEventWireup="true" CodeFile="SearchForm.ascx.vb" Inherits="SearchForm" %>
 <%@ Import Namespace="HotelsApp" %>
 
     <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
@@ -26,25 +26,6 @@
                 <% End If %>
             </span>
         </button>
-
-        <%-- ИИ-помощник рядом с поиском. Эта строка видна только на телефоне (в site.css
-             .ya-mobile-search-row показывается при ширине до 760px), а там шапка сайта
-             скрыта целиком — значок из неё человеку недоступен. Поэтому помощник стоит
-             там же, где второе главное действие страницы.
-
-             Ссылка, а не кнопка: ведёт на отдельную страницу, и открыть её в новой
-             вкладке человек должен мочь обычным способом.
-
-             Только значок: подпись рядом отняла бы место у самого поиска, который здесь
-             и есть главное. --%>
-        <a href="/chat" class="ya-ai-btn" aria-label="ИИ-помощник по подбору жилья">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 20.5l1.6-4.3a8 8 0 0 1-1.1-4.1A8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
-                <path d="M8.4 12.2 12 9.3l3.6 2.9" />
-                <path d="M9.6 11.8v3.1h4.8v-3.1" />
-            </svg>
-        </a>
     </div>
 
     <div id="yaSearchBackdrop" class="modal-backdrop" onclick="yaToggleSearchForm()"></div>
