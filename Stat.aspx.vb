@@ -121,6 +121,19 @@ Public Class StatPage
     ''' <summary>Ошибка чтения переходов не должна скрывать уже полученные заказы.</summary>
     Protected PartnerTransitionsError As String = ""
 
+    ''' <summary>
+    ''' Открытия карточки гостиницы по часам московского времени: 24 числа, индекс — час.
+    ''' Считается по своей таблице (dbo.PartnerClicks, place = 'card_open'), куда пишет
+    ''' Hit.ashx: из Метрики эти данные не забрать — токена её API у сайта нет.
+    ''' </summary>
+    Protected CardOpenHours As Integer() = New Integer(23) {}
+
+    ''' <summary>Всего открытий карточки за период — для подписи и проверки «пусто/не пусто».</summary>
+    Protected CardOpensTotal As Integer = 0
+
+    ''' <summary>Ошибка чтения открытий карточки: заказы и конверсия от неё не страдают.</summary>
+    Protected CardOpensError As String = ""
+
     ''' <summary>True — API отдал ровно столько, сколько мы согласились забрать: часть заказов
     ''' за период могла не поместиться, и заказы, суммы и конверсия ниже неполные.</summary>
     Protected HitPageLimit As Boolean = False
@@ -197,6 +210,11 @@ Public Class StatPage
         KeepSelectedDayOnly()
         ApplyPlatformFilter()
         LoadUniquePartnerTransitions()
+
+        ' Открытия карточки по часам — та же таблица, что и у переходов, но другой place.
+        ' Отдельным вызовом: свои ошибки, свой период чтения, и падать вместе с конверсией
+        ' этим цифрам незачем.
+        LoadCardOpenHours()
     End Sub
 
     ''' <summary>Открыт раздел логов сервера, а не заказов.</summary>
@@ -1193,6 +1211,182 @@ Public Class StatPage
             currentDay = currentDay.AddDays(1)
         End While
     End Sub
+
+    ''' <summary>Метка открытия карточки в колонке place таблицы dbo.PartnerClicks.
+    ''' Ставится в drawer.snippet.html рядом с целью Метрики open_card_hotel.</summary>
+    Private Const CardOpenPlace As String = "card_open"
+
+    ''' <summary>Смещение московского времени от UTC в часах. Перевода часов с 2014 года
+    ''' нет, поэтому число, а не зона: так одинаково считается и здесь, и в SQL.</summary>
+    Private Const MoscowUtcOffsetHours As Integer = 3
+
+    ''' <summary>
+    ''' Открытия карточки гостиницы по часам за тот же период, что и заказы (open_card_hotel).
+    '''
+    ''' Откуда данные. Своя таблица dbo.PartnerClicks: Hit.ashx пишет туда открытие с
+    ''' place = 'card_open'. Метрика эти цифры наружу не отдаёт — её API требует отдельный
+    ''' токен, которого у сайта нет, — а таблица уже есть и уже наполняется переходами.
+    '''
+    ''' Время в таблице UTC, а часы на графике московские: сдвигаем на +3 и складываем по
+    ''' остатку от деления, чтобы 22:00 UTC попало в 01:00 следующих суток.
+    ''' </summary>
+    Private Sub LoadCardOpenHours()
+        If Not IsTable("summary") Then
+            Return
+        End If
+
+        Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings(HotelsDb.ConnectionStringName)
+
+        If settings Is Nothing Then
+            CardOpensError = "В web.config не найдена строка подключения с именем " & HotelsDb.ConnectionStringName & "."
+            Return
+        End If
+
+        Dim fromDate As DateTime = DateTime.ParseExact(DateFromIso, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+        Dim toDate As DateTime = DateTime.ParseExact(DateToIso, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+
+        Try
+            Using connection As New SqlConnection(settings.ConnectionString)
+                Using command As New SqlCommand(
+                    "SELECT DATEPART(hour, clicked_at) AS utc_hour, COUNT(*)" &
+                    " FROM " & HotelsDb.PartnerClicksTable &
+                    " WHERE clicked_at >= @fromDate AND clicked_at < @toDate" &
+                    " AND place = @place" &
+                    " GROUP BY DATEPART(hour, clicked_at)", connection)
+
+                    command.Parameters.Add("@place", SqlDbType.VarChar, 32).Value = CardOpenPlace
+                    command.Parameters.Add("@fromDate", SqlDbType.DateTime2).Value = fromDate
+                    command.Parameters.Add("@toDate", SqlDbType.DateTime2).Value = toDate
+
+                    connection.Open()
+
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            Dim utcHour As Integer = Convert.ToInt32(reader(0))
+                            Dim openCount As Integer = Convert.ToInt32(reader(1))
+                            Dim moscowHour As Integer = ((utcHour + MoscowUtcOffsetHours) Mod 24 + 24) Mod 24
+
+                            CardOpenHours(moscowHour) += openCount
+                            CardOpensTotal += openCount
+                        End While
+                    End Using
+                End Using
+            End Using
+        Catch ex As Exception
+            ' Ошибка чтения открытий не должна ломать страницу заказов: показываем её
+            ' отдельной строкой, а сумма и график остаются пустыми.
+            CardOpensError = ex.Message
+            CardOpenHours = New Integer(23) {}
+            CardOpensTotal = 0
+        End Try
+    End Sub
+
+    ''' <summary>Наибольшее число открытий в одном часе — мерка высоты столбиков.
+    ''' Ноль заменяем единицей, чтобы делить было на что.</summary>
+    Private Function CardOpenMaximum() As Integer
+        Dim highest As Integer = 0
+
+        For Each value As Integer In CardOpenHours
+            If value > highest Then
+                highest = value
+            End If
+        Next
+
+        Return Math.Max(1, highest)
+    End Function
+
+    ''' <summary>
+    ''' Столбики по часам: 24 столбца, подпись каждые три часа (иначе на телефоне подписи
+    ''' наезжают друг на друга). Ноль — пустое место, а не столбик высотой в пиксель:
+    ''' иначе «нет открытий» и «одно открытие» выглядели бы одинаково.
+    ''' </summary>
+    Protected Function CardOpenHoursSvg() As String
+        Const plotTop As Double = 30.0
+        Const plotBottom As Double = 262.0
+        Const plotLeft As Double = 46.0
+        Const plotRight As Double = 14.0
+        Const slotWidth As Double = 34.0
+
+        Dim plotWidth As Double = slotWidth * CardOpenHours.Length
+        Dim width As Double = Math.Max(840.0, plotLeft + plotRight + plotWidth)
+        Dim plotHeight As Double = plotBottom - plotTop
+        Dim maximum As Integer = CardOpenMaximum()
+        Dim svg As New StringBuilder()
+
+        svg.Append("<svg xmlns=""http://www.w3.org/2000/svg"" width=""").
+            Append(SvgNumber(width)).Append(""" height=""300"" viewBox=""0 0 ").
+            Append(SvgNumber(width)).Append(" 300"" role=""img"" aria-label=""").
+            Append(H("Открытия карточки гостиницы по часам московского времени")).Append(""">")
+        svg.Append("<rect width=""100%"" height=""100%"" fill=""#fff""/>")
+        svg.Append("<text x=""").Append(SvgNumber(plotLeft)).
+            Append(""" y=""18"" font-size=""12"" fill=""#64748b"">Открытий карточки, ").
+            Append(N(CardOpensTotal)).Append(" за период</text>")
+
+        ' Сетка: ноль и максимум — по ним видно масштаб, больше линий не нужно.
+        For tick As Integer = 0 To 1
+            Dim y As Double = If(tick = 0, plotTop, plotBottom)
+            Dim value As Integer = If(tick = 0, maximum, 0)
+
+            svg.Append("<line x1=""").Append(SvgNumber(plotLeft)).
+                Append(""" y1=""").Append(SvgNumber(y)).
+                Append(""" x2=""").Append(SvgNumber(width - plotRight)).
+                Append(""" y2=""").Append(SvgNumber(y)).
+                Append(""" stroke=""").Append(If(tick = 1, "#94a3b8", "#e2e8f0")).Append("""/>")
+            svg.Append("<text x=""").Append(SvgNumber(plotLeft - 8)).
+                Append(""" y=""").Append(SvgNumber(y + 4)).
+                Append(""" text-anchor=""end"" font-size=""12"" fill=""#64748b"">").
+                Append(N(value)).Append("</text>")
+        Next
+
+        For hour As Integer = 0 To CardOpenHours.Length - 1
+            Dim openCount As Integer = CardOpenHours(hour)
+            Dim barWidth As Double = slotWidth * 0.62
+            Dim x As Double = plotLeft + hour * slotWidth + (slotWidth - barWidth) / 2
+
+            If openCount > 0 Then
+                Dim barHeight As Double = openCount * plotHeight / maximum
+                Dim y As Double = plotBottom - barHeight
+
+                svg.Append("<rect x=""").Append(SvgNumber(x)).
+                    Append(""" y=""").Append(SvgNumber(y)).
+                    Append(""" width=""").Append(SvgNumber(barWidth)).
+                    Append(""" height=""").Append(SvgNumber(barHeight)).
+                    Append(""" rx=""3"" fill=""#4f46e5"">").
+                    Append("<title>").Append(H(hour.ToString("00", CultureInfo.InvariantCulture) & ":00 — " &
+                        N(openCount) & " " & OpeningsWord(openCount))).Append("</title></rect>")
+            End If
+
+            If hour Mod 3 = 0 Then
+                svg.Append("<text x=""").Append(SvgNumber(plotLeft + hour * slotWidth + slotWidth / 2)).
+                    Append(""" y=""284"" text-anchor=""middle"" font-size=""11"" fill=""#64748b"">").
+                    Append(hour.ToString("00", CultureInfo.InvariantCulture)).Append("</text>")
+            End If
+        Next
+
+        svg.Append("<text x=""").Append(SvgNumber(width - plotRight)).
+            Append(""" y=""284"" text-anchor=""end"" font-size=""11"" fill=""#94a3b8"">час (МСК)</text>")
+        svg.Append("</svg>")
+
+        Return svg.ToString()
+    End Function
+
+    ''' <summary>Слово после числа: «1 открытие», «2 открытия», «5 открытий».</summary>
+    Private Shared Function OpeningsWord(count As Integer) As String
+        Dim tail As Integer = count Mod 100
+
+        If tail >= 11 AndAlso tail <= 14 Then
+            Return "открытий"
+        End If
+
+        Select Case count Mod 10
+            Case 1
+                Return "открытие"
+            Case 2, 3, 4
+                Return "открытия"
+            Case Else
+                Return "открытий"
+        End Select
+    End Function
 
     ''' <summary>
     ''' Заказы за период. Отчёт отдаётся страницами, поэтому идём по offset, пока страница

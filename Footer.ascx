@@ -669,6 +669,28 @@
         if (drawerHitSent) { return; }
         drawerHitSent = true;
 
+        // Своя запись открытия карточки — в dbo.PartnerClicks (place = card_open) через
+        // Hit.ashx. Нужна потому, что из Метрики эти цифры наружу не забрать: её API
+        // требует отдельный токен, которого у сайта нет, — а /stat строит по этой таблице
+        // график «Кликавшие по часам». Отправка не должна задерживать открытие: sendBeacon
+        // уходит фоном, ошибка сети ничего не ломает.
+        try {
+            var hotelName = currentCard ? plainText(currentCard.querySelector('.hotel-name')) : '';
+            var body = 'u=' + encodeURIComponent(location.href) + '&pl=card_open';
+
+            if (hotelName) { body += '&h=' + encodeURIComponent(hotelName); }
+
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('/hit.ashx',
+                    new Blob([body], { type: 'application/x-www-form-urlencoded' }));
+            } else {
+                var request = new XMLHttpRequest();
+                request.open('POST', '/hit.ashx', true);
+                request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+                request.send(body);
+            }
+        } catch (e) { }
+
         if (typeof ym !== 'function') { return; }
 
         try {

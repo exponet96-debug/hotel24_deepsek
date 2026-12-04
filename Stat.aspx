@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Stat.aspx.vb" Inherits="StatPage" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Stat.aspx.vb" Inherits="StatPage" %>
 <%@ Import Namespace="HotelsApp" %>
 
 <!doctype html>
@@ -1092,6 +1092,32 @@
             </table>
         </div>
     </details>
+    <% End If %>
+    <% End If %>
+
+    <%-- Открытия карточки гостиницы по часам: цель Метрики open_card_hotel. Считается по
+         своей таблице (dbo.PartnerClicks, place = 'card_open'), куда пишет Hit.ashx — из
+         Метрики эти цифры не забрать, её API требует отдельный токен.
+
+         Блок стоит ОТДЕЛЬНО от конверсии, а не внутри её условия: открытия карточки не
+         зависят ни от заказов, ни от переходов, и прятать их вместе с конверсией значило
+         бы показывать график только тем дням, где были переходы к партнёру. --%>
+    <% If IsTable("summary") Then %>
+    <h2>Кликавшие по часам — открытие карточки отеля</h2>
+    <% If CardOpensError <> "" Then %>
+    <div class="note">Не удалось прочитать открытия карточки: <%= H(CardOpensError) %>. Заказы и конверсия выше посчитаны.</div>
+    <% ElseIf CardOpensTotal = 0 Then %>
+    <div class="empty">
+        За выбранный период открытий карточки нет. Цифры появляются с того дня, когда
+        начал работать вызов /hit.ashx?pl=card_open из выезжающей карточки.
+    </div>
+    <% Else %>
+    <div class="scroll conversion-chart"><%= CardOpenHoursSvg() %></div>
+    <p class="muted">
+        Период: с <%= H(DateFromIso) %> по <%= H(DateToIso) %>, правая граница не входит.
+        Часы — московские. Считаются все открытия карточки: и по клику по карточке в выдаче,
+        и по кнопке «Наличие мест», и по прямой ссылке с якорем #hotel-….
+    </p>
     <% End If %>
     <% End If %>
 
