@@ -432,6 +432,88 @@ function reachPartnerOutboundGoal(context) {
     }, { passive: true });
 })();
 
+/* Панель «Сортировать · Фильтры · Карта» на телефоне стоит рядом со списком гостиниц,
+   а не под строкой поиска (просил владелец): кнопки относятся именно к списку, а под
+   поиском панель отодвигала заголовок и текст.
+
+   Переносим ТОТ ЖЕ элемент, а не копию: на нём уже висят обработчики (карта — из
+   map-fullscreen-claude.js, «прилипание» при прокрутке — из блока выше), и копия их
+   потеряла бы.
+
+   После подмены #ajaxRegion (сортировка, фильтры, номера страниц) сервер отдаёт разметку
+   без панели, и наш элемент остаётся отсоединённым, но живым. Поэтому следим за
+   изменениями и вставляем его на место снова; на компьютере возвращаем туда, где он
+   стоял в разметке.
+
+   Наблюдатель смотрит за всем body: панель нужна и на лендинге, и в живом поиске (/online),
+   а регион подмены у них один и тот же. Своя же вставка вызовет ещё одно срабатывание —
+   на нём проверка «уже на месте» срабатывает и ничего не меняется, поэтому цикла нет. */
+(function () {
+    var bar = document.querySelector('.mobile-toolbar');
+
+    if (!bar || !bar.parentNode) {
+        return;
+    }
+
+    var home = bar.parentNode;
+    var homeNext = bar.nextSibling;
+    var mobile = window.matchMedia('(max-width: 760px)');
+
+    function anchor() {
+        var region = document.getElementById('ajaxRegion') || document;
+
+        return region.querySelector('.hotel-list-header') ||
+               region.querySelector('.hotel-list') ||
+               region.querySelector('.ya-results');
+    }
+
+    function place() {
+        if (!mobile.matches) {
+            if (bar.parentNode !== home) {
+                home.insertBefore(bar, homeNext && homeNext.parentNode === home ? homeNext : null);
+            }
+
+            return;
+        }
+
+        var target = anchor();
+
+        if (!target || !target.parentNode) {
+            return;
+        }
+
+        if (bar.parentNode === target.parentNode && bar.nextElementSibling === target) {
+            return;
+        }
+
+        target.parentNode.insertBefore(bar, target);
+    }
+
+    place();
+
+    if (window.MutationObserver) {
+        var scheduled = false;
+
+        new MutationObserver(function () {
+            if (scheduled) {
+                return;
+            }
+
+            scheduled = true;
+            window.requestAnimationFrame(function () {
+                scheduled = false;
+                place();
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (mobile.addEventListener) {
+        mobile.addEventListener('change', place);
+    } else if (mobile.addListener) {
+        mobile.addListener(place);
+    }
+})();
+
 /* Кнопка «Скопировать» у промокода. Разметку блока собирает
    HotelsFormat.PromoCodeBlockHtml, и стоит он в живом поиске, на странице гостиницы и в
    /promocodes — то есть на страницах с разными скриптами. Поэтому обработчик здесь:
