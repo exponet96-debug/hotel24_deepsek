@@ -3239,6 +3239,20 @@
         return String(km).replace('.', ',') + ' км';
     }
 
+    // Расстояние по прямой между двумя точками, в метрах. Нужно для подписи к линии,
+    // пока маршрут не построен: маршрутизатор Яндекса требует ключ с правом
+    // «Маршрутизация», а с нынешним ключом services/route/2.0 отвечает 401 (проверено).
+    function straightDistanceMetres(a, b) {
+        var rad = Math.PI / 180;
+        var dLat = (b.lat - a.lat) * rad;
+        var dLon = (b.lon - a.lon) * rad;
+        var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(a.lat * rad) * Math.cos(b.lat * rad) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+        return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
     // ---- Расположение ------------------------------------------------------
     // Адрес и что рядом — из того же ответа /hotels/hotel/: location и location_features[]
     // (метро с цветом линии, достопримечательности, расстояния в метрах).
@@ -3430,7 +3444,7 @@
             // Настоящий маршрут, когда построится, заменит её.
             var directLine = new window.ymaps.Polyline(
                 [[hotel.lat, hotel.lon], [target.lat, target.lon]],
-                { hintContent: target.name || '' },
+                { hintContent: 'По прямой: ' + formatDistance(straightDistanceMetres(hotel, target)) },
                 { strokeColor: '#4f46e5', strokeWidth: 4, strokeOpacity: 0.8, strokeStyle: 'dash' }
             );
 
@@ -3444,18 +3458,43 @@
                 if (bounds) { map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 32 }); }
             };
 
-            // Пешком: до объекта лендинга обычно идут ногами, а не едут. mapStateAutoApply
-            // сам подгоняет центр и масштаб под весь маршрут.
-            window.ymaps.route([[hotel.lat, hotel.lon], [target.lat, target.lon]], {
-                routingMode: 'pedestrian',
-                mapStateAutoApply: true
-            }).then(function (route) {
+            // Маршрут строим через multiRouter, как на полноэкранной карте, а НЕ через
+            // ymaps.route: тот на нашей же проверке отвечал scriptError, и вместо маршрута
+            // оставался пунктир по прямой. MultiRoute рисует маршрут сам, вместе с линией
+            // по дорогам и поворотами.
+            if (!window.ymaps.multiRouter) {
+                fitBounds();
+                return;
+            }
+
+            var pedestrianRoute = new window.ymaps.multiRouter.MultiRoute({
+                referencePoints: [[hotel.lat, hotel.lon], [target.lat, target.lon]],
+                params: { routingMode: 'pedestrian' }
+            }, {
+                boundsAutoApply: false,
+                wayPointVisible: false,
+                viaPointVisible: false,
+                routeActiveMarkerVisible: false,
+                routeStrokeWidth: 4,
+                routeActiveStrokeWidth: 4,
+                routeStrokeColor: '#4f46e5',
+                routeActiveStrokeColor: '#4f46e5',
+                routeOpenBalloonOnClick: false
+            });
+
+            pedestrianRoute.model.events.add('requestsuccess', function () {
                 if (!box.isConnected) { return; }
 
+                // Маршрут пришёл — пунктир по прямой больше не нужен.
                 map.geoObjects.remove(directLine);
-                route.options.set('viaPointVisible', false);
-                map.geoObjects.add(route);
-            }, fitBounds);
+
+                var routeBounds = pedestrianRoute.getBounds();
+
+                if (routeBounds) { map.setBounds(routeBounds, { checkZoomRange: true, zoomMargin: 32 }); }
+            });
+
+            pedestrianRoute.model.events.add('requestfail', fitBounds);
+            map.geoObjects.add(pedestrianRoute);
         }, function () {
             // API карт не загрузился — пустой рамки на месте карты быть не должно.
             if (box.parentNode) { box.parentNode.removeChild(box); }
