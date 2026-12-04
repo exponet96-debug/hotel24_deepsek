@@ -821,6 +821,12 @@ div.center-distance { width: -moz-fit-content; width: fit-content; }
     .hero-snippet,
     .landing-seo-text,
     .landing-results-count { display: none; }
+
+    /* Кнопка «На карте» в карточке гостиницы на телефоне скрыта (просил владелец).
+       На узком экране карточка и так сжата: фото, название, цена и «Наличие мест» делят
+       одну строку, и лишняя кнопка отнимала место у цены. Открыть карту можно панелью
+       «Сортировать · Фильтры · Карта» над списком — на телефоне она на виду. */
+    .hotel-card .map-pin-btn { display: none; }
 }
 
 @media (min-width: 761px) {
