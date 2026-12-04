@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Diagnostics
@@ -4706,6 +4706,69 @@ Public Class Landing
     ''' справочника, поэтому передаём ResolvedCountryName — страну города этой страницы.</summary>
     Protected Function FormatAddress(addressValue As Object) As String
         Return HotelsFormat.FormatHotelAddress(Convert.ToString(addressValue), ResolvedCountryName)
+    End Function
+
+    ''' <summary>
+    ''' Строка адреса в карточке — только город гостиницы, без улицы и дома (просил
+    ''' владелец). Полный адрес в списке не читают: человек выбирает по названию, цене и
+    ''' расстоянию до центра, а адрес смотрит уже в карточке гостиницы.
+    '''
+    ''' Откуда берём город, по порядку:
+    '''   1. Отдельное поле BigDataHotel.City — заполняется у фида Островка (region_name).
+    '''   2. Кусок адреса, совпавший с городом этой страницы. Формат у источников разный:
+    '''      bigdata.dbo.Hotels пишет город первым («Москва, Чистопрудный бульвар, 11с1»), а
+    '''      фид Островка — последним («3-й микрорайон, 214 здание, Актау»). Совпадение с
+    '''      ResolvedCityName работает в обоих случаях и не зависит от порядка.
+    '''   3. Первый кусок адреса — так выглядит bigdata-адрес у гостиницы из СОСЕДНЕГО города,
+    '''      которого на странице нет (там сверка из пункта 2 не сработает).
+    '''   4. Сам адрес целиком — пустая строка на месте адреса хуже длинной.
+    '''
+    ''' Прежняя чистка (FormatHotelAddress) применяется до разбора: она уже выбрасывает
+    ''' область, район и страну.
+    ''' </summary>
+    Protected Function CardCity(cityValue As Object, addressValue As Object) As String
+        Dim city As String = Convert.ToString(cityValue).Trim()
+
+        If city.Length > 0 Then
+            Return city
+        End If
+
+        Dim address As String = FormatAddress(addressValue)
+
+        If String.IsNullOrEmpty(address) Then
+            Return ""
+        End If
+
+        Dim parts As String() = address.Split(","c)
+
+        For Each rawPart As String In parts
+            Dim part As String = rawPart.Trim()
+
+            If part.Length = 0 Then
+                Continue For
+            End If
+
+            If String.Equals(StripCityPrefix(part), StripCityPrefix(ResolvedCityName), StringComparison.OrdinalIgnoreCase) Then
+                Return part
+            End If
+        Next
+
+        Dim first As String = parts(0).Trim()
+
+        Return If(first.Length > 0, first, address)
+    End Function
+
+    ''' <summary>Убирает «г.» и «город» перед названием: «г. Москва» и «Москва» — один город.</summary>
+    Private Shared Function StripCityPrefix(value As String) As String
+        Dim text As String = Convert.ToString(value).Trim()
+
+        For Each prefix As String In {"город ", "г. ", "г ", "гор. "}
+            If text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) Then
+                Return text.Substring(prefix.Length).Trim()
+            End If
+        Next
+
+        Return text
     End Function
 
     Protected Function FormatRating(value As Object) As String

@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Landing.aspx.vb" Inherits="Landing" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Landing.aspx.vb" Inherits="Landing" %>
 <%@ Import Namespace="HotelsApp" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
@@ -570,8 +570,11 @@
                                             <%# StarsCell(Eval("Stars")) %>
                                         </asp:panel>
                                     </div>
-                                    <asp:panel id="pnlAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
-                                        📍 <%# H(FormatAddress(Eval("Address"))) %>
+                                    <%-- Только город: улицу и дом в списке не читают, а адрес
+                                         целиком смотрит уже карточка гостиницы. Откуда берётся
+                                         город — см. CardCity в Landing.aspx.vb. --%>
+                                    <asp:panel id="pnlAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(CardCity(Eval("City"), Eval("Address"))) %>'>
+                                        📍 <%# H(CardCity(Eval("City"), Eval("Address"))) %>
                                     </asp:panel>
                                     <div class="hotel-distance-row">
                                         <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
