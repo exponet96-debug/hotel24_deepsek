@@ -537,6 +537,31 @@ div.center-distance { width: -moz-fit-content; width: fit-content; }
     margin-top: .5rem;
 }
 
+/* Строка «адрес + На карте» стоит ВНУТРИ строки типа и звёзд, слева от них (просил
+   владелец): отдельной строкой она отнимала высоту у каждой карточки. Внутри строки
+   верхний отступ не нужен — его задаёт сама .hotel-type-row, — и адрес не должен
+   растягиваться на всю ширину: тип и звёзды идут сразу за ним.
+
+   Селекторы из трёх классов, а не из одного: стили .map-pin-row приезжают из
+   map-fullscreen-claude.js отдельным <style> в конце head и при равной силе перебивают
+   footer.css (там flex: 1 1 auto у адреса и width: 100% у строки). */
+.hotel-card .hotel-type-row .map-pin-row {
+    margin-top: 0;
+    flex: 0 1 auto;
+    width: auto;
+    justify-content: flex-start;
+}
+
+.hotel-card .hotel-type-row .map-pin-row .hotel-city {
+    flex: 0 1 auto;
+}
+
+/* Длинные «тип + звёзды» рядом с адресом переносятся на вторую строку, а не выдавливают
+   кнопку за край карточки. */
+.hotel-card .hotel-type-row {
+    flex-wrap: wrap;
+}
+
 .hotel-card .btn-availability {
     display: inline-block;
     margin-top: .75rem;

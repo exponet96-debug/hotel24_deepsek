@@ -2349,10 +2349,29 @@
         // Адрес — блочный элемент, поэтому оборачиваем его вместе с кнопкой в общую
         // флекс-строку: адрес тянется и обрезается многоточием, кнопка не сжимается.
         var addressNode = card.querySelector('.hotel-city');
-        if (addressNode && addressNode.parentNode) {
+        var typeRow = card.querySelector('.hotel-type-row');
+        // Родителя запоминаем ДО переноса адреса: после appendChild адрес уже внутри нашей
+        // строки, и обращение к его parentNode дало бы её же — вставка строки в саму себя
+        // падала бы с HierarchyRequestError (на этом уже обожглись).
+        var addressParent = addressNode ? addressNode.parentNode : null;
+
+        if (addressNode && addressParent) {
             var addressRow = document.createElement('div');
             addressRow.className = 'map-pin-row';
-            addressNode.parentNode.insertBefore(addressRow, addressNode);
+
+            // Владелец попросил держать адрес с кнопкой В ОДНОЙ СТРОКЕ с типом и звёздами,
+            // слева от них: отдельной строкой они отнимали высоту у каждой карточки.
+            // Поэтому кладём строку внутрь .hotel-type-row первым элементом — она уже
+            // display:flex, и адрес с кнопкой встают слева от типа.
+            //
+            // Если строки типа нет (другая разметка карточки), остаётся прежнее место —
+            // отдельной строкой там, где был адрес.
+            if (typeRow && typeRow.parentNode === addressParent) {
+                typeRow.insertBefore(addressRow, typeRow.firstChild);
+            } else {
+                addressParent.insertBefore(addressRow, addressNode);
+            }
+
             addressRow.appendChild(addressNode);
             addressRow.appendChild(btn);
             return;
