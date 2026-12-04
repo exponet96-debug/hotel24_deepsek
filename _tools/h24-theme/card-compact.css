@@ -2854,23 +2854,6 @@ html[data-theme='dark'] .h24d-dp-summary { color: #c2cedb; }
 
 html[data-theme='dark'] .h24d-rate-book { color: #111827; }
 
-/* Плашка над списком гостиниц: на какие даты и сколько гостей посчитаны цены.
-   Живёт перед #ajaxRegion, поэтому переживает фоновые перерисовки списка. */
-.h24-list-dates {
-    margin: 0 0 .875rem;
-    padding: .5rem .75rem;
-    border-radius: .625rem;
-    background: #eef2ff;
-    color: #3730a3;
-    font-size: .8125rem;
-    line-height: 1.35;
-}
-
-html[data-theme='dark'] .h24-list-dates {
-    background: rgba(99, 102, 241, .16);
-    color: #c7d2fe;
-}
-
 /* Динамика цены номера: сравнение со следующей датой заезда. Партнёр не отдаёт ни
    старой цены, ни скидки, поэтому считаем сами и показываем стрелкой с процентом. */
 .h24d-room-trend {
