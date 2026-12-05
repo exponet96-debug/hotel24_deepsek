@@ -1937,10 +1937,16 @@
                 ' пропускаем. Так выглядит человек, который открыл ссылку из мессенджера,
                 ' из закладки или вставил адрес в строку: перехода нет, cookie ещё нет, а
                 ' посетитель живой. Раньше он получал 403 на первом же заходе.
+                '
+                ' Второе исключение, тоже по решению владельца (05.12.2026): приход из
+                ' поисковой выдачи. Из Google приходят на адрес с sort= и без cookie — по
+                ' всем признакам автомат, но это может быть и человек, и он терял страницу
+                ' целиком. Подробности и принятая цена — в RefererIsSearchEngine.
                 If IsCatalogPath(path) AndAlso _
                    HasNoCookies() AndAlso _
                    HasCatalogFilterParam() AndAlso _
                    Not russianNoReferer AndAlso _
+                   Not RefererIsSearchEngine() AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -1955,6 +1961,8 @@
                 '
                 ' Условия и порядок те же, что у каталога выше, и так же дешёвы: сначала
                 ' память и строки, обратный DNS — только если всё остальное совпало.
+                ' Исключения те же: приход из поисковой выдачи пропускаем (см.
+                ' RefererIsSearchEngine).
                 '
                 ' CityKey() непустой значит "это страница города": первый кусок исходного
                 ' адреса, не служебный раздел и не файл. Параметры тоже берутся из
@@ -1964,6 +1972,7 @@
                    HasNoCookies() AndAlso _
                    HasCityFilterParam() AndAlso _
                    Not russianNoReferer AndAlso _
+                   Not RefererIsSearchEngine() AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
@@ -4493,6 +4502,33 @@
         Dim referer As String = Request.Headers("Referer")
 
         Return String.IsNullOrEmpty(referer) OrElse referer.Trim().Length = 0
+    End Function
+
+    ''' <summary>
+    ''' Пришёл из поисковой выдачи — решение владельца от 05.12.2026: такой заход на
+    ''' отфильтрованный адрес пропускаем, а не отказываем.
+    '''
+    ''' Зачем. Правило «холодный заход сразу на отфильтрованный адрес» ловило и живого
+    ''' человека: из выдачи приходят на страницу с sort= или stars=, без наших cookie, с
+    ''' Referer google.com — неотличимо от автомата по всем признакам, кроме одного: у
+    ''' человека браузер настоящий. Он получал 403 и терял страницу целиком.
+    '''
+    ''' Цена решения известна и принята: боты тоже подставляют google.com в Referer (именно
+    ''' так выглядели строки в логах), и им это исключение даёт проход. Владелец выбрал так,
+    ''' потому что ошибка в другую сторону дороже: бот, получивший отфильтрованную страницу,
+    ''' не получает ничего нового — тот же каталог он обходит и по обычным адресам, — а
+    ''' человек терял страницу.
+    '''
+    ''' Google распознаётся по метке в имени узла (доменов у него десятки, см.
+    ''' RefererIsGoogle), остальные поисковики — по списку SearchHomeRefererHosts. Путь в
+    ''' Referer не проверяется: современный браузер со страницы выдачи присылает только узел.
+    ''' </summary>
+    Function RefererIsSearchEngine() As Boolean
+        If RefererIsGoogle() Then
+            Return True
+        End If
+
+        Return RefererHostMatches(SearchHomeRefererHosts)
     End Function
 
     ''' <summary>
