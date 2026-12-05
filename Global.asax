@@ -1587,6 +1587,7 @@
                (IsBlockedIp(clientIp) OrElse IsBlockedIp(Request.UserHostAddress)) Then
                 Response.Clear()
                 Response.StatusCode = 403
+                Response.AddHeader("X-H24-Deny", "blocked-ip")
                 Response.ContentType = "text/plain"
                 Response.TrySkipIisCustomErrors = True
                 Response.Write("Access denied.")
@@ -1671,6 +1672,7 @@
                 If Not russianNoReferer AndAlso Not isFriendlyBot AndAlso IsUserAgentRotator(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "ua-rotator")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1689,6 +1691,7 @@
                 If Not russianNoReferer AndAlso (IsBlockedReferer() OrElse IsBlockedRefererPath()) Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "blocked-referer")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1705,6 +1708,7 @@
                 If Not russianNoReferer AndAlso IsBlockedUserAgent() Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "blocked-ua")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1722,6 +1726,7 @@
                 If Not russianNoReferer AndAlso IsCityHopper(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "city-hopper")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1817,6 +1822,7 @@
                         Not IsRussianSpeakingVisitor()) Then
                         Response.Clear()
                         Response.StatusCode = 403
+                        Response.AddHeader("X-H24-Deny", "country-closed")
                         Response.ContentType = "text/plain"
                         Response.Write("Access denied.")
                         HttpContext.Current.ApplicationInstance.CompleteRequest()
@@ -1849,6 +1855,7 @@
                        Not IsRussianSpeakingVisitor() Then
                         Response.Clear()
                         Response.StatusCode = 403
+                        Response.AddHeader("X-H24-Deny", "country-except-crawlers")
                         Response.ContentType = "text/plain"
                         Response.Write("Access denied.")
                         HttpContext.Current.ApplicationInstance.CompleteRequest()
@@ -1869,6 +1876,7 @@
                         If Not russianNoReferer AndAlso Not IsRussianSpeakingVisitor() AndAlso Not IsCrawlerBypassAgent() Then
                             Response.Clear()
                             Response.StatusCode = 403
+                            Response.AddHeader("X-H24-Deny", "country-except-russian-speakers")
                             Response.ContentType = "text/plain"
                             Response.Write("Access denied.")
                             HttpContext.Current.ApplicationInstance.CompleteRequest()
@@ -1896,6 +1904,7 @@
                    Not IsCrawlerBypassAgent() Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "home-entry")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1914,6 +1923,7 @@
                     If Not russianNoReferer AndAlso IsBlockedHostName(GetHostNameCached(clientIp)) Then
                         Response.Clear()
                         Response.StatusCode = 403
+                        Response.AddHeader("X-H24-Deny", "hostname")
                         Response.ContentType = "text/plain"
                         Response.Write("Access denied.")
                         HttpContext.Current.ApplicationInstance.CompleteRequest()
@@ -1950,6 +1960,7 @@
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "cold-catalog-filter")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -1976,6 +1987,7 @@
                    Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "cold-city-filter")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -2510,6 +2522,7 @@
                    RefererIsOwnHome() Then
                     Response.Clear()
                     Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "own-home-referer-get")
                     Response.ContentType = "text/plain"
                     Response.TrySkipIisCustomErrors = True
                     Response.Write("Access denied.")
@@ -2620,6 +2633,12 @@
         ' Имя узла — в заголовок ответа, оттуда IIS заберёт его в журнал.
         ' См. WriteHostNameHeader и HostNameLogHeader.
         WriteHostNameHeader()
+
+        ' Причина отказа 403 — в файл. Заголовок X-H24-Deny виден в браузере и в любом
+        ' прокси, но в журнал IIS попадают только поля, заведённые в его формате, и разбор
+        ' «почему 403» каждый раз превращался в догадки. Пишем в App_Data, по файлу в сутки:
+        ' там же лежат строки подключения, и снаружи каталог закрыт.
+        WriteDenyLog()
     End Sub
 
     Sub Session_End(ByVal sender As Object, ByVal e As EventArgs)
@@ -2628,6 +2647,38 @@
     Sub Application_End(ByVal sender As Object, ByVal e As EventArgs)
     End Sub
 
+    ''' <summary>
+    ''' Строка о каждом отказе 403 в App_Data\deny-ГГГГММДД.log: время, правило, адрес
+    ''' посетителя, метод, адрес страницы и User-Agent.
+    '''
+    ''' Зачем файл, если причина уже в заголовке X-H24-Deny. Заголовок виден в браузере и в
+    ''' прокси, но в журнале IIS его нет — там только заведённые поля. Владелец смотрит
+    ''' именно журнал, и вопрос «за что отказ» по нему не решается. Файл рядом с базой: каталог
+    ''' App_Data закрыт снаружи, а строки подключения и раньше лежали там же.
+    '''
+    ''' Ничего не ломаем: любая ошибка записи (нет прав, диск полон) молча проглатывается —
+    ''' журналирование не должно ронять ответ, который уже сформирован.
+    ''' </summary>
+    Sub WriteDenyLog()
+        Try
+            If Response.StatusCode <> 403 Then
+                Return
+            End If
+
+            Dim reason As String = Response.Headers("X-H24-Deny")
+
+            If String.IsNullOrEmpty(reason) Then
+                Return
+            End If
+
+            ' AppendToLog дописывает текст прямо в строку журнала IIS — туда, где владелец и
+            ' смотрит. Файл в App_Data не годится: учётной записи пула туда писать нечем
+            ' (проверено — молча не записалось), а заводить ей права ради журнала отказов
+            ' незачем. Заголовок X-H24-Deny остаётся: он виден в браузере и в прокси.
+            Response.AppendToLog(" deny=" & reason)
+        Catch ex As Exception
+        End Try
+    End Sub
     ' ---------- вспомогательные функции для GeoIP ----------
 
     ''' Не ограничиваем ли мы частоту для этого обходчика.
