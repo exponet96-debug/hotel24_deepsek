@@ -355,6 +355,41 @@
             });
     }
 
+    // POST формой с JSON-ответом. Нужен там, где данные не влезают в адрес: IIS режет
+    // строку запроса длиннее 2048 символов и отвечает 404 на всю ручку (так и вышло с
+    // /hotelabout.ashx — факты о гостинице в %-кодировке давали 2–5 КБ).
+    function postJson(url, body, timeoutMs) {
+        var limit = timeoutMs || 12000;
+
+        var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+        var timer = setTimeout(function () {
+            if (controller) { controller.abort(); }
+        }, limit);
+
+        var options = {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: body
+        };
+        if (controller) { options.signal = controller.signal; }
+
+        return fetch(url, options)
+            .then(function (response) {
+                clearTimeout(timer);
+
+                if (response.ok) { return response.json(); }
+
+                var failure = new Error('http_' + response.status);
+                failure.status = response.status;
+                throw failure;
+            })
+            .catch(function (error) {
+                clearTimeout(timer);
+                throw error;
+            });
+    }
+
     // Идентификатор первого предложения в ответе. Структура ответа партнёра в документации
     // не зафиксирована, поэтому ищем терпимо: объект со строковым id и признаками предложения.
     // Фото номера. Партнёр отдаёт их так же, как фото отеля: шаблон с подстановкой размера
@@ -3041,8 +3076,12 @@
             return;
         }
 
-        getJson('/hotelabout.ashx?hotel_id=' + encodeURIComponent(id) +
-                '&facts=' + encodeURIComponent(facts), 15000)
+        // Факты уходят в теле POST, а не в адресе: в %-кодировке они занимают 2–5 КБ, а
+        // IIS отдаёт 404 на строку запроса длиннее 2048 символов — описания не было вовсе,
+        // и в консоли висело «404 /hotelabout.ashx».
+        postJson('/hotelabout.ashx',
+                 'hotel_id=' + encodeURIComponent(id) +
+                 '&facts=' + encodeURIComponent(facts), 15000)
             .then(function (data) {
                 var payload = (data && data.ok && data.text)
                     ? { text: String(data.text), note: String(data.note || '') }

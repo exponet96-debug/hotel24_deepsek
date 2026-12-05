@@ -11,8 +11,15 @@ Imports HotelsApp
 ''' <summary>
 ''' Описание гостиницы от модели — для панели-карточки.
 '''
-''' Запрос: GET /hotelabout.ashx?hotel_id=134152448663
+''' Запрос: POST /hotelabout.ashx  (тело: hotel_id=…&amp;facts=…)
+'''         либо GET /hotelabout.ashx?hotel_id=…&amp;facts=…  — короткие запросы, отладка.
 ''' Ответ:  {"ok":true,"text":"…","note":"…"} либо {"ok":false} — тогда блока просто нет.
+'''
+''' Почему POST. Факты о гостинице в %-кодировке занимают 2–5 КБ, а IIS по умолчанию
+''' отдаёт 404 на строку запроса длиннее 2048 символов (requestLimits.maxQueryString).
+''' С GET это выглядело как «ручка сломана»: в консоли браузера — 404 на /hotelabout.ashx,
+''' и описания не было ни у одной гостиницы. Сами данные — не секрет, но и не адрес:
+''' их место в теле.
 '''
 ''' Ключ модели живёт только на сервере (см. App_Code/CloudChatAgent.vb): посетителю
 ''' уходит готовый текст. Сам текст кэшируется на месяц в HotelAbout, здесь — только
@@ -41,7 +48,7 @@ Public Class HotelAboutHandler
             Return
         End If
 
-        Dim hotelId As String = If(context.Request.QueryString("hotel_id"), "").Trim()
+        Dim hotelId As String = If(Field(context, "hotel_id"), "").Trim()
 
         If hotelId.Length = 0 OrElse Not IsDigits(hotelId) Then
             WriteEmpty(context)
@@ -50,7 +57,7 @@ Public Class HotelAboutHandler
 
         ' Факты приходят от панели: она их уже знает и показывает (название, звёзды, город,
         ' адрес, рейтинг, удобства). Серверу остаётся проверка размеров и генерация.
-        Dim facts As String = If(context.Request.QueryString("facts"), "")
+        Dim facts As String = If(Field(context, "facts"), "")
         If facts.Length > 2000 Then
             facts = facts.Substring(0, 2000)
         End If
@@ -82,6 +89,27 @@ Public Class HotelAboutHandler
 
         context.Response.Write(New JavaScriptSerializer().Serialize(payload))
     End Sub
+
+    ''' <summary>
+    ''' Поле запроса: сначала тело (так присылает панель — POST), потом строка запроса
+    ''' (короткие GET-запросы и отладочные вызовы из браузера).
+    ''' </summary>
+    Private Shared Function Field(context As HttpContext, name As String) As String
+        Dim value As String = Nothing
+
+        Try
+            value = context.Request.Form(name)
+        Catch ex As Exception
+            ' Чтение Form на GET кидает исключение — это нормально, идём в строку запроса.
+            value = Nothing
+        End Try
+
+        If String.IsNullOrEmpty(value) Then
+            value = context.Request.QueryString(name)
+        End If
+
+        Return If(value, "")
+    End Function
 
     ''' <summary>Только цифры: идентификатор уходит и в адрес партнёра, и в задание модели,
     ''' поэтому посторонние символы отсекаем до всякой работы.</summary>
