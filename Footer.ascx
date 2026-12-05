@@ -3371,20 +3371,6 @@
         return String(km).replace('.', ',') + ' км';
     }
 
-    // Расстояние по прямой между двумя точками, в метрах. Нужно для подписи к линии,
-    // пока маршрут не построен: маршрутизатор Яндекса требует ключ с правом
-    // «Маршрутизация», а с нынешним ключом services/route/2.0 отвечает 401 (проверено).
-    function straightDistanceMetres(a, b) {
-        var rad = Math.PI / 180;
-        var dLat = (b.lat - a.lat) * rad;
-        var dLon = (b.lon - a.lon) * rad;
-        var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(a.lat * rad) * Math.cos(b.lat * rad) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-
-        return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
-    }
-
     // ---- Расположение ------------------------------------------------------
     // Адрес и что рядом — из того же ответа /hotels/hotel/: location и location_features[]
     // (метро с цветом линии, достопримечательности, расстояния в метрах).
@@ -3448,8 +3434,26 @@
 
     // Точка отсчёта лендинга — из window.temp (см. MapTempJson в Landing.aspx.vb). Там же
     // её название: «м. Авиамоторная», улица или город.
+    //
+    // Читаем ДВА источника, и это не перестраховка: скрипт карты подключается лениво —
+    // по простою или по нажатию на кнопку карты (см. загрузчик в разметке страницы), —
+    // поэтому в момент открытия панели window.temp может быть ещё не объявлен. Тогда
+    // вторая метка просто не рисовалась, и на карте оставалась одна гостиница. Сам JSON
+    // лежит в #mapTempData и доступен сразу.
     function landingPoint() {
         var temp = window.temp;
+
+        if (!temp) {
+            var node = document.getElementById('mapTempData');
+
+            if (node) {
+                try {
+                    temp = JSON.parse(node.getAttribute('data-temp') || 'null');
+                } catch (e) {
+                    temp = null;
+                }
+            }
+        }
 
         if (!temp) { return null; }
 
@@ -3526,7 +3530,12 @@
         return shortLabel(value, 18);
     }
 
-    function buildLocationMap(card, raw, api) {        var hotel = hotelCoords(card, raw, api);
+    // Карта в «Расположении»: две метки — гостиница и объект лендинга. Маршрут между ними
+    // убран по просьбе владельца: маршрутизатор Яндекса с нашим ключом отвечает 401, и
+    // вместо дорог рисовался пунктир по прямой, который только отвлекал. Масштаб
+    // подгоняется так, чтобы обе метки были видны.
+    function buildLocationMap(card, raw, api) {
+        var hotel = hotelCoords(card, raw, api);
 
         if (!hotel) { return null; }
 
@@ -3562,71 +3571,19 @@
                 balloonContent: name
             }, { preset: 'islands#violetStretchyIcon' }));
 
-            if (!target) { return; }
-
-            map.geoObjects.add(new window.ymaps.Placemark([target.lat, target.lon], {
-                iconContent: shortPlaceLabel(target.name),
-                hintContent: target.name || 'Точка отсчёта',
-                balloonContent: target.name || 'Точка отсчёта'
-            }, { preset: 'islands#darkBlueStretchyIcon' }));
-
-            // Линию «гостиница → объект» рисуем СРАЗУ, до маршрутизатора. Он отвечает не
-            // всегда: при проверке на нашем же сервере ymaps.route вернул scriptError, и
-            // без этой линии остались бы две точки, между которыми ничего не видно.
-            // Настоящий маршрут, когда построится, заменит её.
-            var directLine = new window.ymaps.Polyline(
-                [[hotel.lat, hotel.lon], [target.lat, target.lon]],
-                { hintContent: 'По прямой: ' + formatDistance(straightDistanceMetres(hotel, target)) },
-                { strokeColor: '#4f46e5', strokeWidth: 4, strokeOpacity: 0.8, strokeStyle: 'dash' }
-            );
-
-            map.geoObjects.add(directLine);
-
-            var fitBounds = function () {
-                if (!box.isConnected) { return; }
-
-                var bounds = map.geoObjects.getBounds();
-
-                if (bounds) { map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 32 }); }
-            };
-
-            // Маршрут строим через multiRouter, как на полноэкранной карте, а НЕ через
-            // ymaps.route: тот на нашей же проверке отвечал scriptError, и вместо маршрута
-            // оставался пунктир по прямой. MultiRoute рисует маршрут сам, вместе с линией
-            // по дорогам и поворотами.
-            if (!window.ymaps.multiRouter) {
-                fitBounds();
-                return;
+            if (target) {
+                map.geoObjects.add(new window.ymaps.Placemark([target.lat, target.lon], {
+                    iconContent: shortPlaceLabel(target.name),
+                    hintContent: target.name || 'Точка отсчёта',
+                    balloonContent: target.name || 'Точка отсчёта'
+                }, { preset: 'islands#darkBlueStretchyIcon' }));
             }
 
-            var pedestrianRoute = new window.ymaps.multiRouter.MultiRoute({
-                referencePoints: [[hotel.lat, hotel.lon], [target.lat, target.lon]],
-                params: { routingMode: 'pedestrian' }
-            }, {
-                boundsAutoApply: false,
-                wayPointVisible: false,
-                viaPointVisible: false,
-                routeActiveMarkerVisible: false,
-                routeStrokeWidth: 4,
-                routeActiveStrokeWidth: 4,
-                routeStrokeColor: '#4f46e5',
-                routeActiveStrokeColor: '#4f46e5',
-                routeOpenBalloonOnClick: false
-            });
+            // Масштаб под обе метки. Отступ побольше: подписи у меток растянутые, и при
+            // плотной подгонке они уезжают за край карты.
+            var bounds = map.geoObjects.getBounds();
 
-            pedestrianRoute.model.events.add('requestsuccess', function () {
-                if (!box.isConnected) { return; }
-
-                // Маршрут пришёл — пунктир по прямой больше не нужен.
-                map.geoObjects.remove(directLine);
-
-                var routeBounds = pedestrianRoute.getBounds();
-
-                if (routeBounds) { map.setBounds(routeBounds, { checkZoomRange: true, zoomMargin: 32 }); }
-            });
-
-            pedestrianRoute.model.events.add('requestfail', fitBounds);
-            map.geoObjects.add(pedestrianRoute);
+            if (bounds) { map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 40 }); }
         }, function () {
             // API карт не загрузился — пустой рамки на месте карты быть не должно.
             if (box.parentNode) { box.parentNode.removeChild(box); }
@@ -3634,7 +3591,6 @@
 
         return box;
     }
-
     function buildLocation(card) {
         var id = hotelIdOf(card);
         var raw = detailsCache[id];
