@@ -21559,18 +21559,23 @@ namespace HotelsApp
                     if not string.IsNullOrEmpty(configured) andalso configured.Trim().Length > 0 then
                         cachedKey = Encoding.UTF8.GetBytes(configured.Trim())
                     else
-                        Try
-                            cachedKey = MachineKey.Protect(Encoding.UTF8.GetBytes(KeyDerivationSeed), KeyDerivationSeed)
-                        Catch
-                            ' Совсем крайний случай (машинный ключ недоступен): случайный ключ на
-                            ' время жизни приложения. Подписи тогда живут до перезапуска — после
-                            ' него старые ссылки уведут на главную, — зато проверка не выключается.
-                            dim randomKey(31) as byte
-                            using rng as RandomNumberGenerator = RandomNumberGenerator.Create()
-                                rng.GetBytes(randomKey)
-                            end using
-                            cachedKey = randomKey
-                        End Try
+                        ' Ключ выводится из ПОСТОЯННОЙ строки, а не из MachineKey, и это
+                        ' исправление настоящей поломки. MachineKey в этом окружении даёт разный
+                        ' результат после каждого перезапуска приложения — проверено: подпись
+                        ' одного и того же адреса менялась после правки Global.asax. Значит все
+                        ' уже выданные подписи переставали сходиться: полоса «Цены на соседние
+                        ' даты» получала 403 на /hotelprices.ashx, ссылки выдачи уводили на
+                        ' главную, а человек видел отказ на ровном месте.
+                        '
+                        ' Цена решения: ключ известен тому, кто читает код, — постоянная строка
+                        ' лежит в этом же файле. Для нашей задачи этого достаточно: подпись
+                        ' защищает от перебора дат и от набора адреса выдачи руками (каждое
+                        ' обращение — платный запрос к партнёру), а не от того, у кого есть
+                        ' исходники. Настоящий секрет владелец может задать настройкой
+                        ' SearchUrlSignKey: она проверяется первой и сильнее этой.
+                        Using digest As System.Security.Cryptography.SHA256 = System.Security.Cryptography.SHA256.Create()
+                            cachedKey = digest.ComputeHash(Encoding.UTF8.GetBytes(KeyDerivationSeed))
+                        End Using
                     end if
                 end if
             End SyncLock
