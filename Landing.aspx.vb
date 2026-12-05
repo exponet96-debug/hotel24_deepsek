@@ -2368,7 +2368,7 @@ Public Class Landing
             Next
         End If
 
-        Return SiteRoot & "/images/og-hotel24.png"
+        Return SiteRoot & "/og-hotel24.png"
     End Function
 
     Protected Function CanonicalLinkPath() As String

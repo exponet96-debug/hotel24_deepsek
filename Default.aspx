@@ -19,10 +19,10 @@
     <meta property="og:title" content="Hotel24 — поиск гостиниц" />
     <meta property="og:description" content="<%= HttpUtility.HtmlEncode(HotelsFormat.WithChatSentence("Поиск и бронирование гостиниц по всей России и другим странам. Каталог городов по федеральным округам, актуальные цены и наличие номеров.")) %>" />
     <meta property="og:url" content="https://www.hotel24.ru/" />
-    <meta property="og:image" content="https://www.hotel24.ru/images/og-hotel24.png" />
+    <meta property="og:image" content="https://www.hotel24.ru/og-hotel24.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Hotel24 — поиск гостиниц" />
-    <meta name="twitter:image" content="https://www.hotel24.ru/images/og-hotel24.png" />
+    <meta name="twitter:image" content="https://www.hotel24.ru/og-hotel24.png" />
     <meta name="google-site-verification" content="BKDJ1cw3KVWFHPFu2O7f6Dv5wp_BFfaY-g1MDmMg0mk" />
     <link rel="canonical" href="https://www.hotel24.ru/" />
     <link rel="icon" href="https://www.hotel24.ru/favicon.ico" />
