@@ -2740,12 +2740,30 @@
     // Пересчитать список ФОНОМ: панель остаётся открытой, адрес и прокрутка не меняются.
     // Полный переход не годится — он закрыл бы карточку, из которой человек только что
     // выбрал даты. Если у страницы нет ajaxNavigate, просто ничего не делаем.
-    function refreshResultsList() {
-        if (!hasResultCards()) { return; }
-        if (typeof window.ajaxNavigate !== 'function') { return; }
+    // Адрес выдачи подписан (SearchUrlSignature): на /online в строке запроса есть sig, и
+    // подпись покрывает даты с числом гостей. Подменить их в адресе нельзя — сервер увидит
+    // несовпадение и уведёт на главную. Это и был «редирект при смене гостей».
+    function hasSignedSearch() {
+        return /(?:^|[?&])sig=/.test(location.search || '');
+    }
 
-        var url = withSearchDates(location.pathname + location.search);
+    // Новая подпись для изменённых суток: ручка проверяет подпись присланного адреса и
+    // возвращает готовую строку запроса. Пустой ответ — подпись не выдали; тогда список не
+    // трогаем вовсе, потому что запрос с неверной подписью увёл бы на главную.
+    function requestSignedListQuery(done) {
+        var body = 'q=' + encodeURIComponent(location.search || '') +
+            '&checkin=' + encodeURIComponent(isoFromDate(globalSearch.start)) +
+            '&checkout=' + encodeURIComponent(isoFromDate(addDays(globalSearch.start, globalSearch.nights))) +
+            '&adults=' + encodeURIComponent(String(globalSearch.adults || 1));
 
+        postJson('/searchsign.ashx', body, 8000).then(function (data) {
+            done((data && data.ok && data.query) ? String(data.query) : '');
+        }, function () {
+            done('');
+        });
+    }
+
+    function navigateList(url) {
         try {
             // false — не менять адрес, true — не прыгать к списку.
             window.ajaxNavigate(url, false, true);
@@ -2757,6 +2775,21 @@
         // от документа. Привязываем панель к новой карточке с тем же id: иначе следующие
         // запросы (номера, фото) искали бы ссылку в мёртвом узле.
         window.setTimeout(rebindCurrentCard, 900);
+    }
+
+    function refreshResultsList() {
+        if (!hasResultCards()) { return; }
+        if (typeof window.ajaxNavigate !== 'function') { return; }
+
+        if (hasSignedSearch()) {
+            requestSignedListQuery(function (query) {
+                if (query) { navigateList(location.pathname + '?' + query); }
+            });
+
+            return;
+        }
+
+        navigateList(withSearchDates(location.pathname + location.search));
     }
 
     function rebindCurrentCard() {
