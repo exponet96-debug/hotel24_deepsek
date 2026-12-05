@@ -12,6 +12,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
     <title><%= GetPageTitle() %></title>
     <meta name="description" content="<%= GetPageDescription() %>" />
+    <%-- Превью ссылки в Facebook, Instagram, Messenger, Telegram и WhatsApp. До 05.12.2026
+         тегов не было вовсе, и опубликованная ссылка выглядела серой строкой без картинки.
+         Картинка — фото города, если оно лежит в /images/cities (файлы называются по
+         city_id), иначе общая картинка сайта: её же получают города без фото и служебные
+         страницы. Размеры не указываем: у фото городов 960×640, у общей 1200×630, а
+         неверно указанная ширина заставляет Facebook отбросить картинку целиком. --%>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hotel24" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:title" content="<%= H(TextForSocial(GetPageTitle())) %>" />
+    <meta property="og:description" content="<%= H(TextForSocial(GetPageDescription())) %>" />
+    <meta property="og:url" content="https://www.hotel24.ru<%= H(CanonicalLinkPath()) %>" />
+    <meta property="og:image" content="<%= H(SocialImageUrl()) %>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="<%= H(TextForSocial(GetPageTitle())) %>" />
+    <meta name="twitter:description" content="<%= H(TextForSocial(GetPageDescription())) %>" />
+    <meta name="twitter:image" content="<%= H(SocialImageUrl()) %>" />
     <%-- Обычно это адрес самой страницы (CanonicalPath), но у лендинга ресторана, если в
          городе есть одноимённые записи, — адрес той из них, у которой id больше: см.
          Landing.aspx.vb.CanonicalLinkPath. Отдельная функция, а не CanonicalPath, потому

@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Default.aspx.vb" Inherits="DefaultPage" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Default.aspx.vb" Inherits="DefaultPage" %>
 <%@ Import Namespace="HotelsApp" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
@@ -10,6 +10,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
     <title>Hotel24 — поиск гостиниц</title>
     <meta name="description" content="<%= HotelsFormat.WithChatSentence("Поиск и бронирование гостиниц по всей России и другим странам. Каталог городов по федеральным округам, актуальные цены и наличие номеров.") %>" />
+    <%-- Превью ссылки в Facebook, Instagram, Messenger, Telegram и WhatsApp — те же теги, что
+         на лендингах (см. Landing.aspx). На главной картинка всегда общая: фото города здесь
+         не к чему. --%>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hotel24" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:title" content="Hotel24 — поиск гостиниц" />
+    <meta property="og:description" content="<%= HttpUtility.HtmlEncode(HotelsFormat.WithChatSentence("Поиск и бронирование гостиниц по всей России и другим странам. Каталог городов по федеральным округам, актуальные цены и наличие номеров.")) %>" />
+    <meta property="og:url" content="https://www.hotel24.ru/" />
+    <meta property="og:image" content="https://www.hotel24.ru/images/og-hotel24.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Hotel24 — поиск гостиниц" />
+    <meta name="twitter:image" content="https://www.hotel24.ru/images/og-hotel24.png" />
     <meta name="google-site-verification" content="BKDJ1cw3KVWFHPFu2O7f6Dv5wp_BFfaY-g1MDmMg0mk" />
     <link rel="canonical" href="https://www.hotel24.ru/" />
     <link rel="icon" href="https://www.hotel24.ru/favicon.ico" />

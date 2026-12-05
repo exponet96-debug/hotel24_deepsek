@@ -2326,6 +2326,51 @@ Public Class Landing
     ''' Дубликатов нет (вернулась своя же запись), название или город не разобраны, база не
     ''' ответила — canonical остаётся прежним, адресом самой страницы.
     ''' </summary>
+    ''' <summary>
+    ''' Текст для og:- и twitter:-тегов.
+    '''
+    ''' Заголовок и описание на странице выводятся БЕЗ экранирования (так было всегда), и в
+    ''' описании лежат готовые HTML-мнемоники — эмодзи вида &amp;#128205;. Если подставить их в
+    ''' content как есть, а потом экранировать, амперсанд удвоится и в превью попадёт
+    ''' «&amp;#128205;» вместо эмодзи. Поэтому сначала раскрываем мнемоники, затем экранируем
+    ''' один раз — здесь это делает H() в разметке.
+    ''' </summary>
+    Protected Function TextForSocial(value As String) As String
+        If String.IsNullOrEmpty(value) Then
+            Return ""
+        End If
+
+        Return HttpUtility.HtmlDecode(value).Trim()
+    End Function
+
+    ''' <summary>
+    ''' Картинка для превью ссылки (og:image, twitter:image).
+    '''
+    ''' Сначала фото города: файлы лежат в /images/cities и названы по city_id, расширения
+    ''' встречаются разные (jpg и png), поэтому проверяются оба. Фото привязано к городу, а
+    ''' не к странице: у лендинга улицы, метро или ТЦ своего изображения нет, а город у них
+    ''' один и тот же. Нет фото — общая картинка сайта, она же уходит на главную и служебные
+    ''' страницы: пустой og:image Facebook трактует как «картинки нет» и показывает голую
+    ''' ссылку, а это ровно то, от чего уходим.
+    ''' </summary>
+    Protected Function SocialImageUrl() As String
+        Const SiteRoot As String = "https://www.hotel24.ru"
+
+        If ResolvedCityId > 0 Then
+            Dim cityId As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+
+            For Each extension As String In {"jpg", "png"}
+                Dim relative As String = "/images/cities/" & cityId & "." & extension
+
+                If IO.File.Exists(Server.MapPath("~" & relative)) Then
+                    Return SiteRoot & relative
+                End If
+            Next
+        End If
+
+        Return SiteRoot & "/images/og-hotel24.png"
+    End Function
+
     Protected Function CanonicalLinkPath() As String
         Dim canonical As HotelsDb.CanonicalPlace = CanonicalPlaceRecord()
 

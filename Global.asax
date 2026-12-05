@@ -286,7 +286,12 @@
     ' к DNS на обход, поэтому здесь её нет.
     Const GoogleAgents As String = "google"
 
-    Const CrawlerBypassAgents As String = GoogleAgents & ",bingbot"
+    ' facebookexternalhit — не поисковик, а тот, кто готовит превью ссылки для Facebook,
+    ' Instagram и Messenger. Стоит здесь ради этих превью: агент заходит с зарубежного
+    ' адреса и без Accept-Language, то есть без исключения попадал бы под заслонку по стране
+    ' и под правило про холодный заход — и вместо карточки ссылки была бы капча или 403.
+    ' Обхода сайта от него нет: на публикацию он забирает одну страницу.
+    Const CrawlerBypassAgents As String = GoogleAgents & ",bingbot,facebookexternalhit"
 
     ' Тот же список множеством, по тем же причинам, что и BlockedCountrySet.
     Shared ReadOnly BlockedCountryExceptCrawlersSet As HashSet(Of String) =
