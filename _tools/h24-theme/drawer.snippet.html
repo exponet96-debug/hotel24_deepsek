@@ -1003,6 +1003,77 @@
     // начинала с «сегодня → завтра», хотя человек уже выбрал диапазон.
     var globalSearch = { start: todayDate(), nights: 1, adults: 1 };
 
+    // Даты страницы важнее умолчаний. На /online сутки приходят в адресе (checkin,
+    // checkout, adults), на лендингах — скрытыми полями формы поиска и хранилищем
+    // hotel24:stay. Панель обязана открываться на те же сутки, что человек видит в
+    // выдаче: иначе цены в карточке посчитаны за «сегодня → завтра», а список — за
+    // выбранные дни, и цифры не сходятся.
+    function pageStayValue(name) {
+        // 1. Строка запроса: /online отдаёт checkin, checkout, adults.
+        try {
+            var params = new window.URLSearchParams(location.search);
+            var fromUrl = params.get(name);
+
+            if (fromUrl) { return fromUrl; }
+        } catch (e) {
+            // Старый браузер без URLSearchParams — смотрим поля формы.
+        }
+
+        // 2. Поля формы поиска: на лендингах даты лежат скрытыми input'ами.
+        var field = document.querySelector('input[name="' + name + '"]');
+
+        if (field && field.value) { return field.value; }
+
+        return '';
+    }
+
+    // Ночей между датами; 0 — если даты не годятся (перевёрнуты, равны, дальше месяца).
+    function nightsBetween(start, end) {
+        if (!start || !end) { return 0; }
+
+        var nights = Math.round((end.getTime() - start.getTime()) / 86400000);
+
+        return (nights >= 1 && nights <= 30) ? nights : 0;
+    }
+
+    function adoptPageStay() {
+        var start = parseIsoDay(pageStayValue('checkin'));
+        var end = parseIsoDay(pageStayValue('checkout'));
+
+        if (start) {
+            globalSearch.start = start;
+
+            var nights = nightsBetween(start, end);
+            if (nights) { globalSearch.nights = nights; }
+        } else {
+            // Адреса нет — берём то, что запомнил сайт (лендинги пишут сюда выбор дат).
+            // Только сегодняшнее: вчерашний выбор к сегодняшней выдаче не относится.
+            try {
+                var saved = JSON.parse(window.localStorage.getItem('hotel24:stay') || 'null');
+
+                if (saved && saved.savedAt === isoFromDate(todayDate())) {
+                    var savedStart = parseIsoDay(saved.checkin);
+                    var savedEnd = parseIsoDay(saved.checkout);
+
+                    if (savedStart) {
+                        globalSearch.start = savedStart;
+
+                        var savedNights = nightsBetween(savedStart, savedEnd);
+                        if (savedNights) { globalSearch.nights = savedNights; }
+                    }
+                }
+            } catch (e) {
+                // Приватное окно или испорченное значение — остаются умолчания.
+            }
+        }
+
+        var adults = Number(pageStayValue('adults'));
+
+        if (adults >= 1 && adults <= 10) { globalSearch.adults = adults; }
+    }
+
+    adoptPageStay();
+
     // Выбранные даты — наружу, для карты на странице: балуны и ссылки должны быть на те
     // же сутки, что человек выбрал в панели, иначе на карте висят цены за старые даты.
     function publishStay() {
