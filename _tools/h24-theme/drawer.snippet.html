@@ -2464,7 +2464,9 @@
     function windowPriceKey(id, index) {
         var state = searchOf(id);
         var start = addDays(anchorOf(id), index);
-        return state.nights + "|" + isoFromDate(start);
+        // В ключ входят и гости: цена на двоих и на одного — разные числа, и без этого
+        // лента показывала цену за одного, когда человек искал на двоих.
+        return state.adults + "|" + state.nights + "|" + isoFromDate(start);
     }
 
     function rememberWindowPrice(id, index, price) {
