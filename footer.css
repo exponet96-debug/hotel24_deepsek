@@ -6427,7 +6427,16 @@ html[data-theme='dark'] .h24d-search-go:hover {
 .h24d-dp-day.is-edge .h24d-dp-number { font-weight: 700; }
 
 .h24d-dp-number { font-size: .9375rem; line-height: 1.1; }
-.h24d-dp-price { font-size: .6875rem; color: #64748b; }
+    /* Строка цены занимает место ВСЕГДА, даже пока цены нет: без этого число дня
+       поднималось вверх, как только приходила цена — клетка из одной строки становилась
+       двухстрочной, и дата прыгала от середины к верху. Резерв — ровно одна строка. */
+    .h24d-dp-price {
+        display: block;
+        min-height: .8125rem;
+        font-size: .6875rem;
+        line-height: .8125rem;
+        color: #64748b;
+    }
 .h24d-dp-day.is-edge .h24d-dp-price { color: #1f2937; }
 
 /* Мест нет: красным, чтобы пустая клетка не читалась как «цена ещё грузится». */
