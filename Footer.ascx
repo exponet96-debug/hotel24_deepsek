@@ -1100,6 +1100,9 @@
     // (RATE_BATCH), остальные — когда человек долистал полосу. Иначе открытие карточки
     // стоило бы четырнадцати запросов к партнёру сразу.
     var RATE_WINDOWS = 14;
+    // Сколько окон ДО даты поиска показывает полоса: по просьбе владельца слева видны
+    // соседние даты (в том числе прошедшие для выбора), чтобы «Ваши даты» стояли не у края.
+    var MIN_WINDOW = -3;
     var RATE_BATCH = 6;
 
     // Пауза между запросами цен. Партнёр на частые обращения по разным датам отвечает
@@ -1366,7 +1369,7 @@
 
         // В полосе — словами: «от —» выглядело как сломанная подпись. Прочерк остаётся
         // только в клетках календаря, где места нет вовсе.
-        if (cache[index] === null) { return 'нет мест'; }
+        if (cache[index] === null) { return 'Нет номеров'; }
 
         return 'от ' + formatMoney(cache[index]);
     }
@@ -2275,7 +2278,7 @@
         var stripStart = searchOf(id).start;
         var nights = nightCountOf(id);
 
-        for (var i = 0; i < RATE_WINDOWS; i++) {
+        for (var i = MIN_WINDOW; i < RATE_WINDOWS; i++) {
             var isCurrent = (i === active);
             var isUser = (i === chosen);
             // is-user — отдельный класс для оформления: выбранные даты должны читаться
@@ -2430,7 +2433,7 @@
         var found = -1;
         for (var i = 0; i < candidates.length; i++) {
             var index = candidates[i];
-            if (index < 0 || index >= RATE_WINDOWS) { continue; }
+            if (index < MIN_WINDOW || index >= RATE_WINDOWS) { continue; }
 
             var price = cache[index];
             if (price && price !== 'loading' && price.value) { found = index; break; }
@@ -2487,7 +2490,7 @@
         var cache = priceCache[id] || (priceCache[id] = {});
         var days = dayPriceMap(id);
 
-        for (var i = 0; i < RATE_WINDOWS; i++) {
+        for (var i = MIN_WINDOW; i < RATE_WINDOWS; i++) {
             if (cache[i] !== undefined && cache[i] !== 'error') { continue; }
 
             // 1. Цена ЭТОГО окна уже спрашивалась раньше (те же даты и то же число ночей):
@@ -2530,7 +2533,7 @@
         var limit = Math.min(RATE_WINDOWS, (ratesAsked[id] || 0) + RATE_BATCH);
         ratesAsked[id] = limit;
 
-        for (var i = 0; i < limit; i++) {
+        for (var i = MIN_WINDOW; i < limit; i++) {
             // error — тоже «ещё не знаем»: окно, у которого запрос не удался, должно быть
             // переспрошено, иначе один таймаут навсегда писал «нет мест» на эти даты.
             if (cache[i] === undefined || cache[i] === 'error') { pending.push(i); }
