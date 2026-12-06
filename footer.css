@@ -6839,7 +6839,15 @@ html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
 /* ---- Описание гостиницы от ИИ ---------------------------------------------
    Абзац от модели: спокойный текст под адресом, без рамок и плашек — он должен читаться
    как обычное описание, а подпись об авторстве стоит мелко под ним. */
-.h24d-about { margin: .75rem 0 0; }
+/* Блок описания стоит отдельным блоком панели (под номерами), а не внутри .h24d-text,
+   поэтому отступы ему нужны свои: без padding текст упирался в самый край экрана.
+   Значения те же, что у «Номеров», «Удобств» и «Расположения»: .875rem сверху и
+   1rem по бокам, плюс та же линия сверху — блок читается как продолжение ряда. */
+.h24d-about {
+    margin: .875rem 0 0;
+    padding: .875rem 1rem 0;
+    border-top: 1px solid #eef2f7;
+}
 .h24d-about[hidden] { display: none !important; }
 
 .h24d-about-title {
@@ -6866,6 +6874,7 @@ html[data-theme='dark'] .h24d-room-desc-more { color: #7db8ef; }
     line-height: 1.35;
 }
 
+html[data-theme='dark'] .h24d-about { border-top-color: #222c38; }
 html[data-theme='dark'] .h24d-about-title { color: #e6eaef; }
 html[data-theme='dark'] .h24d-about-text { color: #b9c6d4; }
 html[data-theme='dark'] .h24d-about-note { color: #7c8b9b; }
