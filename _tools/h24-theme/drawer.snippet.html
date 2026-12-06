@@ -1447,6 +1447,20 @@
     // больше двенадцати запросов, и во второй половине сетки цены появлялись только после
     // повторного открытия. Держим не больше трёх запросов одновременно — у прокси лимит
     // 60 обращений в минуту на адрес, а месяц это до 31 запроса.
+    // Предзагрузка цен по дням: тот же загрузчик, что и у календаря, но за месяц вперёд
+    // от сегодняшнего дня и без обратной отрисовки. Ходит один раз на гостиницу за
+    // открытие карточки: повторные открытия берут готовое из кэша.
+    var dayPricesPrefetched = {};
+
+    function prefetchDayPrices(card) {
+        var id = hotelIdOf(card);
+        if (!id || dayPricesPrefetched[id]) { return; }
+        dayPricesPrefetched[id] = true;
+
+        var today = todayDate();
+        loadDayPrices(id, new Date(today.getFullYear(), today.getMonth(), 1), null);
+    }
+
     function loadDayPrices(hotelId, month, done) {
         var cache = dayPriceMap(hotelId);
         var today = todayDate();
@@ -1461,7 +1475,7 @@
         }
         if (!pending.length) { return; }
 
-        var workers = Math.min(2, pending.length);
+        var workers = Math.min(3, pending.length);
         var dayAttempts = {};
         var running = 0;
         var lastPaint = 0;
@@ -5030,6 +5044,12 @@
 
         // Цены на соседние даты — по одному запросу на окно, вписываются в свои карточки.
         loadPrices(card);
+
+        // Цены по дням для календаря — ЗАРАНЕЕ, не дожидаясь, пока человек откроет
+        // календарь. Он спрашивает цену на каждый день месяца, и раньше вся эта очередь
+        // стартовала только в момент открытия: человек видел пустую сетку и ждал. Теперь
+        // загрузка начинается вместе с открытием карточки и к календарю обычно уже готова.
+        prefetchDayPrices(card);
 
         // Удобства из /hotels/hotel/: придут — блок под номерами обновится на месте.
         loadHotelDetails(card);
