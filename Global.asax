@@ -2044,6 +2044,29 @@
                     Exit Sub
                 End If
 
+                ' User-Agent «как у Facebook» — заслонка, если адрес не подтверждён как Facebook.
+                '
+                ' facebookexternalhit готовит превью ссылки для Facebook, Instagram и Messenger, и
+                ' его мы не блокируем: у ссылок должна быть карточка превью (решение владельца
+                ' 05.12.2026). Но тот же User-Agent подставляют и переборщики — в журнале он
+                ' приходил с домашних адресов российских провайдеров, по многу раз на страницу.
+                ' Отличить одного от другого можно только по адресу: у настоящего обходчика
+                ' Facebook обратная запись в зоне fbsv.net или facebook.com, и прямой DNS
+                ' подтверждает тот же адрес (см. CrawlerHostSuffixes).
+                '
+                ' Подтверждённому отдаём страницу — иначе пропадут превью. Всем остальным —
+                ' капча: живой человек пройдёт её один раз за сутки, автомат с подставным
+                ' заголовком не пройдёт вовсе. Не 403, потому что заголовок подделывается одной
+                ' строкой, и ошибка не должна стоить доступа живому человеку.
+                If IsFacebookAgent() AndAlso _
+                   String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+                   AcceptsHtml() AndAlso _
+                   Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
+                   Not IsVerifiedCrawler(clientIp) Then
+                    RespondChallenge(clientIp, False, True)
+                    Exit Sub
+                End If
+
                 ' Сети под заслонкой (ChallengedIpPrefixes) — капча на любой странице.
                 '
                 ' Почему здесь, а не рядом с запретом по BlockedIpPrefixes в самом начале.
@@ -2681,6 +2704,17 @@
     End Sub
     ' ---------- вспомогательные функции для GeoIP ----------
 
+    ''' <summary>Маркеры User-Agent, которыми представляется обходчик Facebook. Facebot —
+    ''' прежнее имя, facebookexternalhit — нынешнее; в журналах встречаются оба.</summary>
+    Const FacebookAgentMarkers As String = "facebookexternalhit,facebot"
+
+    ''' <summary>Представляется ли запрос обходчиком Facebook. Решение принимается только по
+    ''' заголовку, а он подделывается одной строкой, поэтому рядом всегда стоит проверка
+    ''' адреса (IsVerifiedCrawler), а не один этот признак.</summary>
+    Function IsFacebookAgent() As Boolean
+        Return UserAgentContainsAny(FacebookAgentMarkers)
+    End Function
+
     ''' Не ограничиваем ли мы частоту для этого обходчика.
     Function IsRateLimitBypassAgent() As Boolean
         Return UserAgentContainsAny(RateLimitBypassAgents)
@@ -2808,7 +2842,7 @@
     ' адрес» они попадали и получали 403 — живому человеку, читающему нас через переводчик.
     ' Проверка та же, что у роботов (обратный DNS + прямой), подделать её нельзя: записи в
     ' зоне googlezip.net держит Google.
-    Const CrawlerHostSuffixes As String = ".googlebot.com,.google.com,.googlezip.net,.search.msn.com,.yandex.ru,.yandex.net,.yandex.com"
+    Const CrawlerHostSuffixes As String = ".googlebot.com,.google.com,.googlezip.net,.fbsv.net,.facebook.com,.tfbnw.net,.search.msn.com,.yandex.ru,.yandex.net,.yandex.com"
 
     ' Подтверждённого робота помним сутки, неподтверждённый адрес — час. Разные сроки
     ' потому, что ошибки у них разной цены: лишний раз проверить обычный адрес дёшево, а
