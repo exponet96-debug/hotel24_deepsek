@@ -75,6 +75,7 @@
     // для полосы «Цены на соседние даты».
     var windowIndex = {};
     var priceCache = {};
+    var priceNights = {};
 
     // Очередь цен: одна на гостиницу. Без этого каждое переоткрытие панели запускало
     // вторую очередь по тем же окнам, и запросы копились.
@@ -2262,7 +2263,10 @@
                     };
 
                     globalSearch.start = addDays(anchorOf(id), index);
-                    globalSearch.nights = 1;
+                    // Длину заезда сохраняем: карточка и есть окно такой длины, начинающееся
+                    // с этой даты. Раньше здесь стояла единица, и выбор 3–4 ночей сбрасывался
+                    // на одну ночь — вместе с ним менялись и цены.
+                    globalSearch.nights = current.nights;
                     publishStay();
 
                     userWindow[id] = index;
@@ -2517,6 +2521,14 @@
         if (!id) { return; }
         if (priceQueue[id]) { return; }
 
+
+        // Цена зависит от длины заезда: если ночей стало больше или меньше, старые
+        // числа кэша относятся к другому проживанию и показывать их нельзя.
+        var currentNights = searchOf(id).nights;
+        if (priceNights[id] !== currentNights) {
+            priceCache[id] = {};
+            priceNights[id] = currentNights;
+        }
         var cache = priceCache[id] || (priceCache[id] = {});
 
         // Календарь мог уже принести цены по этим же суткам (когда едут на одну ночь):
