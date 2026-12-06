@@ -2464,12 +2464,44 @@
     var ratesAsked = {};
     var ratesAutoExtended = {};
 
+    // Полоса «Цены на соседние даты» и календарь спрашивают ОДНО И ТО ЖЕ, когда человек
+    // едет на одну ночь: окно полосы — это ровно «день → следующий день». Календарь к
+    // этому моменту уже принёс эти цены, поэтому подставляем их в кэш полосы сразу:
+    // закрыл календарь — и видишь цены, а не скелетоны с загрузкой.
+    //
+    // При проживании в две и больше ночей окна полосы другие (3 ночи — это не одна), и
+    // такой подстановки быть не может: там цена считается за весь заезд.
+    function seedPricesFromCalendar(card) {
+        var id = hotelIdOf(card);
+        var state = searchOf(id);
+        if (state.nights !== 1) { return; }
+
+        var days = dayPriceMap(id);
+        var cache = priceCache[id] || (priceCache[id] = {});
+
+        for (var i = 0; i < RATE_WINDOWS; i++) {
+            if (cache[i] !== undefined && cache[i] !== 'error') { continue; }
+
+            // 'error' из календаря не берём: там запрос не удался, и полоса должна спросить
+            // сама. null — это проверенное «мест нет», его можно показывать.
+            var dayPrice = days[dayKey(addDays(state.start, i))];
+            if (dayPrice === undefined || dayPrice === 'loading' || dayPrice === 'error') { continue; }
+
+            cache[i] = dayPrice;
+            updatePriceNode(id, i);
+        }
+    }
+
     function loadPrices(card) {
         var id = hotelIdOf(card);
         if (!id) { return; }
         if (priceQueue[id]) { return; }
 
         var cache = priceCache[id] || (priceCache[id] = {});
+
+        // Календарь мог уже принести цены по этим же суткам (когда едут на одну ночь):
+        // подставляем их в кэш полосы до того, как считать очередь запросов.
+        seedPricesFromCalendar(card);
         var pending = [];
 
         // За один заход просим не больше партии: шесть окон сразу, дальше по четыре —
