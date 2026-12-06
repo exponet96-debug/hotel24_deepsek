@@ -67,6 +67,9 @@
     // Номера с тарифами из /hotels/hotel/offers: rooms[] → offers[]. Кэш на страницу:
     // повторный клик по той же карточке не ходит к партнёру второй раз.
     var roomsCache = {};
+    // Окна и сутки, по которым пустой ответ уже переспросили: второй раз не повторяем,
+    // иначе на действительно пустой гостинице панель будет спрашивать бесконечно.
+    var roomsRetried = {};
 
     // Выбранное окно дат для гостиницы (0 = сегодня→завтра) и минимальные цены по окнам —
     // для полосы «Цены на соседние даты».
@@ -2009,6 +2012,7 @@
             fallbackNote[id] = false;
             fallbackDone[id] = false;
             roomsCache[id] = undefined;
+        roomsRetried[id] = false;
             priceCache[id] = undefined;
             roomPriceCache[id] = undefined;
 
@@ -2079,6 +2083,7 @@
                 fallbackNote[id] = false;
                 fallbackDone[id] = false;
                 roomsCache[id] = undefined;
+        roomsRetried[id] = false;
                 priceCache[id] = undefined;
                 roomPriceCache[id] = undefined;
                 priceQueue[id] = false;
@@ -2161,6 +2166,7 @@
                     // Цены и номера зависят от дат — оба кэша сбрасываем и разрешаем новой
                     // очереди цен стартовать сразу.
                     roomsCache[id] = undefined;
+        roomsRetried[id] = false;
                     priceCache[id] = undefined;
             roomPriceCache[id] = undefined;
                     priceQueue[id] = false;
@@ -2255,6 +2261,7 @@
         windowIndex[id] = index;
         fallbackNote[id] = true;
         roomsCache[id] = undefined;
+        roomsRetried[id] = false;
 
         if (currentCard === card) { open(card); }
     }
@@ -2378,7 +2385,22 @@
                         }
                     }
 
-                    cache[index] = minOfferPrice(rooms);
+                    var windowPrice = minOfferPrice(rooms);
+
+                    // Пустое окно при полном ответе — тоже переспрашиваем один раз:
+                    // партнёр отвечает пустым списком на серии запросов по разным датам,
+                    // а «нет мест» на карточке после этого просто неправда. Сервер
+                    // повторяет сам (см. FetchPartnerJson), но под серией окон сдаётся и он.
+                    if (windowPrice === null && complete && !attempts[index]) {
+                        attempts[index] = 1;
+                        delete cache[index];
+                        updatePriceNode(id, index);
+                        pending.push(index);
+                        window.setTimeout(step, 2500);
+                        return;
+                    }
+
+                    cache[index] = windowPrice;
 
                     // Цены по номерам запоминаем отдельно: по ним считается динамика
                     // в блоке «Номера и цены» (см. updateRoomTrends).
@@ -4087,7 +4109,22 @@
             .then(function (data) {
                 // Пустой ответ тоже считается «загружено»: иначе скелетон висел бы вечно,
                 // ожидая данных, которых не будет.
-                roomsCache[id] = (data && data.rooms) ? data.rooms : [];
+
+                // Пустой список номеров на выбранные сутки — чаще всего ответ на серию
+                // запросов, а не «мест нет»: партнёр придерживает серии (см.
+                // FetchPartnerJson на сервере). Один раз переспрашиваем, и только
+                // потом показываем «нет мест» — иначе карточка уверенно сообщает
+                // неправду, хотя в календаре и в полосе цен места есть.
+                var gotRooms = (data && data.rooms) ? data.rooms : [];
+                if (!gotRooms.length && (!data || data.complete !== false) && !roomsRetried[id]) {
+                    roomsRetried[id] = true;
+                    roomsCache[id] = undefined;
+        roomsRetried[id] = false;
+                    window.setTimeout(function () { loadOffer(card); }, 2500);
+                    return;
+                }
+
+                roomsCache[id] = gotRooms;
 
                 // Этот же ответ — ровно то, что нужно первой карточке полосы «Цены на
                 // соседние даты» (выбранные сутки, окно 0). Кладём цену в её кэш, чтобы
