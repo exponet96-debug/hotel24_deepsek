@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Net
@@ -470,11 +470,18 @@ Namespace HotelsApp
         ' ---- Шлюз для запросов цен -----------------------------------------------
         ' Партнёр придерживает серии: если спросить несколько дат подряд, первые ответы
         ' приходят с пустым списком номеров, и панель честно показывала «нет мест».
-        ' Поэтому запросы за ценами идут через общий шлюз — не чаще одного в 500 мс, — а не
+        ' Поэтому запросы за ценами идут через общий шлюз — не чаще одного в 300 мс, — а не
         ' зависят от того, сколько карточек открыто и как быстро они работают.
+        '
+        ' Было 500 мс. Владелец попросил 300 (06.12.2026): календарь спрашивает по запросу
+        ' на КАЖДЫЙ день месяца, и на холодном кэше месяц набирался пятнадцать секунд при
+        ' тридцати одном дне. Триста миллисекунд дают около девяти, а от пустых ответов
+        ' теперь страхует повтор: пустой список переспрашивается дважды здесь же (см.
+        ' FetchPartnerJson) и ещё раз на клиенте, поэтому «нет мест» на пустом ответе больше
+        ' не пишется.
         Private Shared ReadOnly OffersGate As New Object()
         Private Shared LastOffersCallUtc As DateTime = DateTime.MinValue
-        Private Const OffersMinGapMs As Integer = 500
+        Private Const OffersMinGapMs As Integer = 300
 
         Private Shared Sub WaitOffersGap()
             SyncLock OffersGate
