@@ -2371,7 +2371,7 @@
                         adults: current.adults
                     };
 
-                    globalSearch.start = addDays(current.start, index);
+                    globalSearch.start = addDays(anchorOf(id), index);
                     globalSearch.nights = 1;
                     publishStay();
 
