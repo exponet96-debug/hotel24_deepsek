@@ -996,7 +996,7 @@
     // пустым списком номеров, а пустой список мы честно показываем как «нет мест» —
     // отсюда и брались «нет мест» там, где места есть. 900 мс хватает, чтобы очередь из
     // четырёх окон шла спокойно и человек этого не замечал.
-    var PRICE_GAP_MS = 900;
+    var PRICE_GAP_MS = 300;
 
     // Пауза между днями в календаре. Месяц — до тридцати запросов подряд; без передышки
     // партнёр отвечает пустыми списками, и дни выглядят распроданными.
@@ -2361,19 +2361,51 @@
     //
     // При проживании в две и больше ночей окна полосы другие (3 ночи — это не одна), и
     // такой подстановки быть не может: там цена считается за весь заезд.
+    // Цены окон полосы по фактическим датам: ключ — «ночей|дата заезда». Нужен, чтобы при
+    // смене дат не спрашивать заново те окна, которые уже известны (они часто совпадают).
+    var windowPricesByDates = {};
+
+    function windowPriceKey(id, index) {
+        var state = searchOf(id);
+        var start = addDays(state.start, index);
+        return state.nights + "|" + isoFromDate(start);
+    }
+
+    function rememberWindowPrice(id, index, price) {
+        if (price === undefined || price === "loading" || price === "error") { return; }
+        var map = windowPricesByDates[id] || (windowPricesByDates[id] = {});
+        map[windowPriceKey(id, index)] = price;
+    }
+
+    function recallWindowPrice(id, index) {
+        var map = windowPricesByDates[id];
+        if (!map) { return undefined; }
+        return map[windowPriceKey(id, index)];
+    }
+
     function seedPricesFromCalendar(card) {
         var id = hotelIdOf(card);
         var state = searchOf(id);
-        if (state.nights !== 1) { return; }
-
-        var days = dayPriceMap(id);
         var cache = priceCache[id] || (priceCache[id] = {});
+        var days = dayPriceMap(id);
 
         for (var i = 0; i < RATE_WINDOWS; i++) {
             if (cache[i] !== undefined && cache[i] !== 'error') { continue; }
 
-            // 'error' из календаря не берём: там запрос не удался, и полоса должна спросить
-            // сама. null — это проверенное «мест нет», его можно показывать.
+            // 1. Цена ЭТОГО окна уже спрашивалась раньше (те же даты и то же число ночей):
+            //    после сдвига дат окна часто совпадают, и грузить их заново незачем.
+            var known = recallWindowPrice(id, i);
+            if (known !== undefined) {
+                cache[i] = known;
+                updatePriceNode(id, i);
+                continue;
+            }
+
+            // 2. Календарь спрашивает цены по дням — это ровно окна полосы на одну ночь.
+            //    При проживании в две и больше ночей окна другие: там цена за весь заезд,
+            //    и дневные цены для неё не годятся.
+            if (state.nights !== 1) { continue; }
+
             var dayPrice = days[dayKey(addDays(state.start, i))];
             if (dayPrice === undefined || dayPrice === 'loading' || dayPrice === 'error') { continue; }
 
@@ -2475,6 +2507,11 @@
                     }
 
                     cache[index] = windowPrice;
+
+                        // Цену окна помним по ФАКТИЧЕСКИМ датам, а не по номеру окна:
+                        // после смены дат окно с тем же номером — уже другие сутки. С датами
+                        // же совпадающие окна находятся сразу, и полоса не грузит их заново.
+                        rememberWindowPrice(id, index, windowPrice);
 
                     // Цены по номерам запоминаем отдельно: по ним считается динамика
                     // в блоке «Номера и цены» (см. updateRoomTrends).
