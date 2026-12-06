@@ -198,6 +198,11 @@
     // даты и появлялось «Нет номеров» там, где цена только что была.
     var stripAnchor = {};
 
+    // Флаг «после выбора в календаре выбранный диапазон стоит первой карточкой»:
+    // владелец просил, чтобы после закрытия календаря шкала начиналась с его дат, а не
+    // с трёх соседних окон слева.
+    var stripFirst = {};
+
     function anchorOf(hotelId) {
         var anchor = stripAnchor[hotelId];
         if (anchor) { return anchor; }
@@ -1279,6 +1284,7 @@
     // прошедшие сутки партнёр не отдаёт, и запрос по ним уходил бы впустую, занимая место
     // в очереди цен. Если заезд сегодня — отрицательных окон нет вовсе.
     function firstWindowIndex(id) {
+        if (stripFirst[id]) { return 0; }
         var state = searchOf(id);
         var today = todayDate();
         var daysAhead = Math.round((anchorOf(id).getTime() - today.getTime()) / 86400000);
@@ -2202,6 +2208,7 @@
             globalSearch.nights = nights;
             // Диапазон выбран заново — якорь полосы переезжает на новый заезд.
             stripAnchor[id] = null;
+            stripFirst[id] = true;
             globalSearch.adults = Number(guestsValue) || 1;
 
             userWindow[id] = 0;
@@ -2363,6 +2370,7 @@
 
                     userWindow[id] = index;
                     windowIndex[id] = index;
+                    stripFirst[id] = false;
                     fallbackNote[id] = false;
                     fallbackDone[id] = false;
 
