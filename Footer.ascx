@@ -2307,37 +2307,11 @@
             (function (index) {
                 cardNode.addEventListener('click', function () {
                     if (index === activeWindow(id) && !fallbackNote[id]) { return; }
-
-                    // Клик по дате — это выбор окна на одну ночь, начиная с неё. Дальше всё
-                    // считается от нового заезда: и полоса дат, и номера. Даты общие, поэтому
-                    // следующая карточка откроется на этот же день.
-                    var current = searchOf(id);
-
-                    // Запоминаем, откуда ушли: кнопка «Прежние даты» вернёт обратно.
-                    prevStay[id] = {
-                        start: current.start,
-                        nights: current.nights,
-                        adults: current.adults
-                    };
-
-                    globalSearch.start = addDays(current.start, index);
-                    globalSearch.nights = 1;
-                    publishStay();
-
-                    userWindow[id] = 0;
-                    windowIndex[id] = 0;
-                    fallbackNote[id] = false;
-                    fallbackDone[id] = false;
-
-                    // Цены и номера зависят от дат — оба кэша сбрасываем и разрешаем новой
-                    // очереди цен стартовать сразу.
-                    roomsCache[id] = undefined;
-        roomsRetried[id] = false;
-                    priceCache[id] = undefined;
-            roomPriceCache[id] = undefined;
-                    priceQueue[id] = false;
-
-                    if (currentCard === card) { open(card); }
+                    // Тап по карточке меняет только выбранное ОКНО: даты поиска остаются
+                    // прежними, шкала не сдвигается — предыдущие даты никуда не деваются.
+                    // Окно — это смещение от даты поиска (см. windowDates), поэтому номера
+                    // и цены ниже считаются уже на эти сутки.
+                    switchWindow(card, id, index, false);
                 });
             })(i);
 
@@ -2423,9 +2397,9 @@
     // ---- Если на выбранные даты мест нет -----------------------------------
     // Тогда показываем номера на ближайшее окно, где места есть, и пишем об этом над
     // списком. Иначе блок номеров пропадал целиком, хотя рядом те же номера продаются.
-    function switchWindow(card, id, index) {
+    function switchWindow(card, id, index, isFallback) {
         windowIndex[id] = index;
-        fallbackNote[id] = true;
+        fallbackNote[id] = !!isFallback;
         roomsCache[id] = undefined;
         roomsRetried[id] = false;
 
@@ -2465,7 +2439,7 @@
         if (found < 0) { return; }
 
         fallbackDone[id] = true;
-        switchWindow(card, id, found);
+        switchWindow(card, id, found, true);
     }
 
     // Цены по окнам. Строго по одному запросу за раз, начиная с выбранного окна: шесть
