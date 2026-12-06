@@ -1150,6 +1150,17 @@
     // Окно полосы — это выбранная ДЛИТЕЛЬНОСТЬ проживания, сдвинутая на index дней.
     // Раньше окно всегда было в одну ночь, и при выборе 16→18 в поле «Даты и гости»
     // карточка «Ваши даты» показывала 16—17: цифры не сходились с полем.
+    // Первое окно полосы. Заглядываем на три окна назад, но НЕ раньше сегодняшнего дня:
+    // прошедшие сутки партнёр не отдаёт, и запрос по ним уходил бы впустую, занимая место
+    // в очереди цен. Если заезд сегодня — отрицательных окон нет вовсе.
+    function firstWindowIndex(id) {
+        var state = searchOf(id);
+        var today = todayDate();
+        var daysAhead = Math.round((state.start.getTime() - today.getTime()) / 86400000);
+
+        return Math.max(MIN_WINDOW, -daysAhead);
+    }
+
     function windowDates(index, hotelId) {
         var state = searchOf(hotelId);
         var start = addDays(state.start, index);
@@ -2168,7 +2179,7 @@
         var stripStart = searchOf(id).start;
         var nights = nightCountOf(id);
 
-        for (var i = MIN_WINDOW; i < RATE_WINDOWS; i++) {
+        for (var i = firstWindowIndex(id); i < RATE_WINDOWS; i++) {
             var isCurrent = (i === active);
             var isUser = (i === chosen);
             // is-user — отдельный класс для оформления: выбранные даты должны читаться
@@ -2323,7 +2334,7 @@
         var found = -1;
         for (var i = 0; i < candidates.length; i++) {
             var index = candidates[i];
-            if (index < MIN_WINDOW || index >= RATE_WINDOWS) { continue; }
+            if (index < firstWindowIndex(id) || index >= RATE_WINDOWS) { continue; }
 
             var price = cache[index];
             if (price && price !== 'loading' && price.value) { found = index; break; }
@@ -2380,7 +2391,7 @@
         var cache = priceCache[id] || (priceCache[id] = {});
         var days = dayPriceMap(id);
 
-        for (var i = MIN_WINDOW; i < RATE_WINDOWS; i++) {
+        for (var i = firstWindowIndex(id); i < RATE_WINDOWS; i++) {
             if (cache[i] !== undefined && cache[i] !== 'error') { continue; }
 
             // 1. Цена ЭТОГО окна уже спрашивалась раньше (те же даты и то же число ночей):
@@ -2423,7 +2434,7 @@
         var limit = Math.min(RATE_WINDOWS, (ratesAsked[id] || 0) + RATE_BATCH);
         ratesAsked[id] = limit;
 
-        for (var i = MIN_WINDOW; i < limit; i++) {
+        for (var i = firstWindowIndex(id); i < limit; i++) {
             // error — тоже «ещё не знаем»: окно, у которого запрос не удался, должно быть
             // переспрошено, иначе один таймаут навсегда писал «нет мест» на эти даты.
             if (cache[i] === undefined || cache[i] === 'error') { pending.push(i); }
