@@ -1584,6 +1584,48 @@
 
     // Цены для показанного месяца. Вызывается при каждом открытии календаря и при смене
     // месяца: раньше цены грузились только для того месяца, с которого календарь открыли,
+    // Обновление цен в УЖЕ нарисованной сетке: меняются только подписи цен, календарь не
+    // пересобирается. Раньше каждая порция ответов звала renderPicker целиком — до
+    // тридцати перерисовок за одно открытие. На телефоне сетка мигала, выбранная дата
+    // теряла подсветку, а палец попадал в клетку, которую в этот миг пересоздали.
+    function paintPickerPrices() {
+        if (!picker || !pickerMonth || !pickerCard) { return; }
+
+        var cache = dayPriceMap(hotelIdOf(pickerCard));
+        var cells = picker.querySelectorAll('.h24d-dp-day');
+
+        for (var i = 0; i < cells.length; i++) {
+            var cell = cells[i];
+            var date = cell.__date;
+            if (!date) { continue; }
+
+            var isPast = cell.classList.contains('is-past');
+            var node = cell.querySelector('.h24d-dp-price');
+            if (!node) { continue; }
+
+            var price = cache[dayKey(date)];
+            var text = '';
+            var soldOut = false;
+
+            if (isPast) {
+                text = '';
+            } else if (price === 'loading') {
+                text = '…';
+            } else if (price && price.value) {
+                text = Math.round(price.value) + ' ₽';
+            } else if (price === null) {
+                text = '—';
+                soldOut = true;
+            }
+
+            node.textContent = text;
+            node.className = 'h24d-dp-price' + (soldOut ? ' is-empty' : '');
+
+            // День без мест помечаем, но не блокируем: выехать в такой день можно.
+            if (!isPast) { cell.classList.toggle('is-sold', soldOut); }
+        }
+    }
+
     // и после листания сетка оставалась пустой.
     function loadPickerMonthPrices() {
         if (!pickerCard || !pickerMonth) { return; }
@@ -1595,7 +1637,7 @@
             if (!pickerMonth || pickerMonth.getMonth() !== month.getMonth() ||
                 pickerMonth.getFullYear() !== month.getFullYear()) { return; }
 
-            renderPicker();
+            paintPickerPrices();
         });
     }
 
@@ -1795,14 +1837,14 @@
             pickerStart = date;
             pickerEnd = null;
             pickerHover = null;
-            renderPicker();
+            paintRange();
             return;
         }
 
         if (!pickerStart) {
             pickerStart = date;
             pickerEnd = null;
-            renderPicker();
+            paintRange();
             return;
         }
 
@@ -1811,7 +1853,7 @@
             pickerStart = date;
             pickerEnd = null;
             pickerHover = null;
-            renderPicker();
+            paintRange();
             return;
         }
 
