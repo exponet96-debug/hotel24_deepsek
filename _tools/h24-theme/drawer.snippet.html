@@ -82,6 +82,21 @@
 
     // Даты, которые выбрал пользователь (для плашки «Ваши даты»), и признак того, что
     // номера показаны на другие даты, потому что на выбранные мест нет.
+    // Якорь полосы «Цены на соседние даты»: дата, которая стоит в её первой карточке.
+    // Нужен, чтобы номер окна всегда означал ОДНИ И ТЕ ЖЕ сутки. Раньше окно считалось
+    // от даты заезда, и тап по карточке сдвигал всю нумерацию — цены уезжали на соседние
+    // даты и появлялось «Нет номеров» там, где цена только что была.
+    var stripAnchor = {};
+
+    function anchorOf(hotelId) {
+        var anchor = stripAnchor[hotelId];
+        if (anchor) { return anchor; }
+
+        anchor = searchOf(hotelId).start;
+        stripAnchor[hotelId] = anchor;
+        return anchor;
+    }
+
     var userWindow = {};
     var fallbackNote = {};
     var fallbackDone = {};
@@ -1156,14 +1171,14 @@
     function firstWindowIndex(id) {
         var state = searchOf(id);
         var today = todayDate();
-        var daysAhead = Math.round((state.start.getTime() - today.getTime()) / 86400000);
+        var daysAhead = Math.round((anchorOf(id).getTime() - today.getTime()) / 86400000);
 
         return Math.max(MIN_WINDOW, -daysAhead);
     }
 
     function windowDates(index, hotelId) {
         var state = searchOf(hotelId);
-        var start = addDays(state.start, index);
+        var start = addDays(anchorOf(hotelId), index);
 
         return {
             checkin: isoFromDate(start),
@@ -2075,6 +2090,8 @@
             // Меняем общее состояние: следующие карточки откроются на эти же даты.
             globalSearch.start = from;
             globalSearch.nights = nights;
+            // Диапазон выбран заново — якорь полосы переезжает на новый заезд.
+            stripAnchor[id] = null;
             globalSearch.adults = Number(guestsValue) || 1;
 
             userWindow[id] = 0;
@@ -2154,7 +2171,8 @@
                 fallbackDone[id] = false;
                 roomsCache[id] = undefined;
         roomsRetried[id] = false;
-                priceCache[id] = undefined;
+                    // Цены окон не сбрасываем: с якорем номер окна означает те же сутки,
+                    // и уже показанные цены должны остаться на месте.
                 roomPriceCache[id] = undefined;
                 priceQueue[id] = false;
 
@@ -2176,7 +2194,7 @@
 
         var active = activeWindow(id);
         var chosen = userWindowOf(id);
-        var stripStart = searchOf(id).start;
+        var stripStart = anchorOf(id);
         var nights = nightCountOf(id);
 
         for (var i = firstWindowIndex(id); i < RATE_WINDOWS; i++) {
@@ -2233,15 +2251,16 @@
                     globalSearch.nights = 1;
                     publishStay();
 
-                    userWindow[id] = 0;
-                    windowIndex[id] = 0;
+                    userWindow[id] = index;
+                    windowIndex[id] = index;
                     fallbackNote[id] = false;
                     fallbackDone[id] = false;
 
                     // Цены и номера зависят от дат — кэши сбрасываем.
                     roomsCache[id] = undefined;
                     roomsRetried[id] = false;
-                    priceCache[id] = undefined;
+                    // Цены окон НЕ сбрасываем: окно теперь привязано к якорю полосы,
+                    // и номер окна означает те же сутки. Сброс заставлял ленту грузить всё заново.
                     roomPriceCache[id] = undefined;
                     priceQueue[id] = false;
 
@@ -2414,9 +2433,26 @@
     // смене дат не спрашивать заново те окна, которые уже известны (они часто совпадают).
     var windowPricesByDates = {};
 
+    // Цены окон хранятся по ДАТЕ заезда, а не по номеру окна. Номер окна — вещь
+    // производная: он считается от якоря полосы и меняется, как только заезд переехал.
+    // Дата же не меняется никогда, поэтому «Нет номеров» больше не может появиться на
+    // сутках, по которым цена уже известна.
+    function windowKeyOf(id, index) {
+        return isoFromDate(addDays(anchorOf(id), index));
+    }
+
+    function priceAt(id, index) {
+        var cache = priceCache[id];
+        return cache ? cache[windowKeyOf(id, index)] : undefined;
+    }
+
+    function setPriceAt(id, index, value) {
+        var cache = priceCache[id] || (priceCache[id] = {});
+        cache[windowKeyOf(id, index)] = value;
+    }
     function windowPriceKey(id, index) {
         var state = searchOf(id);
-        var start = addDays(state.start, index);
+        var start = addDays(anchorOf(id), index);
         return state.nights + "|" + isoFromDate(start);
     }
 
@@ -5319,3 +5355,4 @@
     }, false);
 })();
 </script>
+
