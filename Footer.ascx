@@ -2370,7 +2370,6 @@
 
                     userWindow[id] = index;
                     windowIndex[id] = index;
-                    stripFirst[id] = false;
                     fallbackNote[id] = false;
                     fallbackDone[id] = false;
 
