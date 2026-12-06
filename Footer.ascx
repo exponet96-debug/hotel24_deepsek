@@ -538,6 +538,18 @@
         return parts.join(' · ');
     }
 
+    // «для 2 гостей» — сколько человек принимает номер этого тарифа. Падеж считается:
+    // «для 1 гостя», но «для 2 гостей» и «для 21 гостя» (11–14 — исключение, там гостей).
+    function guestsForText(count) {
+        var number = Number(count) || 0;
+        if (number < 1) { return ''; }
+
+        var tail = number % 100;
+        var one = (number % 10 === 1) && (tail < 11 || tail > 14);
+
+        return 'для ' + number + ' ' + (one ? 'гостя' : 'гостей');
+    }
+
     // «Всего в номере: 2 основных места» — считаем по кроватям, отдельного поля нет.
     function roomCapacityText(room) {
         var places = Number(room && room.__places) || 0;
@@ -4050,7 +4062,17 @@
                 var mealName = (offer.meal_type && offer.meal_type.name) || '';
                 var refund = firstRefundText(offer.cancellation);
 
-                if (mealName || refund) {
+                // «Для скольких гостей» — это число гостей поиска, а не вместимость номера:
+                // цена у партнёра посчитана ровно на них. Вместимость в этой же карточке
+                // уже стоит отдельной строкой («Всего в номере: 2 основных места»), и если
+                // подписать тариф вместимостью, цифры начнут спорить: номер двухместный,
+                // а цена — за одного.
+                //
+                // Число гостей берём из состояния поиска; если его там нет (карточка открыта
+                // из ссылки без дат), падаем на вместимость номера из кроватей.
+                var guestsCount = Number(searchOf(hotelIdOf(card)).adults) || Number(room.__places) || 0;
+
+                if (mealName || refund || guestsCount > 0) {
                     var conditionsNode = make('div', 'h24d-rate-note');
 
                     if (mealName) {
@@ -4058,6 +4080,12 @@
                             (isMealIncluded(mealName) ? ' is-included' : ''));
                         mealNode.textContent = mealName;
                         conditionsNode.appendChild(mealNode);
+                    }
+
+                    if (guestsCount > 0) {
+                        var guestsNode = make('span', 'h24d-rate-guests');
+                        guestsNode.textContent = guestsForText(guestsCount);
+                        conditionsNode.appendChild(guestsNode);
                     }
 
                     if (refund) {
@@ -4075,7 +4103,9 @@
                     bookBtn.type = 'button';
                     bookBtn.textContent = 'Выбрать';
                     bookBtn.setAttribute('aria-label',
-                        'Выбрать тариф ' + (formatMoney(offer.price) || '') + (mealName ? ', ' + mealName : ''));
+                        'Выбрать тариф ' + (formatMoney(offer.price) || '') +
+                        (mealName ? ', ' + mealName : '') +
+                        (guestsCount > 0 ? ', ' + guestsForText(guestsCount) : ''));
 
                     (function (bookingUrl) {
                         bookBtn.addEventListener('click', function () {
