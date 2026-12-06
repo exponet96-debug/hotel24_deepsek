@@ -2215,12 +2215,59 @@
                     // прежними, шкала не сдвигается — предыдущие даты никуда не деваются.
                     // Окно — это смещение от даты поиска (см. windowDates), поэтому номера
                     // и цены ниже считаются уже на эти сутки.
-                    switchWindow(card, id, index, false);
+                    // Тап по карточке ПЕРЕНОСИТ заезд на эту дату: она становится «Вашими
+                    // датами», номера считаются на неё, поле дат показывает её же.
+                    // Шкала при этом не «съезжает» в пустоту: полоса начинается на три окна
+                    // раньше заезда (см. firstWindowIndex), поэтому предыдущие даты остаются
+                    // слева — ровно так, как на макете владельца.
+                    var current = searchOf(id);
+
+                    // Запоминаем, откуда ушли: кнопка «Прежние даты» вернёт обратно.
+                    prevStay[id] = {
+                        start: current.start,
+                        nights: current.nights,
+                        adults: current.adults
+                    };
+
+                    globalSearch.start = addDays(current.start, index);
+                    globalSearch.nights = 1;
+                    publishStay();
+
+                    userWindow[id] = 0;
+                    windowIndex[id] = 0;
+                    fallbackNote[id] = false;
+                    fallbackDone[id] = false;
+
+                    // Цены и номера зависят от дат — кэши сбрасываем.
+                    roomsCache[id] = undefined;
+                    roomsRetried[id] = false;
+                    priceCache[id] = undefined;
+                    roomPriceCache[id] = undefined;
+                    priceQueue[id] = false;
+
+                    if (currentCard === card) { open(card); }
                 });
             })(i);
 
             strip.appendChild(cardNode);
         }
+
+
+        // После тапа панель пересобирается, и полоса отматывалась в начало: выбранная
+        // карточка уезжала вправо, и это читалось как «блок сместился». Возвращаем её
+        // в кадр — после того как раскладка посчитана (два кадра), и только если узел
+        // действительно в документе: на первом кадре размеров ещё нет, и scrollLeft = 0.
+        var activeCardNode = strip.querySelector('.h24d-rate-card.is-current');
+        var keepInView = function () {
+            if (!activeCardNode || !scroller.isConnected || !activeCardNode.isConnected) { return; }
+            if (!scroller.clientWidth) { window.requestAnimationFrame(keepInView); return; }
+
+            var target = activeCardNode.offsetLeft - (scroller.clientWidth - activeCardNode.offsetWidth) / 2;
+            var maxLeft = scroller.scrollWidth - scroller.clientWidth;
+            scroller.scrollLeft = Math.min(Math.max(0, target), Math.max(0, maxLeft));
+        };
+
+        window.requestAnimationFrame(function () { window.requestAnimationFrame(keepInView); });
 
         // Затемнение по краям и стрелки: полоса прокручивается, и без них непонятно,
         // что за краем есть ещё даты. Крайние тени и стрелки гаснут у краёв списка.
