@@ -3834,9 +3834,15 @@
         heading.textContent = 'Номера и цены';
         block.appendChild(heading);
 
-        // Подпись считаем от выбранных дат и гостей, а не «1 взрослого, 1 ночь»: после
-        // выбора нового диапазона старая подпись врала.
-        var state = searchOf(hotelIdOf(card));
+        // Подпись считаем от ВЫБРАННЫХ гостей, но от тех суток, на которые номера реально
+        // показаны: после подбора соседней даты (tryFallback) блок открывался заново, а
+        // подпись оставалась на прежних сутках — рядом стояло «показываем номера на
+        // 7 — 8 дек» и тут же «6 декабря — 7 декабря». Теперь обе строки говорят одно и
+        // то же: окно берётся активное, гости — из поиска.
+        var roomsHotelId = hotelIdOf(card);
+        var state = searchOf(roomsHotelId);
+        var roomsDates = windowDates(activeWindow(roomsHotelId), roomsHotelId);
+        var roomsStart = parseIsoDay(roomsDates.checkin) || state.start;
         var guestsText = state.adults + ' ' + (state.adults === 1 ? 'взрослого' : 'взрослых');
         var nightsText = state.nights + ' ' +
             (state.nights === 1 ? 'ночь' : (state.nights < 5 ? 'ночи' : 'ночей'));
@@ -3845,7 +3851,7 @@
         note.textContent = available.length + ' ' +
             (available.length === 1 ? 'номер' : (available.length < 5 ? 'номера' : 'номеров')) +
             ' на ' + guestsText + ', ' + nightsText +
-            ' · ' + formatDayMonth(state.start) + ' — ' + formatDayMonth(addDays(state.start, state.nights));
+            ' · ' + formatDayMonth(roomsStart) + ' — ' + formatDayMonth(addDays(roomsStart, state.nights));
         block.appendChild(note);
 
         for (var r = 0; r < available.length; r++) {
@@ -4116,10 +4122,9 @@
                 // потом показываем «нет мест» — иначе карточка уверенно сообщает
                 // неправду, хотя в календаре и в полосе цен места есть.
                 var gotRooms = (data && data.rooms) ? data.rooms : [];
-                if (!gotRooms.length && (!data || data.complete !== false) && !roomsRetried[id]) {
+                if (!gotRooms.length && !roomsRetried[id]) {
                     roomsRetried[id] = true;
                     roomsCache[id] = undefined;
-        roomsRetried[id] = false;
                     window.setTimeout(function () { loadOffer(card); }, 2500);
                     return;
                 }
