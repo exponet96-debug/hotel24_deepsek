@@ -203,6 +203,10 @@
     // с трёх соседних окон слева.
     var stripFirst = {};
 
+    // Горизонтальная прокрутка полосы: панель пересобирается на каждый тап, и без
+    // запоминания полоса отматывалась в начало — карточки «сдвигались».
+    var stripScroll = {};
+
     function anchorOf(hotelId) {
         var anchor = stripAnchor[hotelId];
         if (anchor) { return anchor; }
@@ -2390,20 +2394,17 @@
 
 
         // После тапа панель пересобирается, и полоса отматывалась в начало: выбранная
-        // карточка уезжала вправо, и это читалось как «блок сместился». Возвращаем её
-        // в кадр — после того как раскладка посчитана (два кадра), и только если узел
-        // действительно в документе: на первом кадре размеров ещё нет, и scrollLeft = 0.
-        var activeCardNode = strip.querySelector('.h24d-rate-card.is-current');
-        var keepInView = function () {
-            if (!activeCardNode || !scroller.isConnected || !activeCardNode.isConnected) { return; }
-            if (!scroller.clientWidth) { window.requestAnimationFrame(keepInView); return; }
+        // Полоса возвращается на то место, где её оставил человек: панель пересобирается
+        // на каждый тап и на каждую порцию цен, и без этого прокрутка сбрасывалась в
+        // начало — карточки «сдвигались» именно из-за этого.
+        strip.addEventListener('scroll', function () {
+            stripScroll[id] = strip.scrollLeft;
+        }, { passive: true });
 
-            var target = activeCardNode.offsetLeft - (scroller.clientWidth - activeCardNode.offsetWidth) / 2;
-            var maxLeft = scroller.scrollWidth - scroller.clientWidth;
-            scroller.scrollLeft = Math.min(Math.max(0, target), Math.max(0, maxLeft));
-        };
-
-        window.requestAnimationFrame(function () { window.requestAnimationFrame(keepInView); });
+        window.requestAnimationFrame(function () {
+            if (!strip.isConnected) { return; }
+            strip.scrollLeft = stripScroll[id] || 0;
+        });
 
         // Затемнение по краям и стрелки: полоса прокручивается, и без них непонятно,
         // что за краем есть ещё даты. Крайние тени и стрелки гаснут у краёв списка.
