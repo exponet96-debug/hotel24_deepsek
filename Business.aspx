@@ -282,7 +282,53 @@
             </div>
         </div>
 
-        <%= RenderBreadcrumbs() %>
+        <%-- Виджет Яндекс.Путешествий: топ гостиниц города по дешёвым ценам, партнёрская
+         метка наша (affiliateClid 2767478). geoId у каждого города свой — его даёт
+         CityGeoId (см. Business.aspx.vb); номера нет — блока нет вовсе.
+         Скрипт грузится асинхронно и сам сообщает о готовности событием
+         YaTravelAffiliateLoaded, поэтому порядок вставки не важен. --%>
+    <% If CityGeoId() <> "" Then %>
+    <section class="trip-widget-section" style="margin: 2rem 0 0;">
+        <h2 style="font-size: 1.25rem; margin-bottom: .75rem;">Гостиницы <%= H(ResolvedCityNamePred) %> по дешёвым ценам</h2>
+        <div id="travelWidget"></div>
+    </section>
+    <script async src="https://aflt.travel.yandex.ru/widgets/api.js" type="text/javascript"></script>
+    <script type="text/javascript">
+        (function (w) {
+            function start() {
+                w.removeEventListener('YaTravelAffiliateLoaded', start);
+                w.YaTravelAffiliate.createWidget({
+                    "type": "topHotels",
+                    "containerId": "travelWidget",
+                    "widgetParams": {
+                        "geoId": <%= CityGeoId() %>,
+                        "sorting": "cheap",
+                        "affiliateClid": "2767478",
+                        "erid": "MvGzQC9JbZnS6fV7E3QFcH6P"
+                    },
+                    "urlParams": {
+                        "origin": "https://travel.yandex.ru/",
+                        "partner": "distribution",
+                        "params": {
+                            "affiliate_clid": "2767478",
+                            "affiliate_vid": "top",
+                            "service": "topHotels",
+                            "utm_source": "distribution",
+                            "utm_medium": "cpa"
+                        }
+                    },
+                    "theme": "light"
+                });
+            }
+
+            w.YaTravelAffiliate
+                ? start()
+                : w.addEventListener('YaTravelAffiliateLoaded', start);
+        })(window);
+    </script>
+    <% End If %>
+
+    <%= RenderBreadcrumbs() %>
     </div>
 
     <uc:Footer runat="server" id="SiteFooterControl" />
@@ -330,51 +376,6 @@
                 window.addEventListener('load', scheduleMapScript);
             }
         })();
-    </script>
-    <% End If %>
-    <%-- Виджет Яндекс.Путешествий: топ гостиниц города по дешёвым ценам, партнёрская
-         метка наша (affiliateClid 2767478). geoId у каждого города свой — его даёт
-         CityGeoId (см. Business.aspx.vb); номера нет — блока нет вовсе.
-         Скрипт грузится асинхронно и сам сообщает о готовности событием
-         YaTravelAffiliateLoaded, поэтому порядок вставки не важен. --%>
-    <% If CityGeoId() <> "" Then %>
-    <section class="trip-widget-section" style="margin: 2rem 0 0;">
-        <h2 style="font-size: 1.25rem; margin-bottom: .75rem;">Гостиницы <%= H(ResolvedCityNamePred) %> по дешёвым ценам</h2>
-        <div id="travelWidget"></div>
-    </section>
-    <script async src="https://aflt.travel.yandex.ru/widgets/api.js" type="text/javascript"></script>
-    <script type="text/javascript">
-        (function (w) {
-            function start() {
-                w.removeEventListener('YaTravelAffiliateLoaded', start);
-                w.YaTravelAffiliate.createWidget({
-                    "type": "topHotels",
-                    "containerId": "travelWidget",
-                    "widgetParams": {
-                        "geoId": <%= CityGeoId() %>,
-                        "sorting": "cheap",
-                        "affiliateClid": "2767478",
-                        "erid": "MvGzQC9JbZnS6fV7E3QFcH6P"
-                    },
-                    "urlParams": {
-                        "origin": "https://travel.yandex.ru/",
-                        "partner": "distribution",
-                        "params": {
-                            "affiliate_clid": "2767478",
-                            "affiliate_vid": "top",
-                            "service": "topHotels",
-                            "utm_source": "distribution",
-                            "utm_medium": "cpa"
-                        }
-                    },
-                    "theme": "light"
-                });
-            }
-
-            w.YaTravelAffiliate
-                ? start()
-                : w.addEventListener('YaTravelAffiliateLoaded', start);
-        })(window);
     </script>
     <% End If %>
     <script src="/wishlist.js?v=<%= HotelsFormat.AssetVersion("~/wishlist.js") %>"></script>
