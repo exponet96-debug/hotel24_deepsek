@@ -120,6 +120,16 @@ Namespace HotelsApp
             Dim docs As Integer = 0
             Dim pages As Integer = Math.Max(1, maxPages)
 
+            ' По умолчанию .NET держит не больше двух соединений на хост, а страница
+            ' запускает четыре проверки параллельно: без этого две из них стояли бы в
+            ' очереди за соединением.
+            Try
+                Dim servicePoint As ServicePoint = ServicePointManager.FindServicePoint(New Uri(Endpoint))
+                servicePoint.ConnectionLimit = Math.Max(8, servicePoint.ConnectionLimit)
+            Catch ex As Exception
+                ' Не удалось поднять лимит — работаем как есть, это не повод падать.
+            End Try
+
             For page As Integer = 0 To pages - 1
                 If page > 0 Then
                     ' Пауза между страницами одного запроса: у Яндекса есть лимит на частоту,
@@ -253,6 +263,13 @@ Namespace HotelsApp
             request.Timeout = TimeoutMs
             request.ReadWriteTimeout = TimeoutMs
             request.KeepAlive = False
+
+            ' Не ждём «100 Continue»: на маленьком теле это только лишний круг задержки.
+            Try
+                request.ServicePoint.Expect100Continue = False
+            Catch ex As Exception
+                ' Свойство может быть недоступно — не критично.
+            End Try
 
             Try
                 request.Headers("Authorization") = "Api-Key " & key
