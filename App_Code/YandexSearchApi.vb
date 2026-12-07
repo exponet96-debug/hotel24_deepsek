@@ -345,10 +345,14 @@ Namespace HotelsApp
         ''' Проверяемый адрес: хост без www и, если он был, путь. Совпадением считается
         ''' тот же хост, его поддомен (m., www.) и — когда путь задан — URL, содержащий
         ''' этот путь.
+        '''
+        ''' Имена свойств с суффиксом Name/Prefix, а не Host/Path: VB не различает регистр,
+        ''' и локальная переменная host внутри Matches перекрыла бы свойство Host — сравнение
+        ''' пошло бы само с собой, и совпадал бы любой сайт.
         ''' </summary>
         Private Class TargetAddress
-            Public Property Host As String = ""
-            Public Property Path As String = ""
+            Public Property HostName As String = ""
+            Public Property PathPrefix As String = ""
 
             Public Shared Function Parse(raw As String) As TargetAddress
                 If String.IsNullOrEmpty(raw) Then
@@ -382,8 +386,8 @@ Namespace HotelsApp
                 End If
 
                 Dim target As New TargetAddress()
-                target.Host = host
-                target.Path = path.TrimEnd("/"c)
+                target.HostName = host
+                target.PathPrefix = path.TrimEnd("/"c)
                 Return target
             End Function
 
@@ -394,7 +398,7 @@ Namespace HotelsApp
 
                 Dim lower As String = url.ToLowerInvariant()
 
-                If Path.Length > 0 AndAlso Not lower.Contains(Path) Then
+                If PathPrefix.Length > 0 AndAlso Not lower.Contains(PathPrefix) Then
                     Return False
                 End If
 
@@ -404,10 +408,10 @@ Namespace HotelsApp
                     Return False
                 End If
 
-                Dim host As String = uri.Host.ToLowerInvariant()
+                Dim docHost As String = uri.Host.ToLowerInvariant()
 
-                Return String.Equals(host, Host, StringComparison.OrdinalIgnoreCase) OrElse
-                       host.EndsWith("." & Host, StringComparison.OrdinalIgnoreCase)
+                Return String.Equals(docHost, HostName, StringComparison.OrdinalIgnoreCase) OrElse
+                       docHost.EndsWith("." & HostName, StringComparison.OrdinalIgnoreCase)
             End Function
         End Class
     End Class
