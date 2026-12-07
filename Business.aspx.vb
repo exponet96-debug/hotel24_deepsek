@@ -1,5 +1,6 @@
 Imports System
 Imports System.Collections.Generic
+Imports System.Configuration
 Imports System.Globalization
 Imports System.Web.Script.Serialization
 Imports HotelsApp
@@ -523,5 +524,31 @@ Public Class BusinessPage
 
     Protected Function H(value As Object) As String
         Return HotelsFormat.H(value)
+    End Function
+    ''' <summary>
+    ''' geoId города для виджета Яндекс.Путешествий (блок «Топ гостиниц»).
+    '''
+    ''' Яндекс нумерует города по-своему: Москва — 213, Казань — 43. Номер берём у партнёра
+    ''' (ResolveGeoIdCached ищет его по названию и держит в кэше час), а не хардкодим:
+    ''' городов в справочнике тысячи, и таблицу соответствий пришлось бы поддерживать руками.
+    '''
+    ''' Пустая строка — номера нет: тогда виджет на страницу не ставим вовсе. Пустой блок
+    ''' «Топ гостиниц» без городов хуже, чем его отсутствие.
+    ''' </summary>
+    Protected Function CityGeoId() As String
+        Dim token As String = ConfigurationManager.AppSettings("YandexTravelOAuthToken")
+
+        If String.IsNullOrEmpty(token) OrElse String.IsNullOrEmpty(ResolvedCityName) Then
+            Return ""
+        End If
+
+        Dim affiliateClid As String = ConfigurationManager.AppSettings("YandexTravelAffiliateClid")
+        Dim geoId As Integer? = YandexTravelClient.ResolveGeoIdCached(ResolvedCityName, token, affiliateClid)
+
+        If Not geoId.HasValue Then
+            Return ""
+        End If
+
+        Return geoId.Value.ToString(CultureInfo.InvariantCulture)
     End Function
 End Class
