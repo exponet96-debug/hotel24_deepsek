@@ -2297,7 +2297,11 @@
         strip.addEventListener('scroll', function () {
             stripScroll[id] = strip.scrollLeft;
             // Долистал вправо — просим ещё партию окон (loadPrices увеличит лимит).
-            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 240) { loadPrices(card); }
+            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 240) {
+                // Долистали до края — просим ещё столько же, сколько видно.
+                ratesAsked[id] = Math.min(RATE_WINDOWS, (ratesAsked[id] || 0) + visibleWindowCount(card));
+                loadPrices(card);
+            }
         }, { passive: true });
 
         window.requestAnimationFrame(function () {
@@ -2518,6 +2522,19 @@
         }
     }
 
+    // Сколько карточек полосы видно прямо сейчас. По их числу и спрашиваем цены: нет
+    // смысла тянуть шесть окон, если на экране помещается два с половиной.
+    function visibleWindowCount(card) {
+        var strip = panel && panel.querySelector('.h24d-rates-strip');
+        if (!strip || !strip.clientWidth) { return RATE_BATCH; }
+
+        var sample = strip.querySelector('.h24d-rate-card');
+        var cardWidth = sample ? (sample.offsetWidth + 8) : 150;
+        var fit = Math.ceil(strip.clientWidth / cardWidth) + 1;
+
+        return Math.max(2, Math.min(RATE_BATCH, fit));
+    }
+
     function loadPrices(card) {
         var id = hotelIdOf(card);
         if (!id) { return; }
@@ -2541,7 +2558,9 @@
         // За один заход просим не больше партии: шесть окон сразу, дальше по четыре —
         // когда человек долистал полосу. Все четырнадцать сразу означали бы четырнадцать
         // запросов к партнёру на каждое открытие карточки.
-        var limit = Math.min(RATE_WINDOWS, (ratesAsked[id] || 0) + RATE_BATCH);
+        // Сколько окон спрашивать: ровно столько, сколько видно в полосе, плюс одно
+        // в запас. На телефоне это две-три карточки, на компьютере — шесть-семь.
+        var limit = Math.min(RATE_WINDOWS, Math.max(visibleWindowCount(card), ratesAsked[id] || 0));
         ratesAsked[id] = limit;
 
         for (var i = firstWindowIndex(id); i < limit; i++) {
