@@ -6,6 +6,7 @@ Imports System.Data.SqlClient
 Imports System.Globalization
 Imports System.Linq
 Imports System.Text
+Imports System.Threading.Tasks
 Imports System.Web
 Imports HotelsApp
 
@@ -701,7 +702,13 @@ Public Class StatPage
 
     Protected PositionUrl As String = ""
     Protected PositionRegion As Integer = 213
-    Protected PositionPages As Integer = 3
+
+    ''' <summary>
+    ''' Страниц на запрос по умолчанию — одна: у большинства запросов сайт либо в первой
+    ''' десятке, либо не нужен глубже. Проверка идёт параллельно, но каждая лишняя страница
+    ''' — это ещё один платный запрос на каждый запрос списка.
+    ''' </summary>
+    Protected PositionPages As Integer = 1
 
     ''' <summary>True — процедуру уже спросили (пусть даже она ответила ошибкой).</summary>
     Protected PositionChecked As Boolean = False
@@ -730,13 +737,14 @@ Public Class StatPage
     ''' Проверка списка запросов по кнопке.
     '''
     ''' Список приходит полем «queries» (POST, по одному запросу в строке), URL, регион и
-    ''' число страниц — общие для всех строк. По каждому запросу вызывается та же процедура
-    ''' dbo.usp_GetYandexPosition, что и раньше: HTTP, base64 и разбор XML живут в ней,
-    ''' страница только передаёт параметры и показывает таблицу.
+    ''' число страниц — общие для всех строк. Каждый запрос проверяет YandexSearchApi
+    ''' (App_Code/YandexSearchApi.vb): один HTTPS-запрос к Search API и разбор ответа на
+    ''' .NET. Раньше здесь вызывалась процедура dbo.usp_GetYandexPosition, но её путь через
+    ''' Ole Automation на списке оказывался слишком медленным — на каждый запрос sp_OACreate,
+    ''' ADODB.Stream и обратный разбор base64. Процедура осталась для вызовов из SQL.
     '''
-    ''' Ошибка по одному запросу не валит остальные: она пишется в его строку, проверка
-    ''' идёт дальше. Общая ошибка (нет ключей, не открылась база) показывается одна на
-    ''' страницу.
+    ''' Запросы идут параллельно, по четыре одновременно: ошибка по одному не валит
+    ''' остальные, она пишется в его строку. Общая ошибка (нет ключей) — одна на страницу.
     '''
     ''' Ключи лежат в зашифрованной секции appSettings, в адрес и в разметку не попадают.
     ''' Каждый запрос — платный вызов Search API, поэтому проверка идёт только по кнопке.
@@ -797,81 +805,49 @@ Public Class StatPage
             Return
         End If
 
-        Dim folderId As String = SettingText(PositionFolderSetting)
-        Dim apiKey As String = SettingText(PositionApiKeySetting)
+        If Not YandexSearchApi.IsConfigured() Then
+            If YandexSearchApi.FolderId().Length = 0 Then
+                PositionConfigMissing.Add(YandexSearchApi.FolderSettingName)
+            End If
 
-        If folderId.Length = 0 Then PositionConfigMissing.Add(PositionFolderSetting)
-        If apiKey.Length = 0 Then PositionConfigMissing.Add(PositionApiKeySetting)
+            If YandexSearchApi.ApiKey().Length = 0 Then
+                PositionConfigMissing.Add(YandexSearchApi.ApiKeySettingName)
+            End If
 
-        If PositionConfigMissing.Count > 0 Then
             Return
         End If
 
-        Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings(HotelsDb.ConnectionStringName)
+        ' Список идёт параллельно: каждая проверка — отдельный HTTPS-запрос к Яндексу, и
+        ' ждать их по очереди незачем. Четыре потока — компромисс между скоростью и лимитом
+        ' на частоту запросов; каждая проверка при этом ещё и страницы запрашивает подряд.
+        Server.ScriptTimeout = 600
 
-        If settings Is Nothing Then
-            PositionError = "В web.config не найдена строка подключения с именем " & HotelsDb.ConnectionStringName & "."
-            Return
-        End If
+        Dim results(PositionQueries.Count - 1) As PositionRow
+        Dim options As New ParallelOptions()
+        options.MaxDegreeOfParallelism = 4
 
-        ' Список идёт последовательно: 50 запросов по 3 страницы — это минуты. Ставим свой
-        ' потолок запроса, иначе IIS оборвёт соединение на середине списка.
-        Server.ScriptTimeout = 900
+        Parallel.For(0, PositionQueries.Count, options,
+            Sub(index As Integer)
+                Dim one As String = PositionQueries(index)
+                Dim row As New PositionRow With {.Query = one}
 
-        Try
-            Using connection As New SqlConnection(settings.ConnectionString)
-                connection.Open()
+                Try
+                    Dim found As YandexSearchApi.PositionResult =
+                        YandexSearchApi.CheckPosition(one, PositionUrl, PositionRegion, PositionPages)
 
-                Using command As New SqlCommand("dbo.usp_GetYandexPosition", connection)
-                    command.CommandType = CommandType.StoredProcedure
-                    command.CommandTimeout = 240
+                    row.Position = found.Position
+                    row.FoundUrl = found.FoundUrl
+                    row.PagesChecked = found.PagesChecked
+                    row.DocsChecked = found.DocsChecked
+                    row.ErrorText = found.ErrorText
+                Catch ex As Exception
+                    row.ErrorText = ex.Message
+                End Try
 
-                    command.Parameters.Add("@FolderId", SqlDbType.NVarChar, 100).Value = folderId
-                    command.Parameters.Add("@ApiKey", SqlDbType.NVarChar, 200).Value = apiKey
+                results(index) = row
+            End Sub)
 
-                    Dim queryParameter As SqlParameter = command.Parameters.Add("@Query", SqlDbType.NVarChar, 400)
-
-                    command.Parameters.Add("@TargetUrl", SqlDbType.NVarChar, 500).Value = PositionUrl
-                    command.Parameters.Add("@RegionId", SqlDbType.Int).Value = PositionRegion
-                    command.Parameters.Add("@MaxPages", SqlDbType.Int).Value = PositionPages
-                    command.Parameters.Add("@Debug", SqlDbType.Bit).Value = False
-
-                    For Each one As String In PositionQueries
-                        Dim row As New PositionRow With {.Query = one}
-
-                        Try
-                            queryParameter.Value = one
-
-                            Using reader As SqlDataReader = command.ExecuteReader()
-                                If reader.Read() Then
-                                    row.Position = reader.GetInt32(reader.GetOrdinal("Position"))
-                                    row.PagesChecked = reader.GetInt32(reader.GetOrdinal("PagesChecked"))
-                                    row.DocsChecked = reader.GetInt32(reader.GetOrdinal("DocsChecked"))
-
-                                    Dim urlOrdinal As Integer = reader.GetOrdinal("FoundUrl")
-
-                                    If Not reader.IsDBNull(urlOrdinal) Then
-                                        row.FoundUrl = reader.GetString(urlOrdinal)
-                                    End If
-                                End If
-                            End Using
-                        Catch ex As SqlException
-                            row.ErrorText = PositionHint(ex)
-                        Catch ex As Exception
-                            row.ErrorText = ex.Message
-                        End Try
-
-                        PositionRows.Add(row)
-                    Next
-                End Using
-            End Using
-
-            PositionChecked = True
-        Catch ex As SqlException
-            PositionError = PositionHint(ex)
-        Catch ex As Exception
-            PositionError = ex.Message
-        End Try
+        PositionRows.AddRange(results)
 
         For Each resultRow As PositionRow In PositionRows
             If resultRow.ErrorText <> "" Then
@@ -882,46 +858,9 @@ Public Class StatPage
                 PositionNotFoundCount += 1
             End If
         Next
+
+        PositionChecked = True
     End Sub
-
-    ''' <summary>
-    ''' Текст ошибки процедуры плюс подсказка, если причина узнаваема: не установлена
-    ''' процедура, выключен Ole Automation, не тот ключ или каталог.
-    ''' </summary>
-    Private Function PositionHint(ex As SqlException) As String
-        Dim text As String = ex.Message
-
-        If ex.Number = 2812 Then
-            Return text & " Процедура не установлена: выполните usp_GetYandexPosition.sql в этой базе."
-        End If
-
-        If text.IndexOf("Ole Automation", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-           text.IndexOf("sp_OA", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-           text.IndexOf("ADODB", StringComparison.OrdinalIgnoreCase) >= 0 Then
-            Return text & " Похоже, выключены Ole Automation Procedures или у логина нет прав на sp_OA*" &
-                          " (блок «После установки» в usp_GetYandexPosition.sql)."
-        End If
-
-        If text.IndexOf("HTTP 401", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
-           text.IndexOf("HTTP 403", StringComparison.OrdinalIgnoreCase) >= 0 Then
-            Return text & " Проверьте API-ключ, folderId и роль сервисного аккаунта на Search API."
-        End If
-
-        Return text
-    End Function
-
-    ''' <summary>Значение appSettings без управляющих символов. "" — ключа нет.</summary>
-    Private Function SettingText(name As String) As String
-        Dim raw As String = ConfigurationManager.AppSettings(name)
-
-        If String.IsNullOrEmpty(raw) Then
-            Return ""
-        End If
-
-        ' Ключ в web.config нередко оказывается с переносом строки, а управляющие символы
-        ' в заголовок Authorization не пропускает сам HTTP-клиент.
-        Return New String(raw.Where(Function(c) Not Char.IsControl(c)).ToArray()).Trim()
-    End Function
 
     ' =====================================================================
     '  Раздел «Вебмастер» (?view=webmaster): что Яндекс знает про наши карты сайта
