@@ -671,13 +671,34 @@ Public Class StatPage
     Private Const PositionApiKeySetting As String = "YandexSearchApiKey"
 
     ''' <summary>
-    ''' Сколько страниц выдачи разрешаем просить за один раз. Каждая страница — отдельный
-    ''' платный запрос; десять страниц (сто документов) — уже предел разумного ожидания
-    ''' у экрана, потому и потолок.
+    ''' Сколько страниц выдачи разрешаем просить по одному запросу. Каждая страница —
+    ''' отдельный платный запрос; десять страниц (сто документов) — предел разумного
+    ''' ожидания у экрана.
     ''' </summary>
     Private Const PositionMaxPages As Integer = 10
 
-    Protected PositionQuery As String = ""
+    ''' <summary>
+    ''' Сколько запросов разрешаем проверить за один раз. Список идёт последовательно,
+    ''' и каждый запрос — это ещё PositionPages запросов к API: сотня строк превратилась
+    ''' бы в много минут ожидания и лишний счёт за Search API.
+    ''' </summary>
+    Private Const PositionMaxQueries As Integer = 50
+
+    ''' <summary>Длина запроса ограничена параметром процедуры (@Query NVARCHAR(400)).</summary>
+    Private Const PositionMaxQueryLength As Integer = 400
+
+    ''' <summary>Что было в поле «Запросы»: показывается обратно после проверки.</summary>
+    Protected PositionRawQueries As String = ""
+
+    ''' <summary>Список запросов после разбора: без пустых строк и повторов.</summary>
+    Protected PositionQueries As New List(Of String)
+
+    ''' <summary>Результат по каждому запросу — в порядке ввода.</summary>
+    Protected PositionRows As New List(Of PositionRow)
+
+    ''' <summary>Сколько строк пропущено: длиннее 400 символов или сверх лимита.</summary>
+    Protected PositionSkippedQueries As Integer = 0
+
     Protected PositionUrl As String = ""
     Protected PositionRegion As Integer = 213
     Protected PositionPages As Integer = 3
@@ -685,10 +706,9 @@ Public Class StatPage
     ''' <summary>True — процедуру уже спросили (пусть даже она ответила ошибкой).</summary>
     Protected PositionChecked As Boolean = False
 
-    Protected PositionNumber As Integer = 0
-    Protected PositionFoundUrl As String = ""
-    Protected PositionPagesChecked As Integer = 0
-    Protected PositionDocsChecked As Integer = 0
+    Protected PositionFoundCount As Integer = 0
+    Protected PositionNotFoundCount As Integer = 0
+    Protected PositionErrorCount As Integer = 0
 
     ''' <summary>Текст ошибки, если проверить не удалось. "" — ошибки нет.</summary>
     Protected PositionError As String = ""
@@ -696,36 +716,84 @@ Public Class StatPage
     ''' <summary>Каких ключей appSettings не хватает. Пусто — всё на месте.</summary>
     Protected PositionConfigMissing As New List(Of String)
 
+    ''' <summary>Одна строка результата: запрос и что по нему ответила процедура.</summary>
+    Protected Class PositionRow
+        Public Property Query As String = ""
+        Public Property Position As Integer = 0
+        Public Property FoundUrl As String = ""
+        Public Property PagesChecked As Integer = 0
+        Public Property DocsChecked As Integer = 0
+        Public Property ErrorText As String = ""
+    End Class
+
     ''' <summary>
-    ''' Проверка позиции по кнопке.
+    ''' Проверка списка запросов по кнопке.
     '''
-    ''' Здесь нет ни HTTP, ни разбора base64: всё это делает процедура
-    ''' dbo.usp_GetYandexPosition (файл usp_GetYandexPosition.sql). Страница только
-    ''' передаёт параметры и показывает ответ — так правила Яндекса, ключ и Ole Automation
-    ''' описаны в одном месте, а не в двух.
+    ''' Список приходит полем «queries» (POST, по одному запросу в строке), URL, регион и
+    ''' число страниц — общие для всех строк. По каждому запросу вызывается та же процедура
+    ''' dbo.usp_GetYandexPosition, что и раньше: HTTP, base64 и разбор XML живут в ней,
+    ''' страница только передаёт параметры и показывает таблицу.
     '''
-    ''' Ключи лежат в зашифрованной секции appSettings (web.config), в адрес страницы и в
-    ''' разметку они не попадают. Запрос к Search API платный, поэтому проверка идёт только
-    ''' по нажатию кнопки, а не при каждом открытии страницы.
+    ''' Ошибка по одному запросу не валит остальные: она пишется в его строку, проверка
+    ''' идёт дальше. Общая ошибка (нет ключей, не открылась база) показывается одна на
+    ''' страницу.
+    '''
+    ''' Ключи лежат в зашифрованной секции appSettings, в адрес и в разметку не попадают.
+    ''' Каждый запрос — платный вызов Search API, поэтому проверка идёт только по кнопке.
     ''' </summary>
     Private Sub LoadPosition()
-        PositionQuery = Q("q").Trim()
-        PositionUrl = Q("url").Trim()
+        PositionRawQueries = F("queries").Trim()
+        PositionUrl = F("url").Trim()
 
         Dim region As Integer
 
-        If Integer.TryParse(Q("region"), NumberStyles.Integer, CultureInfo.InvariantCulture, region) AndAlso region > 0 Then
+        If Integer.TryParse(F("region"), NumberStyles.Integer, CultureInfo.InvariantCulture, region) AndAlso region > 0 Then
             PositionRegion = region
         End If
 
         Dim pages As Integer
 
-        If Integer.TryParse(Q("pages"), NumberStyles.Integer, CultureInfo.InvariantCulture, pages) AndAlso pages > 0 Then
+        If Integer.TryParse(F("pages"), NumberStyles.Integer, CultureInfo.InvariantCulture, pages) AndAlso pages > 0 Then
             PositionPages = Math.Min(pages, PositionMaxPages)
         End If
 
-        ' Заполнено только одно поле — проверять нечего, страница покажет подсказку.
-        If PositionQuery.Length = 0 OrElse PositionUrl.Length = 0 Then
+        ' Список — из поля; старые ссылки с ?q= (один запрос) тоже понимаем.
+        Dim source As String = PositionRawQueries
+
+        If source.Length = 0 Then
+            source = F("q").Trim()
+        End If
+
+        Dim lines As New List(Of String)
+
+        If source.Length > 0 Then
+            For Each raw As String In source.Split(New String() {vbCrLf, vbLf, vbCr}, StringSplitOptions.None)
+                Dim line As String = raw.Trim()
+
+                If line.Length = 0 Then
+                    Continue For
+                End If
+
+                If line.Length > PositionMaxQueryLength Then
+                    PositionSkippedQueries += 1
+                    Continue For
+                End If
+
+                If Not lines.Any(Function(existing) String.Equals(existing, line, StringComparison.OrdinalIgnoreCase)) Then
+                    lines.Add(line)
+                End If
+            Next
+        End If
+
+        If lines.Count > PositionMaxQueries Then
+            PositionSkippedQueries += lines.Count - PositionMaxQueries
+            lines = lines.Take(PositionMaxQueries).ToList()
+        End If
+
+        PositionQueries = lines
+
+        ' Нечего проверять — страница покажет форму и подсказку, что заполнить.
+        If PositionQueries.Count = 0 OrElse PositionUrl.Length = 0 Then
             Return
         End If
 
@@ -746,38 +814,55 @@ Public Class StatPage
             Return
         End If
 
+        ' Список идёт последовательно: 50 запросов по 3 страницы — это минуты. Ставим свой
+        ' потолок запроса, иначе IIS оборвёт соединение на середине списка.
+        Server.ScriptTimeout = 900
+
         Try
             Using connection As New SqlConnection(settings.ConnectionString)
                 connection.Open()
 
                 Using command As New SqlCommand("dbo.usp_GetYandexPosition", connection)
                     command.CommandType = CommandType.StoredProcedure
-
-                    ' До десяти страниц, паузы между запросами и HTTP до тридцати секунд:
-                    ' тридцати секунд по умолчанию не хватит даже на две страницы.
                     command.CommandTimeout = 240
 
                     command.Parameters.Add("@FolderId", SqlDbType.NVarChar, 100).Value = folderId
                     command.Parameters.Add("@ApiKey", SqlDbType.NVarChar, 200).Value = apiKey
-                    command.Parameters.Add("@Query", SqlDbType.NVarChar, 400).Value = PositionQuery
+
+                    Dim queryParameter As SqlParameter = command.Parameters.Add("@Query", SqlDbType.NVarChar, 400)
+
                     command.Parameters.Add("@TargetUrl", SqlDbType.NVarChar, 500).Value = PositionUrl
                     command.Parameters.Add("@RegionId", SqlDbType.Int).Value = PositionRegion
                     command.Parameters.Add("@MaxPages", SqlDbType.Int).Value = PositionPages
                     command.Parameters.Add("@Debug", SqlDbType.Bit).Value = False
 
-                    Using reader As SqlDataReader = command.ExecuteReader()
-                        If reader.Read() Then
-                            PositionNumber = reader.GetInt32(reader.GetOrdinal("Position"))
-                            PositionPagesChecked = reader.GetInt32(reader.GetOrdinal("PagesChecked"))
-                            PositionDocsChecked = reader.GetInt32(reader.GetOrdinal("DocsChecked"))
+                    For Each one As String In PositionQueries
+                        Dim row As New PositionRow With {.Query = one}
 
-                            Dim urlOrdinal As Integer = reader.GetOrdinal("FoundUrl")
+                        Try
+                            queryParameter.Value = one
 
-                            If Not reader.IsDBNull(urlOrdinal) Then
-                                PositionFoundUrl = reader.GetString(urlOrdinal)
-                            End If
-                        End If
-                    End Using
+                            Using reader As SqlDataReader = command.ExecuteReader()
+                                If reader.Read() Then
+                                    row.Position = reader.GetInt32(reader.GetOrdinal("Position"))
+                                    row.PagesChecked = reader.GetInt32(reader.GetOrdinal("PagesChecked"))
+                                    row.DocsChecked = reader.GetInt32(reader.GetOrdinal("DocsChecked"))
+
+                                    Dim urlOrdinal As Integer = reader.GetOrdinal("FoundUrl")
+
+                                    If Not reader.IsDBNull(urlOrdinal) Then
+                                        row.FoundUrl = reader.GetString(urlOrdinal)
+                                    End If
+                                End If
+                            End Using
+                        Catch ex As SqlException
+                            row.ErrorText = PositionHint(ex)
+                        Catch ex As Exception
+                            row.ErrorText = ex.Message
+                        End Try
+
+                        PositionRows.Add(row)
+                    Next
                 End Using
             End Using
 
@@ -787,6 +872,16 @@ Public Class StatPage
         Catch ex As Exception
             PositionError = ex.Message
         End Try
+
+        For Each resultRow As PositionRow In PositionRows
+            If resultRow.ErrorText <> "" Then
+                PositionErrorCount += 1
+            ElseIf resultRow.Position > 0 Then
+                PositionFoundCount += 1
+            Else
+                PositionNotFoundCount += 1
+            End If
+        Next
     End Sub
 
     ''' <summary>
@@ -1803,6 +1898,21 @@ Public Class StatPage
         If value Is Nothing Then
             Return ""
         End If
+        Return value
+    End Function
+
+    ''' <summary>
+    ''' Значение поля формы, а если его нет — параметр адреса. Форма раздела «Позиция»
+    ''' отправляется POST-ом: список запросов в адрес не влезает. Старые ссылки с ?q=
+    ''' при этом остаются рабочими.
+    ''' </summary>
+    Protected Function F(key As String) As String
+        Dim value As String = Request.Form(key)
+
+        If value Is Nothing Then
+            Return Q(key)
+        End If
+
         Return value
     End Function
 

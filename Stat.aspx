@@ -1,4 +1,7 @@
-<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Stat.aspx.vb" Inherits="StatPage" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" ValidateRequest="false" CodeFile="Stat.aspx.vb" Inherits="StatPage" %>
+<%-- ValidateRequest="false" нужен полю «Запросы» раздела «Позиция»: поисковый запрос может
+     содержать символы вроде «<». Всё, что приходит из формы, выводится только через H()
+     (HTML-кодирование), а в SQL уходит параметрами, а не склейкой строки. --%>
 <%@ Import Namespace="HotelsApp" %>
 
 <!doctype html>
@@ -942,10 +945,10 @@
          usp_GetYandexPosition.sql) — так ключ, формат ответа и ошибки API описаны в одном
          месте, а не в двух. --%>
     <p class="muted">
-        Позиция в органической выдаче Яндекса по запросу и региону. Каждая просмотренная
-        страница выдачи (десять результатов) — отдельный платный запрос к Search API, поэтому
-        по умолчанию смотрим три страницы. Ноль означает «не найдено среди проверенных
-        страниц», а не «сайта нет в Яндексе»: увеличьте число страниц или смените регион.
+        Позиция сайта в органической выдаче Яндекса по списку запросов. Список — по одному
+        запросу в строке, URL и регион общие для всех строк. Каждая просмотренная страница
+        выдачи (десять результатов) — отдельный платный запрос к Search API, поэтому проверка
+        идёт последовательно и может занять несколько минут.
     </p>
 
     <% If PositionConfigMissing.Count > 0 Then %>
@@ -957,25 +960,44 @@
     </div>
     <% End If %>
 
-    <form class="bar" method="get" action="/stat">
-        <input type="hidden" name="view" value="position" />
-        <label>Запрос
-            <input type="text" name="q" value="<%= H(PositionQuery) %>" style="width:24rem" maxlength="400" />
+    <%-- Форма POST-ом: список запросов в строке адреса не помещается. view остаётся в
+         query string, поэтому IsPositionView() срабатывает и на POST. --%>
+    <form method="post" action="/stat?view=position">
+        <div class="bar">
+            <label>URL или домен
+                <input type="text" name="url" value="<%= H(PositionUrl) %>" style="width:18rem" maxlength="500" placeholder="hotel24.ru" />
+            </label>
+            <label>Регион
+                <input type="number" name="region" min="1" value="<%= PlainNumber(PositionRegion) %>" style="width:7rem" title="213 — Москва, 2 — Санкт-Петербург" />
+            </label>
+            <label>Страниц
+                <input type="number" name="pages" min="1" max="10" value="<%= PlainNumber(PositionPages) %>" style="width:5rem" />
+            </label>
+            <button type="submit">Проверить список</button>
+        </div>
+        <label style="display:block;margin-bottom:1rem">
+            Запросы — по одному в строке
+            <textarea name="queries" rows="10" maxlength="20000" style="display:block;width:100%;max-width:52rem;margin-top:.25rem;padding:.5rem .625rem;border:1px solid #cbd5e1;border-radius:.5rem;font:inherit;background:#fff"><%= H(PositionRawQueries) %></textarea>
         </label>
-        <label>URL или домен
-            <input type="text" name="url" value="<%= H(PositionUrl) %>" style="width:18rem" maxlength="500" placeholder="hotel24.ru" />
-        </label>
-        <label>Регион
-            <input type="number" name="region" min="1" value="<%= PlainNumber(PositionRegion) %>" style="width:7rem" title="213 — Москва, 2 — Санкт-Петербург" />
-        </label>
-        <label>Страниц
-            <input type="number" name="pages" min="1" max="10" value="<%= PlainNumber(PositionPages) %>" style="width:5rem" />
-        </label>
-        <button type="submit">Проверить</button>
     </form>
 
-    <% If (PositionQuery = "" AndAlso PositionUrl <> "") OrElse (PositionQuery <> "" AndAlso PositionUrl = "") Then %>
-    <div class="note">Для проверки нужны оба поля: запрос и URL (или домен).</div>
+    <% If PositionSkippedQueries > 0 Then %>
+    <div class="note">
+        Пропущено строк: <%= N(PositionSkippedQueries) %> — длиннее 400 символов или сверх
+        лимита в 50 запросов за раз.
+    </div>
+    <% End If %>
+
+    <% If PositionQueries.Count > 0 AndAlso PositionUrl = "" Then %>
+    <div class="note">Укажите URL (или домен) сайта, позицию которого проверяем.</div>
+    <% End If %>
+
+    <% If PositionQueries.Count > 0 AndAlso PositionUrl <> "" AndAlso PositionError = "" Then %>
+    <p class="muted">
+        Запросов к API: <b><%= N(PositionQueries.Count * PositionPages) %></b>
+        (<%= N(PositionQueries.Count) %> запросов × <%= N(PositionPages) %> страниц).
+        Не закрывайте страницу до конца проверки.
+    </p>
     <% End If %>
 
     <% If PositionError <> "" Then %>
@@ -984,33 +1006,58 @@
 
     <div class="tiles" style="margin-bottom:1rem">
         <div class="tile">
-            <div class="tile-label">Позиция</div>
-            <div class="tile-value"><%= If(PositionNumber > 0, N(PositionNumber), "—") %></div>
+            <div class="tile-label">Запросов</div>
+            <div class="tile-value"><%= N(PositionRows.Count) %></div>
         </div>
         <div class="tile">
-            <div class="tile-label">Страниц проверено</div>
-            <div class="tile-value"><%= N(PositionPagesChecked) %></div>
+            <div class="tile-label">Найдено</div>
+            <div class="tile-value"><%= N(PositionFoundCount) %></div>
         </div>
         <div class="tile">
-            <div class="tile-label">Документов просмотрено</div>
-            <div class="tile-value"><%= N(PositionDocsChecked) %></div>
+            <div class="tile-label">Не найдено</div>
+            <div class="tile-value"><%= N(PositionNotFoundCount) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Ошибок</div>
+            <div class="tile-value"><%= N(PositionErrorCount) %></div>
         </div>
     </div>
 
-    <% If PositionNumber = 0 Then %>
-    <div class="empty">
-        В первых <%= N(PositionPagesChecked) %> страницах выдачи (это <%= N(PositionDocsChecked) %> документов)
-        сайта <b><%= H(PositionUrl) %></b> по запросу <b><%= H(PositionQuery) %></b> нет.
+    <div class="scroll">
+        <table>
+            <tr>
+                <th class="num">№</th>
+                <th>Запрос</th>
+                <th class="num">Позиция</th>
+                <th>Найденный адрес</th>
+                <th class="num">Страниц</th>
+                <th class="num">Документов</th>
+                <th>Примечание</th>
+            </tr>
+            <% Dim positionIndex As Integer = 0 %>
+            <% For Each positionRow As PositionRow In PositionRows %>
+            <% positionIndex += 1 %>
+            <tr>
+                <td class="num"><%= N(positionIndex) %></td>
+                <td><%= H(positionRow.Query) %></td>
+                <td class="num"><%= If(positionRow.ErrorText <> "", "—", If(positionRow.Position > 0, N(positionRow.Position), "—")) %></td>
+                <td><%= H(positionRow.FoundUrl) %></td>
+                <td class="num"><%= If(positionRow.ErrorText = "", N(positionRow.PagesChecked), "—") %></td>
+                <td class="num"><%= If(positionRow.ErrorText = "", N(positionRow.DocsChecked), "—") %></td>
+                <td><%= H(positionRow.ErrorText) %></td>
+            </tr>
+            <% Next %>
+            <% If PositionRows.Count = 0 Then %>
+            <tr><td colspan="7" class="muted">Ни один запрос не проверен.</td></tr>
+            <% End If %>
+        </table>
     </div>
-    <% Else %>
-    <p>
-        <b><%= H(PositionUrl) %></b> по запросу <b><%= H(PositionQuery) %></b> —
-        на <b><%= N(PositionNumber) %></b> месте. Регион: <%= PlainNumber(PositionRegion) %>.
+
+    <p class="muted">
+        Прочерк в позиции означает «не найдено среди проверенных страниц»: увеличьте число
+        страниц или смените регион. «Документов» — сколько результатов просмотрено по этому
+        запросу всего.
     </p>
-    <% If PositionFoundUrl <> "" Then %>
-    <p class="muted">Найденный адрес: <%= H(PositionFoundUrl) %></p>
-    <% End If %>
-    <% End If %>
 
     <% End If %>
 
