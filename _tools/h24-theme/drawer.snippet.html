@@ -1501,7 +1501,7 @@
         loadDayPrices(id, new Date(today.getFullYear(), today.getMonth(), 1), null);
     }
 
-    function loadDayPrices(hotelId, month, done) {
+    function loadDayPrices(hotelId, month, done, maxDays) {
         var cache = dayPriceMap(hotelId);
         var today = todayDate();
         var pending = [];
@@ -1514,6 +1514,10 @@
             pending.push(date);
         }
         if (!pending.length) { return; }
+
+        // Сперва только ближайшие дни: весь месяц — это до тридцати запросов к партнёру,
+        // а видно в сетке полторы-две недели. Остальные спрашиваются при прокрутке.
+        if (maxDays && pending.length > maxDays) { pending = pending.slice(0, maxDays); }
 
         var workers = Math.min(3, pending.length);
         var dayAttempts = {};
@@ -1682,6 +1686,15 @@
 
     // и после листания сетка оставалась пустой.
     function loadPickerMonthPrices() {
+        // Прокрутили сетку вниз — спрашиваем следующую порцию дней.
+        var grid = picker && picker.querySelector('.h24d-dp-grid');
+        if (grid && !grid.__h24ScrollPrices) {
+            grid.__h24ScrollPrices = true;
+            grid.addEventListener('scroll', function () {
+                if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 120) { loadPickerMonthPrices(); }
+            }, { passive: true });
+        }
+
         if (!pickerCard || !pickerMonth) { return; }
 
         var month = pickerMonth;
@@ -1692,7 +1705,7 @@
                 pickerMonth.getFullYear() !== month.getFullYear()) { return; }
 
             paintPickerPrices();
-        });
+        }, 14);
     }
 
     function renderPicker() {
