@@ -2296,6 +2296,8 @@
         // начало — карточки «сдвигались» именно из-за этого.
         strip.addEventListener('scroll', function () {
             stripScroll[id] = strip.scrollLeft;
+            // Долистал вправо — просим ещё партию окон (loadPrices увеличит лимит).
+            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 240) { loadPrices(card); }
         }, { passive: true });
 
         window.requestAnimationFrame(function () {
@@ -2564,12 +2566,9 @@
         var finish = function () {
             priceQueue[id] = false;
 
-            // На широком экране в полосу влезает больше шести карточек: добираем ещё одну
-            // партию сами, дальше — только когда человек долистает.
-            if (!ratesAutoExtended[id] && ratesAsked[id] < RATE_WINDOWS) {
-                ratesAutoExtended[id] = true;
-                window.setTimeout(function () { loadPrices(card); }, 350);
-            }
+            // Остальные окна НЕ добираем автоматически: их спрашивает полоса по прокрутке
+            // (см. обработчик scroll в buildRateStrip). Иначе открытие карточки тянуло все
+            // четырнадцать окон, включая те, что человек никогда не увидит.
 
             // Последняя попытка подбора: цены по окнам уже известны, и если раньше
             // решение принять было нельзя (номера ещё грузились), сейчас самое время.
