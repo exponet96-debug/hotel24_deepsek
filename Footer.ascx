@@ -1749,7 +1749,6 @@
     function shiftPickerMonth(delta) {
         pickerMonth = new Date(pickerMonth.getFullYear(), pickerMonth.getMonth() + delta, 1);
         renderPicker();
-        loadPickerMonthPrices();
     }
 
     // Цены для показанного месяца. Вызывается при каждом открытии календаря и при смене
@@ -1846,7 +1845,6 @@
                 monthBtn.addEventListener('click', function () {
                     pickerMonth = target;
                     renderPicker();
-                    loadPickerMonthPrices();
                 });
             })(monthDate);
 
@@ -2074,7 +2072,6 @@
         document.documentElement.classList.add('h24d-dp-lock');
 
         // Цены — после показа: сначала человек видит календарь, потом подставляются числа.
-        loadPickerMonthPrices();
     }
 
     function closePicker() {
@@ -5011,8 +5008,8 @@
         var searchBlock = buildSearchForm(card);
         if (searchBlock) { panel.appendChild(searchBlock); }
 
-        var ratesBlock = buildRateStrip(card);
-        if (ratesBlock) { panel.appendChild(ratesBlock); }
+        // Блок «Цены на соседние даты» убран по решению владельца (07.12.2026):
+        // он тянул по запросу на каждое окно, а пользы от него не было.
 
         var cachedRooms = roomsCache[hotelIdOf(card)];
         var roomsBlock = buildRooms(cachedRooms, link, card);
