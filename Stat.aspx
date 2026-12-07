@@ -97,7 +97,7 @@
          сервера. Источники разные и вопросы разные, поэтому переключателем, а не вперемешку:
          заказы отвечают "сколько заработали", логи — "кто и как ходил по сайту". --%>
     <div class="quick" style="margin-bottom:1rem">
-        <a href="/stat" style="<%= If(IsLogsView() OrElse IsMembersView() OrElse IsWebmasterView(), "", "background:#2563eb;color:#fff;border-color:#2563eb") %>">Заказы</a>
+        <a href="/stat" style="<%= If(IsLogsView() OrElse IsMembersView() OrElse IsWebmasterView() OrElse IsPositionView(), "", "background:#2563eb;color:#fff;border-color:#2563eb") %>">Заказы</a>
         <a href="/stat?view=logs" style="<%= If(IsLogsView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Логи сервера</a>
         <%-- Третий раздел этой же страницы: учётные записи посетителей. Отдельной
              страницей не делал — список короткий, свой доступ ему не нужен, а права на
@@ -106,6 +106,10 @@
         <%-- Четвёртый раздел этой же страницы: карты сайта глазами Яндекса. Тоже служебный,
              и доступ у него тот же, что у всей страницы. --%>
         <a href="/stat?view=webmaster" style="<%= If(IsWebmasterView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Вебмастер</a>
+        <%-- Пятый раздел этой же страницы: позиция сайта по запросу. Спрашивает Yandex
+             Cloud Search API через процедуру usp_GetYandexPosition; запрос платный,
+             поэтому проверка идёт только по кнопке. --%>
+        <a href="/stat?view=position" style="<%= If(IsPositionView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Позиция</a>
         <%-- Третий раздел живёт отдельной страницей, а не вкладкой здесь: у него своя
              таблица в базе, своя листалка и свой список допущенных адресов. --%>
         <a href="/clicks">Клики по карточкам</a>
@@ -928,6 +932,94 @@
         </form>
     </div>
     <% End If %>
+
+    <% ElseIf IsPositionView() Then %>
+
+    <h1>Позиция сайта в Яндексе</h1>
+
+    <%-- Проверка позиции: страница только передаёт параметры и показывает ответ. Поход в
+         Яндекс, base64 и разбор XML живут в процедуре dbo.usp_GetYandexPosition (файл
+         usp_GetYandexPosition.sql) — так ключ, формат ответа и ошибки API описаны в одном
+         месте, а не в двух. --%>
+    <p class="muted">
+        Позиция в органической выдаче Яндекса по запросу и региону. Каждая просмотренная
+        страница выдачи (десять результатов) — отдельный платный запрос к Search API, поэтому
+        по умолчанию смотрим три страницы. Ноль означает «не найдено среди проверенных
+        страниц», а не «сайта нет в Яндексе»: увеличьте число страниц или смените регион.
+    </p>
+
+    <% If PositionConfigMissing.Count > 0 Then %>
+    <div class="note">
+        В <b>web.config</b> нет ключей <b><%= H(String.Join(", ", PositionConfigMissing.ToArray())) %></b> —
+        проверять нечем. Оба добавляются в зашифрованную секцию appSettings на сервере:
+        <b>YandexSearchFolderId</b> — идентификатор каталога Yandex Cloud,
+        <b>YandexSearchApiKey</b> — API-ключ сервисного аккаунта с ролью на Search API.
+    </div>
+    <% End If %>
+
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="view" value="position" />
+        <label>Запрос
+            <input type="text" name="q" value="<%= H(PositionQuery) %>" style="width:24rem" maxlength="400" />
+        </label>
+        <label>URL или домен
+            <input type="text" name="url" value="<%= H(PositionUrl) %>" style="width:18rem" maxlength="500" placeholder="hotel24.ru" />
+        </label>
+        <label>Регион
+            <input type="number" name="region" min="1" value="<%= PlainNumber(PositionRegion) %>" style="width:7rem" title="213 — Москва, 2 — Санкт-Петербург" />
+        </label>
+        <label>Страниц
+            <input type="number" name="pages" min="1" max="10" value="<%= PlainNumber(PositionPages) %>" style="width:5rem" />
+        </label>
+        <button type="submit">Проверить</button>
+    </form>
+
+    <% If (PositionQuery = "" AndAlso PositionUrl <> "") OrElse (PositionQuery <> "" AndAlso PositionUrl = "") Then %>
+    <div class="note">Для проверки нужны оба поля: запрос и URL (или домен).</div>
+    <% End If %>
+
+    <% If PositionError <> "" Then %>
+    <div class="error"><%= H(PositionError) %></div>
+    <% ElseIf PositionChecked Then %>
+
+    <div class="tiles" style="margin-bottom:1rem">
+        <div class="tile">
+            <div class="tile-label">Позиция</div>
+            <div class="tile-value"><%= If(PositionNumber > 0, N(PositionNumber), "—") %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Страниц проверено</div>
+            <div class="tile-value"><%= N(PositionPagesChecked) %></div>
+        </div>
+        <div class="tile">
+            <div class="tile-label">Документов просмотрено</div>
+            <div class="tile-value"><%= N(PositionDocsChecked) %></div>
+        </div>
+    </div>
+
+    <% If PositionNumber = 0 Then %>
+    <div class="empty">
+        В первых <%= N(PositionPagesChecked) %> страницах выдачи (это <%= N(PositionDocsChecked) %> документов)
+        сайта <b><%= H(PositionUrl) %></b> по запросу <b><%= H(PositionQuery) %></b> нет.
+    </div>
+    <% Else %>
+    <p>
+        <b><%= H(PositionUrl) %></b> по запросу <b><%= H(PositionQuery) %></b> —
+        на <b><%= N(PositionNumber) %></b> месте. Регион: <%= PlainNumber(PositionRegion) %>.
+    </p>
+    <% If PositionFoundUrl <> "" Then %>
+    <p class="muted">Найденный адрес: <%= H(PositionFoundUrl) %></p>
+    <% End If %>
+    <% End If %>
+
+    <% End If %>
+
+    <p class="muted">
+        Позиция считается по документам выдачи: при настройках Яндекса по умолчанию это
+        десять групп на страницу и один документ в группе. Если нужно увидеть сырой ответ
+        API (длину base64, начало XML, число групп), вызовите процедуру в SSMS с
+        <code>@Debug = 1</code> — странице для этого ничего не нужно.
+    </p>
 
     <% Else %>
 

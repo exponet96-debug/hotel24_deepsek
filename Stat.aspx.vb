@@ -172,6 +172,14 @@ Public Class StatPage
             Return
         End If
 
+        ' Раздел проверки позиции (?view=position): поход на чужой сервер, поэтому тоже
+        ' только по кнопке. HTTP, base64 и разбор XML живут в процедуре, здесь — форма
+        ' и показ результата.
+        If IsPositionView() Then
+            LoadPosition()
+            Return
+        End If
+
         ' Раздел Вебмастера (?view=webmaster) спрашивает Яндекс, и только по кнопке:
         ' см. LoadWebmaster.
         If IsWebmasterView() Then
@@ -645,6 +653,179 @@ Public Class StatPage
         End If
 
         Return tabs
+    End Function
+
+    ' =====================================================================
+    '  Раздел «Позиция» (?view=position): где сайт стоит в выдаче Яндекса
+    ' =====================================================================
+
+    ''' <summary>Открыт раздел проверки позиции.</summary>
+    Protected Function IsPositionView() As Boolean
+        Return String.Equals(Q("view"), "position", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>Ключ appSettings с идентификатором каталога Yandex Cloud.</summary>
+    Private Const PositionFolderSetting As String = "YandexSearchFolderId"
+
+    ''' <summary>Ключ appSettings с API-ключом сервисного аккаунта.</summary>
+    Private Const PositionApiKeySetting As String = "YandexSearchApiKey"
+
+    ''' <summary>
+    ''' Сколько страниц выдачи разрешаем просить за один раз. Каждая страница — отдельный
+    ''' платный запрос; десять страниц (сто документов) — уже предел разумного ожидания
+    ''' у экрана, потому и потолок.
+    ''' </summary>
+    Private Const PositionMaxPages As Integer = 10
+
+    Protected PositionQuery As String = ""
+    Protected PositionUrl As String = ""
+    Protected PositionRegion As Integer = 213
+    Protected PositionPages As Integer = 3
+
+    ''' <summary>True — процедуру уже спросили (пусть даже она ответила ошибкой).</summary>
+    Protected PositionChecked As Boolean = False
+
+    Protected PositionNumber As Integer = 0
+    Protected PositionFoundUrl As String = ""
+    Protected PositionPagesChecked As Integer = 0
+    Protected PositionDocsChecked As Integer = 0
+
+    ''' <summary>Текст ошибки, если проверить не удалось. "" — ошибки нет.</summary>
+    Protected PositionError As String = ""
+
+    ''' <summary>Каких ключей appSettings не хватает. Пусто — всё на месте.</summary>
+    Protected PositionConfigMissing As New List(Of String)
+
+    ''' <summary>
+    ''' Проверка позиции по кнопке.
+    '''
+    ''' Здесь нет ни HTTP, ни разбора base64: всё это делает процедура
+    ''' dbo.usp_GetYandexPosition (файл usp_GetYandexPosition.sql). Страница только
+    ''' передаёт параметры и показывает ответ — так правила Яндекса, ключ и Ole Automation
+    ''' описаны в одном месте, а не в двух.
+    '''
+    ''' Ключи лежат в зашифрованной секции appSettings (web.config), в адрес страницы и в
+    ''' разметку они не попадают. Запрос к Search API платный, поэтому проверка идёт только
+    ''' по нажатию кнопки, а не при каждом открытии страницы.
+    ''' </summary>
+    Private Sub LoadPosition()
+        PositionQuery = Q("q").Trim()
+        PositionUrl = Q("url").Trim()
+
+        Dim region As Integer
+
+        If Integer.TryParse(Q("region"), NumberStyles.Integer, CultureInfo.InvariantCulture, region) AndAlso region > 0 Then
+            PositionRegion = region
+        End If
+
+        Dim pages As Integer
+
+        If Integer.TryParse(Q("pages"), NumberStyles.Integer, CultureInfo.InvariantCulture, pages) AndAlso pages > 0 Then
+            PositionPages = Math.Min(pages, PositionMaxPages)
+        End If
+
+        ' Заполнено только одно поле — проверять нечего, страница покажет подсказку.
+        If PositionQuery.Length = 0 OrElse PositionUrl.Length = 0 Then
+            Return
+        End If
+
+        Dim folderId As String = SettingText(PositionFolderSetting)
+        Dim apiKey As String = SettingText(PositionApiKeySetting)
+
+        If folderId.Length = 0 Then PositionConfigMissing.Add(PositionFolderSetting)
+        If apiKey.Length = 0 Then PositionConfigMissing.Add(PositionApiKeySetting)
+
+        If PositionConfigMissing.Count > 0 Then
+            Return
+        End If
+
+        Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings(HotelsDb.ConnectionStringName)
+
+        If settings Is Nothing Then
+            PositionError = "В web.config не найдена строка подключения с именем " & HotelsDb.ConnectionStringName & "."
+            Return
+        End If
+
+        Try
+            Using connection As New SqlConnection(settings.ConnectionString)
+                connection.Open()
+
+                Using command As New SqlCommand("dbo.usp_GetYandexPosition", connection)
+                    command.CommandType = CommandType.StoredProcedure
+
+                    ' До десяти страниц, паузы между запросами и HTTP до тридцати секунд:
+                    ' тридцати секунд по умолчанию не хватит даже на две страницы.
+                    command.CommandTimeout = 240
+
+                    command.Parameters.Add("@FolderId", SqlDbType.NVarChar, 100).Value = folderId
+                    command.Parameters.Add("@ApiKey", SqlDbType.NVarChar, 200).Value = apiKey
+                    command.Parameters.Add("@Query", SqlDbType.NVarChar, 400).Value = PositionQuery
+                    command.Parameters.Add("@TargetUrl", SqlDbType.NVarChar, 500).Value = PositionUrl
+                    command.Parameters.Add("@RegionId", SqlDbType.Int).Value = PositionRegion
+                    command.Parameters.Add("@MaxPages", SqlDbType.Int).Value = PositionPages
+                    command.Parameters.Add("@Debug", SqlDbType.Bit).Value = False
+
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        If reader.Read() Then
+                            PositionNumber = reader.GetInt32(reader.GetOrdinal("Position"))
+                            PositionPagesChecked = reader.GetInt32(reader.GetOrdinal("PagesChecked"))
+                            PositionDocsChecked = reader.GetInt32(reader.GetOrdinal("DocsChecked"))
+
+                            Dim urlOrdinal As Integer = reader.GetOrdinal("FoundUrl")
+
+                            If Not reader.IsDBNull(urlOrdinal) Then
+                                PositionFoundUrl = reader.GetString(urlOrdinal)
+                            End If
+                        End If
+                    End Using
+                End Using
+            End Using
+
+            PositionChecked = True
+        Catch ex As SqlException
+            PositionError = PositionHint(ex)
+        Catch ex As Exception
+            PositionError = ex.Message
+        End Try
+    End Sub
+
+    ''' <summary>
+    ''' Текст ошибки процедуры плюс подсказка, если причина узнаваема: не установлена
+    ''' процедура, выключен Ole Automation, не тот ключ или каталог.
+    ''' </summary>
+    Private Function PositionHint(ex As SqlException) As String
+        Dim text As String = ex.Message
+
+        If ex.Number = 2812 Then
+            Return text & " Процедура не установлена: выполните usp_GetYandexPosition.sql в этой базе."
+        End If
+
+        If text.IndexOf("Ole Automation", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           text.IndexOf("sp_OA", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           text.IndexOf("ADODB", StringComparison.OrdinalIgnoreCase) >= 0 Then
+            Return text & " Похоже, выключены Ole Automation Procedures или у логина нет прав на sp_OA*" &
+                          " (блок «После установки» в usp_GetYandexPosition.sql)."
+        End If
+
+        If text.IndexOf("HTTP 401", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           text.IndexOf("HTTP 403", StringComparison.OrdinalIgnoreCase) >= 0 Then
+            Return text & " Проверьте API-ключ, folderId и роль сервисного аккаунта на Search API."
+        End If
+
+        Return text
+    End Function
+
+    ''' <summary>Значение appSettings без управляющих символов. "" — ключа нет.</summary>
+    Private Function SettingText(name As String) As String
+        Dim raw As String = ConfigurationManager.AppSettings(name)
+
+        If String.IsNullOrEmpty(raw) Then
+            Return ""
+        End If
+
+        ' Ключ в web.config нередко оказывается с переносом строки, а управляющие символы
+        ' в заголовок Authorization не пропускает сам HTTP-клиент.
+        Return New String(raw.Where(Function(c) Not Char.IsControl(c)).ToArray()).Trim()
     End Function
 
     ' =====================================================================
