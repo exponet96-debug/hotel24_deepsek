@@ -2256,26 +2256,6 @@
         return block;
     }
 
-    // Загрузка цен по мере надобности: первый запрос — когда полоса показалась на экране,
-    // следующие партии — при прокрутке вправо. Так открытие карточки не тянет все окна.
-    function observeRates(card, strip) {
-        if (!('IntersectionObserver' in window)) { loadPrices(card); loadPrices(card); return; }
-
-        var seen = false;
-        var observer = new IntersectionObserver(function (entries) {
-            for (var i = 0; i < entries.length; i++) {
-                if (entries[i].isIntersecting) { observer.disconnect(); loadPrices(card); return; }
-            }
-        }, { root: null, rootMargin: '120px' });
-
-        observer.observe(strip);
-
-        // Долистал вправо — спрашиваем ещё партию.
-        strip.addEventListener('scroll', function () {
-            if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 240) { loadPrices(card); }
-        }, { passive: true });
-    }
-
     function buildRateStrip(card) {
         var id = hotelIdOf(card);
         if (!id) { return null; }
@@ -2425,11 +2405,6 @@
         // на каждый тап и на каждую порцию цен, и без этого прокрутка сбрасывалась в
         // начало — карточки «сдвигались» именно из-за этого.
         strip.addEventListener('scroll', function () {
-
-        // Ленивая загрузка цен: окна спрашиваются не всё сразу при открытии карточки, а
-        // когда полоса реально показалась на экране и по мере прокрутки вправо. До этого
-        // человек видит только то, что успело загрузиться, и ничего не ждёт зря.
-        observeRates(card, strip);
             stripScroll[id] = strip.scrollLeft;
         }, { passive: true });
 
@@ -2699,10 +2674,12 @@
         var finish = function () {
             priceQueue[id] = false;
 
-            // Дальше окна грузятся по мере надобности: когда полоса показалась на экране
-            // или человек долистал её вправо (см. observeRates). Раньше здесь стоял
-            // автодобор, и открытие карточки тянуло все четырнадцать окон сразу — это и
-            // было «долго».
+            // На широком экране в полосу влезает больше шести карточек: добираем ещё одну
+            // партию сами, дальше — только когда человек долистает.
+            if (!ratesAutoExtended[id] && ratesAsked[id] < RATE_WINDOWS) {
+                ratesAutoExtended[id] = true;
+                window.setTimeout(function () { loadPrices(card); }, 350);
+            }
 
             // Последняя попытка подбора: цены по окнам уже известны, и если раньше
             // решение принять было нельзя (номера ещё грузились), сейчас самое время.
