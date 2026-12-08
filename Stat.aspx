@@ -1036,7 +1036,7 @@
                 <th>Примечание</th>
             </tr>
             <% Dim positionIndex As Integer = 0 %>
-            <% For Each positionRow As PositionResult In PositionRows %>
+            <% For Each positionRow As YandexSearchApi.PositionResult In PositionRows %>
             <% positionIndex += 1 %>
             <tr>
                 <td class="num"><%= N(positionIndex) %></td>
