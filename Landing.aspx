@@ -57,6 +57,14 @@
 
     <link rel="stylesheet" href="/flaticon/flaticon.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="/flaticon/flaticon.css" /></noscript>
+    <%-- Кнопка «На карте» в карточках отелей убрана по решению владельца (08.12.2026).
+         Её вставляет скрипт карты в строку с расстоянием (enhanceCard в
+         map-fullscreen-yandex.js: .map-pin-row > .map-pin-btn), поэтому гасим её здесь,
+         а не в самом скрипте: кнопка «Показать на карте» над выдачей — отдельная
+         (.show-map-btn) и остаётся на месте. --%>
+    <style>
+        .hotel-card .map-pin-row .map-pin-btn { display: none; }
+    </style>
 </head>
 <body class="landing-page">
     <header class="site-header">
