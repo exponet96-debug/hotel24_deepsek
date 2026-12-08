@@ -940,6 +940,101 @@
 
     <h1>Позиция сайта в Яндексе</h1>
 
+    <%-- Две вкладки одного раздела: проверка списка и история для графиков. История живёт
+         в отдельной базе (z217499), поэтому читается отдельно и не мешает проверке. --%>
+    <div class="tabs">
+        <a href="/stat?view=position" class="<%= If(IsPositionHistory(), "", "cur") %>">Проверка</a>
+        <a href="/stat?view=position&amp;tab=history" class="<%= If(IsPositionHistory(), "cur", "") %>">История</a>
+    </div>
+
+    <% If IsPositionHistory() Then %>
+
+    <p class="muted">
+        История проверок из базы <b>z217499</b>: точка на графике — лучшая позиция за
+        московские сутки, первое место сверху. Разрыв линии — день без проверок или день,
+        когда сайт не нашёлся среди просмотренных страниц.
+    </p>
+
+    <% If HistoryError <> "" Then %>
+    <div class="error"><%= H(HistoryError) %></div>
+    <% ElseIf HistoryQueries.Count = 0 Then %>
+    <div class="empty">
+        История пока пуста. Сделайте проверку на вкладке «Проверка» — строки появятся здесь,
+        и по ним построится график.
+    </div>
+    <% Else %>
+
+    <form class="bar" method="get" action="/stat">
+        <input type="hidden" name="view" value="position" />
+        <input type="hidden" name="tab" value="history" />
+        <label>Запрос
+            <select name="hq">
+                <% For Each historyItem As PositionHistory.QueryStat In HistoryQueries %>
+                <option value="<%= H(historyItem.Query) %>" <%= If(String.Equals(historyItem.Query, HistoryQuery, StringComparison.OrdinalIgnoreCase), "selected=""selected""", "") %>><%= H(historyItem.Query) %></option>
+                <% Next %>
+            </select>
+        </label>
+        <label>Период
+            <select name="days">
+                <% For Each periodOption As Integer In HistoryPeriodChoices %>
+                <option value="<%= PlainNumber(periodOption) %>" <%= If(periodOption = HistoryDays, "selected=""selected""", "") %>><%= N(periodOption) %> дней</option>
+                <% Next %>
+            </select>
+        </label>
+        <button type="submit">Показать</button>
+    </form>
+
+    <% If HistoryPoints.Count = 0 Then %>
+    <div class="empty">
+        За период с <%= H(HistoryFromText) %> по <%= H(HistoryToText) %> по запросу
+        «<%= H(HistoryQuery) %>» нет проверок, в которых сайт был найден. Выберите другой
+        запрос или период пошире.
+    </div>
+    <% Else %>
+    <div class="scroll conversion-chart"><%= PositionChartSvg() %></div>
+    <p class="muted">
+        Период: <%= H(HistoryFromText) %> — <%= H(HistoryToText) %>, точек:
+        <%= N(HistoryPoints.Count) %>.
+    </p>
+    <% End If %>
+
+    <h2>Последние проверки запроса</h2>
+    <div class="scroll">
+        <table>
+            <tr>
+                <th>Проверка, МСК</th>
+                <th class="num">Позиция</th>
+                <th>Найденный адрес</th>
+                <th class="num">Страниц</th>
+                <th class="num">Документов</th>
+                <th class="num">Время, мс</th>
+                <th>Примечание</th>
+            </tr>
+            <% For Each historyRow As PositionHistory.CheckRow In HistoryRows %>
+            <tr>
+                <td><%= H(HistoryMoment(historyRow.CheckedAtUtc)) %></td>
+                <td class="num"><%= If(historyRow.Position.HasValue AndAlso historyRow.Position.Value > 0, N(historyRow.Position.Value), "—") %></td>
+                <td><%= H(historyRow.FoundUrl) %></td>
+                <td class="num"><%= N(historyRow.PagesChecked) %></td>
+                <td class="num"><%= N(historyRow.DocsChecked) %></td>
+                <td class="num"><%= If(historyRow.ElapsedMs.HasValue, N(historyRow.ElapsedMs.Value), "—") %></td>
+                <td><%= H(historyRow.ErrorText) %></td>
+            </tr>
+            <% Next %>
+            <% If HistoryRows.Count = 0 Then %>
+            <tr><td colspan="7" class="muted">Проверок по этому запросу ещё не было.</td></tr>
+            <% End If %>
+        </table>
+    </div>
+    <p class="muted">
+        Показаны последние <%= N(HistoryRows.Count) %> проверок выбранного запроса — по всем
+        регионам и с любым числом просмотренных страниц.
+    </p>
+
+    <% End If %>
+
+    <% Else %>
+
     <%-- Проверка позиции: страница только передаёт параметры и показывает ответ. Поход в
          Яндекс, base64 и разбор XML живут в процедуре dbo.usp_GetYandexPosition (файл
          usp_GetYandexPosition.sql) — так ключ, формат ответа и ошибки API описаны в одном
@@ -1085,6 +1180,8 @@
         API (длину base64, начало XML, число групп), вызовите процедуру в SSMS с
         <code>@Debug = 1</code> — странице для этого ничего не нужно.
     </p>
+
+    <% End If %>
 
     <% Else %>
 

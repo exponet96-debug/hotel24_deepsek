@@ -665,6 +665,40 @@ Public Class StatPage
         Return String.Equals(Q("view"), "position", StringComparison.OrdinalIgnoreCase)
     End Function
 
+    ''' <summary>Открыта вкладка «История» раздела «Позиция».</summary>
+    Protected Function IsPositionHistory() As Boolean
+        Return IsPositionView() AndAlso String.Equals(Q("tab"), "history", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>Выбранный в истории запрос.</summary>
+    Protected HistoryQuery As String = ""
+
+    ''' <summary>Период графика в днях.</summary>
+    Protected HistoryDays As Integer = 30
+
+    ''' <summary>Запросы, которые есть в истории, — для выпадающего списка.</summary>
+    Protected HistoryQueries As New List(Of PositionHistory.QueryStat)
+
+    ''' <summary>Последние проверки выбранного запроса.</summary>
+    Protected HistoryRows As New List(Of PositionHistory.CheckRow)
+
+    ''' <summary>Точки графика: лучшая позиция по московским суткам.</summary>
+    Protected HistoryPoints As New List(Of PositionHistory.DayPoint)
+
+    ''' <summary>Почему не удалось прочитать историю. "" — прочитали.</summary>
+    Protected HistoryError As String = ""
+
+    ''' <summary>Границы периода — московские сутки.</summary>
+    Protected HistoryFromDay As DateTime = DateTime.MinValue
+    Protected HistoryToDay As DateTime = DateTime.MinValue
+
+    ''' <summary>Те же границы словами, чтобы не форматировать даты в разметке.</summary>
+    Protected HistoryFromText As String = ""
+    Protected HistoryToText As String = ""
+
+    ''' <summary>Сколько дней предлагать в выборе периода.</summary>
+    Protected ReadOnly HistoryPeriodChoices As Integer() = {7, 30, 90, 365}
+
     ''' <summary>Ключ appSettings с идентификатором каталога Yandex Cloud.</summary>
     Private Const PositionFolderSetting As String = "YandexSearchFolderId"
 
@@ -749,6 +783,11 @@ Public Class StatPage
     ''' Каждый запрос — платный вызов Search API, поэтому проверка идёт только по кнопке.
     ''' </summary>
     Private Sub LoadPosition()
+        If IsPositionHistory() Then
+            LoadPositionHistory()
+            Return
+        End If
+
         PositionRawQueries = F("queries").Trim()
         PositionUrl = F("url").Trim()
 
@@ -875,6 +914,82 @@ Public Class StatPage
             PositionHistoryError = ex.Message
         End Try
     End Sub
+
+    ''' <summary>
+    ''' Вкладка «История»: что уже проверяли и как менялась позиция.
+    '''
+    ''' Читаем из отдельной базы (PositionHistory), поэтому ошибка чтения не должна ронять
+    ''' страницу проверки — у истории своя плашка с причиной. Таблицы может ещё не быть:
+    ''' тогда это не ошибка, а пустая история.
+    ''' </summary>
+    Private Sub LoadPositionHistory()
+        Dim days As Integer
+
+        If Integer.TryParse(Q("days"), NumberStyles.Integer, CultureInfo.InvariantCulture, days) AndAlso days > 0 Then
+            HistoryDays = Math.Min(days, 3650)
+        End If
+
+        HistoryToDay = MoscowNow().Date
+        HistoryFromDay = HistoryToDay.AddDays(-(HistoryDays - 1))
+        HistoryFromText = HistoryFromDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+        HistoryToText = HistoryToDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)
+
+        Try
+            If Not PositionHistory.TableExists() Then
+                Return
+            End If
+
+            HistoryQueries = PositionHistory.Queries(200)
+        Catch ex As Exception
+            HistoryError = ex.Message
+            Return
+        End Try
+
+        If HistoryQueries.Count = 0 Then
+            Return
+        End If
+
+        HistoryQuery = Q("hq").Trim()
+
+        If HistoryQuery.Length = 0 OrElse
+           Not HistoryQueries.Any(Function(item) String.Equals(item.Query, HistoryQuery, StringComparison.OrdinalIgnoreCase)) Then
+            HistoryQuery = HistoryQueries(0).Query
+        End If
+
+        Try
+            HistoryRows = PositionHistory.RecentForQuery(HistoryQuery, 50)
+            HistoryPoints = PositionHistory.DailyBest(HistoryQuery, HistoryDays)
+        Catch ex As Exception
+            HistoryError = ex.Message
+        End Try
+    End Sub
+
+    ''' <summary>Текущее московское время: по нему считаются границы суток и подписи.</summary>
+    Private Shared Function MoscowNow() As DateTime
+        If MoscowZone Is Nothing Then
+            Return DateTime.UtcNow.AddHours(MoscowFallbackOffsetHours)
+        End If
+
+        Return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, MoscowZone)
+    End Function
+
+    ''' <summary>Момент проверки по-московски: в базе он хранится по UTC.</summary>
+    Protected Function HistoryMoment(value As DateTime) As String
+        Dim moscow As DateTime
+
+        If MoscowZone Is Nothing Then
+            moscow = value.AddHours(MoscowFallbackOffsetHours)
+        Else
+            moscow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), MoscowZone)
+        End If
+
+        Return moscow.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
+    End Function
+
+    ''' <summary>Сам график строит PositionChart: странице остаётся отдать ему точки.</summary>
+    Protected Function PositionChartSvg() As String
+        Return PositionChart.Build(HistoryPoints, HistoryDays, HistoryToDay, HistoryQuery)
+    End Function
 
     ' =====================================================================
     '  Раздел «Вебмастер» (?view=webmaster): что Яндекс знает про наши карты сайта

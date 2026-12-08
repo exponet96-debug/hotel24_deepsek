@@ -144,6 +144,142 @@ Namespace HotelsApp
             End Using
         End Function
 
+        ''' <summary>Строка истории для таблицы на странице.</summary>
+        Public Class CheckRow
+            Public Property BatchId As Guid
+            Public Property CheckedAtUtc As DateTime
+            Public Property Query As String = ""
+            Public Property TargetUrl As String = ""
+            Public Property RegionId As Integer
+            Public Property Position As Integer? = Nothing
+            Public Property FoundUrl As String = ""
+            Public Property PagesChecked As Integer
+            Public Property DocsChecked As Integer
+            Public Property ElapsedMs As Integer? = Nothing
+            Public Property ErrorText As String = ""
+        End Class
+
+        ''' <summary>Запрос в истории: когда последний раз проверяли и сколько раз всего.</summary>
+        Public Class QueryStat
+            Public Property Query As String = ""
+            Public Property LastCheckUtc As DateTime
+            Public Property Checks As Integer
+        End Class
+
+        ''' <summary>Точка графика: московские сутки и лучшая позиция за них.</summary>
+        Public Class DayPoint
+            Public Property Day As DateTime
+            Public Property Position As Integer
+        End Class
+
+        ''' <summary>Есть ли уже таблица истории. Чтение не должно требовать прав на CREATE.</summary>
+        Public Shared Function TableExists() As Boolean
+            Using connection As New SqlConnection(ConnectionString())
+                connection.Open()
+
+                Using command As New SqlCommand("SELECT OBJECT_ID(N'dbo.YandexPositionHistory', N'U')", connection)
+                    command.CommandTimeout = 30
+                    Dim value As Object = command.ExecuteScalar()
+                    Return Not (value Is Nothing OrElse value Is DBNull.Value)
+                End Using
+            End Using
+        End Function
+
+        ''' <summary>Запросы, которые есть в истории, — для выпадающего списка.</summary>
+        Public Shared Function Queries(limit As Integer) As List(Of QueryStat)
+            Dim result As New List(Of QueryStat)()
+
+            Using connection As New SqlConnection(ConnectionString())
+                connection.Open()
+
+                Using command As New SqlCommand(QueriesSql, connection)
+                    command.CommandTimeout = 60
+                    command.Parameters.Add("@Limit", SqlDbType.Int).Value = Math.Min(Math.Max(limit, 1), 500)
+
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            Dim item As New QueryStat()
+                            item.Query = reader.GetString(0)
+                            item.LastCheckUtc = reader.GetDateTime(1)
+                            item.Checks = reader.GetInt32(2)
+                            result.Add(item)
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return result
+        End Function
+
+        ''' <summary>Последние проверки одного запроса.</summary>
+        Public Shared Function RecentForQuery(query As String, limit As Integer) As List(Of CheckRow)
+            Dim result As New List(Of CheckRow)()
+
+            Using connection As New SqlConnection(ConnectionString())
+                connection.Open()
+
+                Using command As New SqlCommand(RecentSql, connection)
+                    command.CommandTimeout = 60
+                    command.Parameters.Add("@Query", SqlDbType.NVarChar, 400).Value = query
+                    command.Parameters.Add("@Limit", SqlDbType.Int).Value = Math.Min(Math.Max(limit, 1), 500)
+
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            Dim item As New CheckRow()
+                            item.BatchId = reader.GetGuid(0)
+                            item.CheckedAtUtc = reader.GetDateTime(1)
+                            item.Query = reader.GetString(2)
+                            item.TargetUrl = reader.GetString(3)
+                            item.RegionId = reader.GetInt32(4)
+
+                            If Not reader.IsDBNull(5) Then item.Position = reader.GetInt32(5)
+                            If Not reader.IsDBNull(6) Then item.FoundUrl = reader.GetString(6)
+
+                            item.PagesChecked = reader.GetInt32(7)
+                            item.DocsChecked = reader.GetInt32(8)
+
+                            If Not reader.IsDBNull(9) Then item.ElapsedMs = reader.GetInt32(9)
+                            If Not reader.IsDBNull(10) Then item.ErrorText = reader.GetString(10)
+
+                            result.Add(item)
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return result
+        End Function
+
+        ''' <summary>
+        ''' Лучшая позиция по московским суткам за период — точки графика. Дни, когда сайт
+        ''' не нашёлся (позиция 0) или проверка не удалась, в выборку не попадают: на графике
+        ''' это пропуск, а не нулевая позиция.
+        ''' </summary>
+        Public Shared Function DailyBest(query As String, days As Integer) As List(Of DayPoint)
+            Dim result As New List(Of DayPoint)()
+
+            Using connection As New SqlConnection(ConnectionString())
+                connection.Open()
+
+                Using command As New SqlCommand(DailySql, connection)
+                    command.CommandTimeout = 60
+                    command.Parameters.Add("@Query", SqlDbType.NVarChar, 400).Value = query
+                    command.Parameters.Add("@Days", SqlDbType.Int).Value = Math.Min(Math.Max(days, 1), 3650)
+
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        While reader.Read()
+                            Dim item As New DayPoint()
+                            item.Day = reader.GetDateTime(0)
+                            item.Position = reader.GetInt32(1)
+                            result.Add(item)
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return result
+        End Function
+
         Private Shared Sub EnsureSchema(connection As SqlConnection)
             Using command As New SqlCommand(SchemaSql, connection)
                 command.CommandTimeout = 60
@@ -171,6 +307,34 @@ Namespace HotelsApp
             "VALUES",
             "    (@BatchId, @QueryText, @TargetUrl, @RegionId, @MaxPages, @Position, @FoundUrl,",
             "     @PagesChecked, @DocsChecked, @ElapsedMs, @ErrorText);"})
+
+        Private Shared ReadOnly QueriesSql As String = String.Join(vbCrLf, New String() {
+            "SELECT TOP (@Limit) QueryText, MAX(CheckedAtUtc) AS LastCheckUtc, COUNT(*) AS Checks",
+            "FROM dbo.YandexPositionHistory",
+            "GROUP BY QueryText",
+            "ORDER BY MAX(CheckedAtUtc) DESC;"})
+
+        Private Shared ReadOnly RecentSql As String = String.Join(vbCrLf, New String() {
+            "SELECT TOP (@Limit) BatchId, CheckedAtUtc, QueryText, TargetUrl, RegionId,",
+            "       Position, FoundUrl, PagesChecked, DocsChecked, ElapsedMs, ErrorText",
+            "FROM dbo.YandexPositionHistory",
+            "WHERE QueryText = @Query",
+            "ORDER BY CheckedAtUtc DESC, Id DESC;"})
+
+        ''' <summary>
+        ''' Лучшая позиция по московским суткам. Смещение +3 часа — потому что история
+        ''' хранится в UTC, а сутки владельца московские.
+        ''' </summary>
+        Private Shared ReadOnly DailySql As String = String.Join(vbCrLf, New String() {
+            "SELECT CAST(DATEADD(hour, 3, CheckedAtUtc) AS DATE) AS DayMsk, MIN(Position) AS BestPosition",
+            "FROM dbo.YandexPositionHistory",
+            "WHERE QueryText = @Query",
+            "  AND ErrorText IS NULL",
+            "  AND Position IS NOT NULL",
+            "  AND CheckedAtUtc >= DATEADD(day, -@Days, SYSUTCDATETIME())",
+            "GROUP BY CAST(DATEADD(hour, 3, CheckedAtUtc) AS DATE)",
+            "HAVING MIN(Position) > 0",
+            "ORDER BY DayMsk;"})
 
         ''' <summary>
         ''' Схема истории. CheckedAtUtc — время проверки по UTC; московское время считается
