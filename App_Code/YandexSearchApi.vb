@@ -45,6 +45,9 @@ Namespace HotelsApp
 
         ''' <summary>Результат проверки одного запроса.</summary>
         Public Class PositionResult
+            ''' <summary>Запрос, который проверяли.</summary>
+            Public Property Query As String = ""
+
             ''' <summary>Позиция в выдаче; 0 — не найдено среди проверенных страниц.</summary>
             Public Property Position As Integer = 0
 
@@ -56,6 +59,9 @@ Namespace HotelsApp
 
             ''' <summary>Сколько документов просмотрено всего.</summary>
             Public Property DocsChecked As Integer = 0
+
+            ''' <summary>Сколько заняла проверка, мс. Заполняет вызывающий.</summary>
+            Public Property ElapsedMs As Integer = 0
 
             ''' <summary>Почему не получилось. "" — получилось.</summary>
             Public Property ErrorText As String = ""
@@ -96,6 +102,7 @@ Namespace HotelsApp
         Public Shared Function CheckPosition(query As String, targetUrl As String,
                                              regionId As Integer, maxPages As Integer) As PositionResult
             Dim result As New PositionResult()
+            result.Query = If(query, "").Trim()
 
             If String.IsNullOrEmpty(query) OrElse query.Trim().Length = 0 Then
                 result.ErrorText = "Пустой запрос."
