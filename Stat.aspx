@@ -1036,7 +1036,7 @@
                 <th>Примечание</th>
             </tr>
             <% Dim positionIndex As Integer = 0 %>
-            <% For Each positionRow As PositionRow In PositionRows %>
+            <% For Each positionRow As PositionResult In PositionRows %>
             <% positionIndex += 1 %>
             <tr>
                 <td class="num"><%= N(positionIndex) %></td>
@@ -1059,6 +1059,23 @@
         страниц или смените регион. «Документов» — сколько результатов просмотрено по этому
         запросу всего.
     </p>
+
+    <%-- История для графиков. Пишется в отдельную базу, поэтому неудача записи не должна
+         выглядеть как неудача проверки: позиции уже на экране, а причина — в плашке. --%>
+    <% If PositionHistoryError <> "" Then %>
+    <div class="note">
+        Позиции получены, но в историю не записались: <%= H(PositionHistoryError) %>.
+        Проверьте, что у логина сайта есть доступ к базе <b><%= H(PositionHistory.DatabaseName) %></b>
+        и право на создание таблицы (скрипт <code>position_history.sql</code>).
+    </div>
+    <% ElseIf PositionHistorySaved > 0 Then %>
+    <p class="muted">
+        В историю записано строк: <%= N(PositionHistorySaved) %>. База
+        <b><%= H(PositionHistory.DatabaseName) %></b>, таблица
+        <code><%= H(PositionHistory.TableName) %></code>, проверка
+        <%= H(PositionHistoryBatch.ToString()) %>.
+    </p>
+    <% End If %>
 
     <% End If %>
 

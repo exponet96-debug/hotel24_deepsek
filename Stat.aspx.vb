@@ -695,7 +695,7 @@ Public Class StatPage
     Protected PositionQueries As New List(Of String)
 
     ''' <summary>Результат по каждому запросу — в порядке ввода.</summary>
-    Protected PositionRows As New List(Of PositionRow)
+    Protected PositionRows As New List(Of YandexSearchApi.PositionResult)
 
     ''' <summary>Сколько строк пропущено: длиннее 400 символов или сверх лимита.</summary>
     Protected PositionSkippedQueries As Integer = 0
@@ -723,15 +723,14 @@ Public Class StatPage
     ''' <summary>Каких ключей appSettings не хватает. Пусто — всё на месте.</summary>
     Protected PositionConfigMissing As New List(Of String)
 
-    ''' <summary>Одна строка результата: запрос и что по нему ответила процедура.</summary>
-    Protected Class PositionRow
-        Public Property Query As String = ""
-        Public Property Position As Integer = 0
-        Public Property FoundUrl As String = ""
-        Public Property PagesChecked As Integer = 0
-        Public Property DocsChecked As Integer = 0
-        Public Property ErrorText As String = ""
-    End Class
+    ''' <summary>Номер этой проверки в истории (одно нажатие кнопки — один номер).</summary>
+    Protected PositionHistoryBatch As Guid = Guid.Empty
+
+    ''' <summary>Сколько строк записано в историю за эту проверку.</summary>
+    Protected PositionHistorySaved As Integer = 0
+
+    ''' <summary>Почему не удалось записать историю. "" — записалось (или писать было нечего).</summary>
+    Protected PositionHistoryError As String = ""
 
     ''' <summary>
     ''' Проверка списка запросов по кнопке.
@@ -822,34 +821,39 @@ Public Class StatPage
         ' на частоту запросов; каждая проверка при этом ещё и страницы запрашивает подряд.
         Server.ScriptTimeout = 600
 
-        Dim results(PositionQueries.Count - 1) As PositionRow
+        Dim results(PositionQueries.Count - 1) As YandexSearchApi.PositionResult
         Dim options As New ParallelOptions()
         options.MaxDegreeOfParallelism = 4
 
         Parallel.For(0, PositionQueries.Count, options,
             Sub(index As Integer)
                 Dim one As String = PositionQueries(index)
-                Dim row As New PositionRow With {.Query = one}
+                Dim watch As New System.Diagnostics.Stopwatch()
+                watch.Start()
+
+                Dim row As YandexSearchApi.PositionResult
 
                 Try
-                    Dim found As YandexSearchApi.PositionResult =
-                        YandexSearchApi.CheckPosition(one, PositionUrl, PositionRegion, PositionPages)
-
-                    row.Position = found.Position
-                    row.FoundUrl = found.FoundUrl
-                    row.PagesChecked = found.PagesChecked
-                    row.DocsChecked = found.DocsChecked
-                    row.ErrorText = found.ErrorText
+                    row = YandexSearchApi.CheckPosition(one, PositionUrl, PositionRegion, PositionPages)
                 Catch ex As Exception
+                    row = New YandexSearchApi.PositionResult()
+                    row.Query = one
                     row.ErrorText = ex.Message
                 End Try
 
+                watch.Stop()
+
+                If String.IsNullOrEmpty(row.Query) Then
+                    row.Query = one
+                End If
+
+                row.ElapsedMs = CInt(watch.ElapsedMilliseconds)
                 results(index) = row
             End Sub)
 
         PositionRows.AddRange(results)
 
-        For Each resultRow As PositionRow In PositionRows
+        For Each resultRow As YandexSearchApi.PositionResult In PositionRows
             If resultRow.ErrorText <> "" Then
                 PositionErrorCount += 1
             ElseIf resultRow.Position > 0 Then
@@ -860,6 +864,16 @@ Public Class StatPage
         Next
 
         PositionChecked = True
+
+        ' История для графиков: одна проверка — один BatchId. Неудача записи не должна
+        ' скрывать уже полученные позиции, поэтому ошибка идёт в отдельную плашку.
+        Try
+            PositionHistoryBatch = Guid.NewGuid()
+            PositionHistorySaved = PositionHistory.Save(PositionHistoryBatch, PositionUrl, PositionRegion,
+                                                        PositionPages, PositionRows)
+        Catch ex As Exception
+            PositionHistoryError = ex.Message
+        End Try
     End Sub
 
     ' =====================================================================
