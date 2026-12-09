@@ -2063,9 +2063,13 @@
                 ' Живой человек с таким заголовком (бывает у отладчиков превью) капчу пройдёт
                 ' один раз за сутки. Настоящий facebookexternalhit её не пройдёт никогда:
                 ' карточки превью у наших страниц не будет, пока это правило не отменят.
+                '
+                ' AcceptsHtml здесь НЕ проверяется, в отличие от остальных заслонок: обходчик
+                ' присылает Accept: */*, а не text/html, и с этой проверкой правило не сработало
+                ' бы ровно на том, ради кого оно написано. Картинки и стили он не забирает —
+                ' только страницы.
                 If IsFacebookAgent() AndAlso _
                    String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
-                   AcceptsHtml() AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
                     ' Метка в журнале IIS: по ней видно, что запрос закрыт именно этим
                     ' правилом, а не страной и не языком.
