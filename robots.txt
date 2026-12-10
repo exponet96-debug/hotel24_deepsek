@@ -45,7 +45,10 @@ Disallow: /*.aspx*
 
 Disallow: /chat?*
 
-Allow: /streetguide.ashx*
+# Все .ashx — обработчики данных: подсказки, счётчики, капча, ответы для блоков.
+# Страниц среди них нет, в индексе им делать нечего, поэтому закрыт весь класс адресов.
+# Исключения для streetguide.ashx больше нет: он отдаёт кусок разметки для блока на
+# лендинге, а не страницу, и обходчику там нечего индексировать.
 Disallow: /*.ashx*
 
 Clean-param: adults&sort&min&max&to&place&from&lat&lng&utm_source&utm_medium&page&type_hotel&myCountry&checkoutDate&checkinDate&max_price&min_price&stars&meal&amenities&childrenAges&ask&uid&s_stars&s_min_price&s_max_price&s_meal_type&s_amenities&s_type_hotel&letter&q&district
