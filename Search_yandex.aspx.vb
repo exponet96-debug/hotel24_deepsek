@@ -2651,7 +2651,7 @@ Public Class SearchPage
             End If
         End If
 
-        Return HotelsFormat.HotelCardLinkHtml(Convert.ToString(hotelUrlValue), Convert.ToString(nameValue))
+        Return HotelsFormat.HotelCardLinkHtml(WithOnlineAffiliateVid(Convert.ToString(hotelUrlValue)), Convert.ToString(nameValue))
     End Function
 
     ''' <summary>
@@ -3720,5 +3720,33 @@ Public Class SearchPage
 
         HttpRuntime.Cache.Insert(key, info, Nothing, DateTime.UtcNow.AddHours(24), Cache.NoSlidingExpiration)
         Return info
+    End Function
+    ''' <summary>
+    ''' Метка места клика для партнёра: на выдаче /online всегда affiliate_vid=online.
+    '''
+    ''' Партнёр по affiliate_vid различает, откуда пришёл человек (город, топ-виджет, форма
+    ''' поиска). На живой выдаче это должна быть сама выдача, а не название города: город
+    ''' уже приезжает в affiliate_clid и в самом адресе гостиницы.
+    '''
+    ''' Если параметр уже стоит — меняем значение, а не дописываем второй: два affiliate_vid
+    ''' в адресе часть систем считает битой меткой (та же причина, что у StripAffiliateParams).
+    ''' Ссылки не на Яндекс не трогаем: у Островка свои метки.
+    ''' </summary>
+    Private Function WithOnlineAffiliateVid(url As String) As String
+        If String.IsNullOrEmpty(url) Then
+            Return url
+        End If
+
+        If url.IndexOf("travel.yandex.ru", StringComparison.OrdinalIgnoreCase) < 0 Then
+            Return url
+        End If
+
+        Dim pattern As String = "([?&])affiliate_vid=[^&]*"
+
+        If System.Text.RegularExpressions.Regex.IsMatch(url, pattern) Then
+            Return System.Text.RegularExpressions.Regex.Replace(url, pattern, "$1affiliate_vid=online")
+        End If
+
+        Return url & (If(url.Contains("?"), "&", "?")) & "affiliate_vid=online"
     End Function
 End Class
