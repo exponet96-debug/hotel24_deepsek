@@ -2294,6 +2294,44 @@ Public Class SearchPage
         Dim matchedFromApi As Integer = 0
         Dim missingInFeed As Integer = 0
 
+        ' Описания гостиниц, которых нет в фиде, дозапрашиваем ПАРАЛЛЕЛЬНО. Последовательно
+        ' двенадцать запросов к Островку давали больше двадцати секунд ожидания: каждый —
+        ' отдельный HTTPS-вызов со своей задержкой. Шесть одновременно сокращают это втрое-
+        ' вчетверо, а лимит частоты не нарушают: он считается за минуту, а не за секунду.
+        '
+        ' Каждый запрос идёт СВОИМ клиентом: LastError и LastRawResponse у клиента общие,
+        ' и делить один экземпляр между потоками нельзя.
+        Dim infoByHid As New Dictionary(Of String, OstrovokStaticHotel)()
+        Dim needInfo As New List(Of OstrovokSerpHotel)()
+
+        For Each candidate As OstrovokSerpHotel In serp
+            If Not staticByHid.ContainsKey(candidate.Hid) AndAlso Not String.IsNullOrEmpty(candidate.IdSlug) Then
+                needInfo.Add(candidate)
+                If needInfo.Count >= OstrovokInfoPerRequestLimit Then Exit For
+            End If
+        Next
+
+        If needInfo.Count > 0 Then
+            Dim parallelOptions As New System.Threading.Tasks.ParallelOptions()
+            parallelOptions.MaxDegreeOfParallelism = 6
+
+            Try
+                System.Threading.Tasks.Parallel.ForEach(needInfo, parallelOptions,
+                    Sub(candidate As OstrovokSerpHotel)
+                        Dim description As OstrovokStaticHotel =
+                            OstrovokInfoCached(New OstrovokApiClient(), candidate.IdSlug)
+
+                        If description IsNot Nothing Then
+                            SyncLock infoByHid
+                                infoByHid(candidate.Hid) = description
+                            End SyncLock
+                        End If
+                    End Sub)
+            Catch
+                ' Один сбойный запрос не должен ронять выдачу: что успело прийти — покажем.
+            End Try
+        End If
+
         For Each offer As OstrovokSerpHotel In serp
             Dim feedHotel As BigDataHotel = Nothing
             If Not staticByHid.TryGetValue(offer.Hid, feedHotel) Then
@@ -2310,7 +2348,8 @@ Public Class SearchPage
                     Continue For
                 End If
 
-                Dim info As OstrovokStaticHotel = OstrovokInfoCached(client, offer.IdSlug)
+                Dim info As OstrovokStaticHotel = Nothing
+                infoByHid.TryGetValue(offer.Hid, info)
                 If info Is Nothing OrElse String.IsNullOrEmpty(info.Name) Then
                     missingInFeed += 1
                     Continue For
