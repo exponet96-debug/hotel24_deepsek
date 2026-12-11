@@ -2108,12 +2108,10 @@ Public Class SearchPage
         End If
 
         Dim cityPoint As GeoPoint = HotelsDb.GetCityCenter(cityId)
-        ' Решение владельца 11.12.2026: на странице /online выдача ВСЕГДА островковая —
-        ' не только для стран Островка. Условие по стране остаётся для остальных входов
-        ' (лендинги городов идут своим путём), а здесь его снимаем.
-        Dim forceOstrovok As Boolean = IsOnlinePageRequest()
-
-        If cityPoint Is Nothing OrElse (Not forceOstrovok AndAlso Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId)) Then
+        ' Решение владельца 11.12.2026: по России снова ищем в Яндексе. Островок оставляем
+        ' только для стран, по которым загружена выгрузка их фида (UsesOstrovokFeed):
+        ' по российским городам фида нет, и островковая выдача выходила пустой.
+        If cityPoint Is Nothing OrElse Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId) Then
             Return Nothing
         End If
 
