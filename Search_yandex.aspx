@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Search_yandex.aspx.vb" Inherits="SearchPage" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Search_yandex.aspx.vb" Inherits="SearchPage" %>
 <%@ Import Namespace="HotelsApp" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
@@ -47,6 +47,18 @@
             font-size: .8125rem; font-weight: 600;
         }
 </style>
+    <%-- Галереи в карточках выдачи убраны по решению владельца 11.12.2026: показываем
+         только первый кадр. Лента с точками и стрелками на каждой карточке — это десятки
+         лишних изображений (они грузятся лениво, но грузятся) и лишний вес страницы.
+         Прячем и точки, и стрелки, и все кадры кроме первого; сам счётчик «1 / 8» в
+         разметке остаётся пустым, потому что считает прокрутку ленты. --%>
+    <style>
+        .hotel-gallery-dot,
+        .hotel-gallery-arrow,
+        .hotel-gallery-counter { display: none !important; }
+
+        .hotel-gallery-track > *:not(:first-child) { display: none !important; }
+    </style>
 </head>
 <body>
     <%-- Устаревший поиск не показываем даже по кнопке «назад».

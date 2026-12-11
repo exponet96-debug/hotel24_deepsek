@@ -3609,6 +3609,21 @@ Public Class SearchPage
     ''' </summary>
     Protected Function RenderImageGallery(imageUrlsValue As Object, nameValue As Object, Optional isPriority As Boolean = False) As String
         Return HotelsFormat.RenderImageGallery(imageUrlsValue, nameValue, isPriority)
+        ' По решению владельца 11.12.2026 галерей в выдаче /online нет: показываем один кадр.
+        ' Лента с точками и стрелками на каждой карточке — это десятки лишних запросов и
+        ' заметный вес страницы, а человеку для выбора хватает одного снимка.
+        Dim urls As List(Of String) = TryCast(imageUrlsValue, List(Of String))
+
+        If urls Is Nothing OrElse urls.Count = 0 Then
+            Return ""
+        End If
+
+        Dim onlyFirst As New List(Of String)()
+        onlyFirst.Add(urls(0))
+
+        ' Через общий RenderImageGallery: он держит разметку и атрибуты загрузки в одном
+        ' месте, а при одном кадре не рисует ни стрелок, ни точек.
+        Return HotelsFormat.RenderImageGallery(onlyFirst, nameValue, isPriority)
     End Function
 
     ''' <summary>
