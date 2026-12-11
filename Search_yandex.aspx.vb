@@ -2290,15 +2290,43 @@ Public Class SearchPage
         ' Второй проход (выбранные район/метро/пляж, см. Page_Load) приходит сюда повторно —
         ' список собираем заново, иначе выдача удвоилась бы.
         YandexResults = New List(Of YandexHotel)()
+        ' Сколько описаний дозапросили у API Островка в этом запросе — для отладки.
+        Dim matchedFromApi As Integer = 0
         Dim missingInFeed As Integer = 0
 
         For Each offer As OstrovokSerpHotel In serp
             Dim feedHotel As BigDataHotel = Nothing
             If Not staticByHid.TryGetValue(offer.Hid, feedHotel) Then
-                ' Гостиница есть у партнёра, но её нет в нашей выгрузке фида: показать её
-                ' нечем — ни названия, ни координат, ни фотографии. Считаем и идём дальше.
-                missingInFeed += 1
-                Continue For
+                ' Гостиницы нет в нашей выгрузке фида — по России её нет вовсе. Раньше такая
+                ' гостиница пропускалась, и выдача по Москве выходила пустой, хотя Островок
+                ' отдавал 2683 отеля с ценами. Теперь описание спрашиваем у самого API
+                ' (hotel/info): там название, адрес, координаты, звёзды и фотографии.
+                '
+                ' Спрашиваем не всё подряд: у них жёсткий лимит частоты, а человеку нужны
+                ' первые карточки. Описание кэшируется на сутки (см. OstrovokInfoCached),
+                ' поэтому повторные показы тех же гостиниц идут уже без запросов.
+                If matchedFromApi >= OstrovokInfoPerRequestLimit OrElse String.IsNullOrEmpty(offer.IdSlug) Then
+                    missingInFeed += 1
+                    Continue For
+                End If
+
+                Dim info As OstrovokStaticHotel = OstrovokInfoCached(client, offer.IdSlug)
+                If info Is Nothing OrElse String.IsNullOrEmpty(info.Name) Then
+                    missingInFeed += 1
+                    Continue For
+                End If
+
+                feedHotel = New BigDataHotel()
+                feedHotel.Name = info.Name
+                feedHotel.Address = info.Address
+                feedHotel.City = If(String.IsNullOrEmpty(info.CityName), context.CityName, info.CityName)
+                feedHotel.Stars = info.Stars
+                feedHotel.TypeHotel = info.Kind
+                feedHotel.Latitude = info.Latitude
+                feedHotel.Longitude = info.Longitude
+                feedHotel.ImageUrls = info.ImageUrls
+                feedHotel.ImageUrl = If(info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0, info.ImageUrls(0), "")
+                matchedFromApi += 1
             End If
 
             Dim hotel As New YandexHotel()
@@ -3615,5 +3643,39 @@ Public Class SearchPage
         Dim raw As String = If(Request.RawUrl, "")
         Return raw.StartsWith("/online", StringComparison.OrdinalIgnoreCase) OrElse _
                raw.StartsWith("~/online", StringComparison.OrdinalIgnoreCase)
+    End Function
+    ''' <summary>
+    ''' Сколько гостиниц за один запрос дозапрашиваем у API Островка, если их нет в фиде.
+    '''
+    ''' У Островка лимит частоты (в отладке видно окно вида 10 запросов в минуту), поэтому
+    ''' берём столько, сколько видно на первой странице выдачи, и кэшируем описания на сутки:
+    ''' следующий показ тех же гостиниц идёт уже без запросов.
+    ''' </summary>
+    Private Const OstrovokInfoPerRequestLimit As Integer = 12
+
+    ''' <summary>
+    ''' Описание гостиницы Островка (hotel/info) с кэшем на сутки. Нужно для стран, по которым
+    ''' нет выгрузки фида PartnerFeed: в ответе поиска нет ни названия, ни координат, ни фото,
+    ''' и без этого запроса карточку не собрать.
+    ''' </summary>
+    Private Function OstrovokInfoCached(client As OstrovokApiClient, idSlug As String) As OstrovokStaticHotel
+        If String.IsNullOrEmpty(idSlug) Then
+            Return Nothing
+        End If
+
+        Dim key As String = "h24_ostrovok_info|" & idSlug.Trim().ToLowerInvariant()
+        Dim cached As OstrovokStaticHotel = TryCast(HttpRuntime.Cache(key), OstrovokStaticHotel)
+
+        If cached IsNot Nothing Then
+            Return cached
+        End If
+
+        Dim info As OstrovokStaticHotel = client.HotelInfo(idSlug)
+        If info Is Nothing Then
+            Return Nothing
+        End If
+
+        HttpRuntime.Cache.Insert(key, info, Nothing, DateTime.UtcNow.AddHours(24), Cache.NoSlidingExpiration)
+        Return info
     End Function
 End Class
