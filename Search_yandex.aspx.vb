@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Globalization
@@ -2108,12 +2108,7 @@ Public Class SearchPage
         End If
 
         Dim cityPoint As GeoPoint = HotelsDb.GetCityCenter(cityId)
-        ' Решение владельца 11.12.2026: на странице /online выдача ВСЕГДА островковая —
-        ' не только для стран Островка. Условие по стране остаётся для остальных входов
-        ' (лендинги городов идут своим путём), а здесь его снимаем.
-        Dim forceOstrovok As Boolean = IsOnlinePageRequest()
-
-        If cityPoint Is Nothing OrElse (Not forceOstrovok AndAlso Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId)) Then
+        If cityPoint Is Nothing OrElse Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId) Then
             Return Nothing
         End If
 
@@ -3604,16 +3599,4 @@ Public Class SearchPage
 
 
 
-    ''' <summary>
-    ''' Это запрос страницы /online (а не Search_yandex.aspx напрямую и не лендинг).
-    '''
-    ''' Нужен, чтобы включить островковую выдачу на /online для всех городов: адрес
-    ''' /online переписывается на этот файл (правило Rewrites_online в web.config), и
-    ''' RawUrl сохраняет исходный путь, а Path — уже подменённый.
-    ''' </summary>
-    Private Function IsOnlinePageRequest() As Boolean
-        Dim raw As String = If(Request.RawUrl, "")
-        Return raw.StartsWith("/online", StringComparison.OrdinalIgnoreCase) OrElse _
-               raw.StartsWith("~/online", StringComparison.OrdinalIgnoreCase)
-    End Function
 End Class
