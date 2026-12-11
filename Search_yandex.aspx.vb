@@ -2324,7 +2324,13 @@ Public Class SearchPage
                 feedHotel.TypeHotel = info.Kind
                 feedHotel.Latitude = info.Latitude
                 feedHotel.Longitude = info.Longitude
-                feedHotel.ImageUrls = info.ImageUrls
+                ' Только одно фото: галерею в карточке не показываем. У Островка в описании
+                ' десятки кадров, и лента с точками в выдаче не нужна — человеку достаточно
+                ' одного снимка, а вес страницы с десятком галерей в разы больше.
+                feedHotel.ImageUrls = New List(Of String)()
+                If info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0 Then
+                    feedHotel.ImageUrls.Add(info.ImageUrls(0))
+                End If
                 feedHotel.ImageUrl = If(info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0, info.ImageUrls(0), "")
                 matchedFromApi += 1
             End If
