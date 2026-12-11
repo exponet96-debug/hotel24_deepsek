@@ -4176,7 +4176,19 @@ namespace HotelsApp
         ''' остаётся поиск по точке, иначе искать было бы нечем.
         ''' </summary>
         Public Shared Function PrefersRegionSearch() as boolean
-            return string.Equals(ReadSetting(EndpointAppSettingName), "region", StringComparison.OrdinalIgnoreCase)
+            dim setting as string = ReadSetting(EndpointAppSettingName).Trim()
+
+            ' По умолчанию — регион, а не точка с радиусом. Решение владельца 11.12.2026:
+            ' поиск по точке по российским городам приходил пустым (единицы радиуса у их API
+            ' не подтверждены), а по региону города отдаются целиком. Настройка осталась:
+            ' "geo" в OstrovokSearchEndpoint возвращает прежнее поведение, пустое значение —
+            ' регион. Если для города region_id не нашёлся, вызывающий код сам откатывается
+            ' на поиск по точке (см. TryHandleOstrovokSearch).
+            if string.IsNullOrEmpty(setting) then
+                return True
+            end if
+
+            return string.Equals(setting, "region", StringComparison.OrdinalIgnoreCase)
         End Function
 
         ''' <summary>
