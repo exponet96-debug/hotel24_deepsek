@@ -1329,6 +1329,16 @@
 
     Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
 
+        ' Lighthouse (PageSpeed Insights) пропускаем без заслонок и запретов: по решению
+        ' владельца 15.12.2026 такие запросы всегда получают 200. Иначе аудит мерит не
+        ' страницу, а наш отказ, и все его оценки — про 403.
+        '
+        ' Метка сравнивается в нижнем регистре: UserAgentContainsAny приводит UA к нему,
+        ' поэтому "Lighthouse" здесь не сработал бы.
+        If UserAgentContainsAny("lighthouse") Then
+            Return
+        End If
+
         ' ---------- GeoIP блокировка ----------
         Dim path As String = Request.Path.ToLower()
 
