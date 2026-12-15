@@ -1608,7 +1608,8 @@
             ' запрета: сеть закрывается по догадке о её обитателях, а не по имени
             ' конкретного нарушителя, и живому человеку из неё отказывать не должны.
             If Not ownerBypass AndAlso Not russianNoReferer AndAlso _
-               (IsBlockedIp(clientIp) OrElse IsBlockedIp(Request.UserHostAddress)) Then
+               (IsBlockedIp(clientIp) OrElse IsBlockedIp(Request.UserHostAddress) OrElse _
+                BlockedAsn.IsBlocked(clientIp) OrElse BlockedAsn.IsBlocked(Request.UserHostAddress)) Then
                 Response.Clear()
                 Response.StatusCode = 403
                 Response.AddHeader("X-H24-Deny", "blocked-ip")
