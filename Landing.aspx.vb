@@ -2166,6 +2166,21 @@ Public Class Landing
         Dim totalCount As Integer = YandexResults.Count
         Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(totalCount / CDbl(PageSize))))
 
+        ' Цифры для h1 и meta description (SearchResultFacts) по умолчанию берутся из
+        ' bigdata-выдачи, которую посчитал BindResults. В живой ветке список другой — из
+        ' API Яндекса, — и заголовок «найдено 84, цены от 633 ₽» рядом с 50 карточками от
+        ' 4 150 ₽ выглядел как статичный фид. Перезаписываем их под фактически показанный
+        ' список: тот же счёт, та же минимальная цена и валюта карточек.
+        ResolvedHotelsFoundCount = totalCount
+        ResolvedMinPriceFound = Nothing
+
+        For Each counted As YandexHotel In YandexResults
+            If counted.Price.HasValue AndAlso
+               (Not ResolvedMinPriceFound.HasValue OrElse counted.Price.Value < ResolvedMinPriceFound.Value) Then
+                ResolvedMinPriceFound = counted.Price.Value
+            End If
+        Next
+
         Dim clampedPageNumber As Integer = pageNumber
         If clampedPageNumber > totalPages Then
             clampedPageNumber = totalPages

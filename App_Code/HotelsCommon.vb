@@ -1837,11 +1837,20 @@ namespace HotelsApp
             dim client as new YandexTravelClient(oauthToken, affiliateClid)
             dim geoId as Integer? = client.SuggestRegionId(cityName)
 
+            ' Неудачу кэшируем НЕНАДОЛГО (1 минута, а не час): при первом заходе после
+            ' перезапуска приложения (кэш пуст) или сетевой осечке suggest может не ответить,
+            ' и тогда на час закреплялся ноль — страница города молча оставалась на статичном
+            ' списке из фида вместо живого поиска. Через минуту пробуем снова.
+            dim ttlMinutes as integer = If(geoId.HasValue, GeoIdCacheDurationMinutes, GeoIdFailureCacheMinutes)
+
             HttpRuntime.Cache.Insert(cacheKey, If(geoId.HasValue, CType(geoId.Value, Object), "none"), Nothing,
-                DateTime.UtcNow.AddMinutes(GeoIdCacheDurationMinutes), Cache.NoSlidingExpiration)
+                DateTime.UtcNow.AddMinutes(ttlMinutes), Cache.NoSlidingExpiration)
 
             return geoId
         End Function
+
+        ''' <summary>Сколько минут помним НЕУДАЧУ резолва geo_id (см. ResolveGeoIdCached).</summary>
+        Private Const GeoIdFailureCacheMinutes As Integer = 1
 
         ' Сколько раз повторять запрос hotels/search, пока API не ответит "complete": true
         ' (согласно документации, метод может ответить, что результат ещё не готов — polling).
