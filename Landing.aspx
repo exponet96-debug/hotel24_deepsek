@@ -440,6 +440,43 @@
 
                 <% If LandingYandexActive Then %>
 
+                <% If LandingLiveDeferred Then %>
+
+                <%-- Владикавказ: страница уже пришла, живой поиск идёт следом по AJAX.
+                     Пока он идёт — скелетон карточек (те же классы, что у настоящих), запрос
+                     делает landing.js (ajaxNavigate с X-Requested-With). --%>
+                <div class="hotel-list" id="landingLiveList" aria-busy="true">
+                    <% For skeletonIndex As Integer = 1 To 6 %>
+                    <div class="hotel-card skeleton-card">
+                        <div class="hotel-photo skeleton-block"></div>
+                        <div class="hotel-card-body">
+                            <div class="skeleton-block skeleton-line skeleton-title"></div>
+                            <div class="skeleton-block skeleton-line skeleton-sub"></div>
+                            <div class="skeleton-block skeleton-line skeleton-price"></div>
+                        </div>
+                    </div>
+                    <% Next %>
+                </div>
+                <script>
+                    (function () {
+                        var url = location.pathname + location.search;
+                        url += (url.indexOf('?') >= 0 ? '&' : '?') + 'ajax=1';
+
+                        function go() {
+                            if (typeof window.ajaxNavigate !== 'function') {
+                                window.setTimeout(go, 60);
+                                return;
+                            }
+
+                            window.ajaxNavigate(url, false);
+                        }
+
+                        go();
+                    })();
+                </script>
+
+                <% Else %>
+
                 <% If Not String.IsNullOrEmpty(YandexErrorMessage) Then %>
                 <div class="error"><%= H(YandexErrorMessage) %></div>
                 <% End If %>
@@ -545,6 +582,7 @@
                 </asp:repeater>
                 <% Else %>
                 <div class="empty">Отели не найдены. Измените звёзды или цену.</div>
+                <% End If %>
                 <% End If %>
                 <% Else %>
 

@@ -1,4 +1,4 @@
-﻿
+
 
 /* Панелей фильтров и сортировки на странице может не быть вовсе: при пустой выдаче без
    выбранных фильтров разметка их не выводит (см. IsEmptyUnfilteredResult в Landing.aspx.vb).
@@ -2105,7 +2105,7 @@ function ajaxNavigate(url, pushState) {
     region.classList.add('ajax-loading');
     showListSkeleton(region);
 
-    fetch(url, { credentials: 'same-origin' })
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(function (resp) {
             if (!resp.ok) { throw new Error('http ' + resp.status); }
             return resp.text();
