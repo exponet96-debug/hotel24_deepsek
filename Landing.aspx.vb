@@ -1699,7 +1699,10 @@ Public Class Landing
         Dim hasStarsOrPriceFilter As Boolean = HasSelectedStayDates() OrElse
             Not String.IsNullOrEmpty(Q("stars")) OrElse
             Not String.IsNullOrEmpty(Q("pricemin")) OrElse Not String.IsNullOrEmpty(Q("pricemax"))
-        If hasStarsOrPriceFilter Then
+        ' Владикавказ (city_id 65) всегда идёт в живой поиск (см. ShouldUseLiveYandexSearch),
+        ' поэтому geo_id нужен ему и без фильтров — иначе оставался 0 и страница молча
+        ' показывала список из фида.
+        If hasStarsOrPriceFilter OrElse ResolvedCityId = 65 Then
             LandingGeoId = ResolveLandingGeoId(ResolvedCityName)
         End If
         ' Вокзал/аэропорт/метро — та же логика "конкретная точка", что и street_id (не центр города).
