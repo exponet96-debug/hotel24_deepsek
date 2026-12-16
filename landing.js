@@ -1968,7 +1968,10 @@ function endlessAppend(url) {
     // сменятся настоящими.
     list.insertAdjacentHTML('beforeend', buildSkeletonCards(ENDLESS_BATCH));
 
-    fetch(endlessFetchUrl(url), { credentials: 'same-origin' })
+    // Заголовок обязателен: на странице с отложенным живым списком (Владикавказ)
+    // сервер по этому заголовку отличает ajax-запрос и отдаёт список, а без него
+    // отдал бы страницу-скелетон — дозагрузка ломалась и уводила на полную перезагрузку.
+    fetch(endlessFetchUrl(url), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(function (resp) {
             if (!resp.ok) { throw new Error('http ' + resp.status); }
             return resp.text();
