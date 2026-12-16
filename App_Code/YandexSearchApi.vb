@@ -43,6 +43,44 @@ Namespace HotelsApp
         ''' <summary>Сколько раз повторяем при 429 и 5xx.</summary>
         Private Const MaxRetries As Integer = 3
 
+        ''' <summary>
+        ''' Минимальный интервал между запросами к Search API, в миллисекундах.
+        '''
+        ''' У сервиса квота «search-api.webSearchRequestsPerSecond» — 1 запрос в секунду на
+        ''' всё приложение. Страница проверки запускает до четырёх запросов параллельно, и
+        ''' каждый запрос просит ещё и несколько страниц — то есть пачкой уходило больше
+        ''' запросов в секунду, чем разрешено, и API отвечал 429 «rate quota limit exceed».
+        '''
+        ''' Поэтому перед КАЖДЫМ запросом (включая повторы) берётся слот из общей очереди:
+        ''' следующее окно — не раньше чем через 1100 мс после предыдущего. Параллельные
+        ''' потоки при этом не отключаются, они просто ждут своей очереди.
+        ''' </summary>
+        Private Const MinRequestIntervalMs As Integer = 1100
+
+        ''' <summary>Общая очередь слотов: последнее выданное время следующего запроса (UTC).</summary>
+        Private Shared ReadOnly RateGate As New Object()
+        Private Shared RateNextUtc As DateTime = DateTime.MinValue
+
+        ''' <summary>
+        ''' Ждём, пока наступит наш слот. Время резервируется под замком, а сон — уже вне
+        ''' него: иначе четыре потока ждали бы по очереди под замком и выходили бы всё равно
+        ''' пачкой. Схема «занять слот и поспать до него» даёт ровно один запрос в секунду.
+        ''' </summary>
+        Private Shared Sub WaitForRateSlot()
+            Dim waitMs As Integer
+
+            SyncLock RateGate
+                Dim now As DateTime = DateTime.UtcNow
+                Dim start As DateTime = If(RateNextUtc > now, RateNextUtc, now)
+                RateNextUtc = start.AddMilliseconds(MinRequestIntervalMs)
+                waitMs = CInt(Math.Max(0.0, (start - now).TotalMilliseconds))
+            End SyncLock
+
+            If waitMs > 0 Then
+                System.Threading.Thread.Sleep(waitMs)
+            End If
+        End Sub
+
         ''' <summary>Результат проверки одного запроса.</summary>
         Public Class PositionResult
             ''' <summary>Запрос, который проверяли.</summary>
@@ -263,6 +301,11 @@ Namespace HotelsApp
 
         ''' <summary>Один POST. Тело ответа возвращается и при ошибке: там причина.</summary>
         Private Shared Function Post(body As String, key As String, ByRef status As Integer) As String
+            ' Квота сервиса — 1 запрос в секунду на приложение: ждём свой слот (см.
+            ' WaitForRateSlot). Стоит здесь, а не в вызывающем коде, чтобы очередь была
+            ' общей для всех проверок и повторов.
+            WaitForRateSlot()
+
             Dim request As HttpWebRequest = CType(WebRequest.Create(Endpoint), HttpWebRequest)
             request.Method = "POST"
             request.ContentType = "application/json"
