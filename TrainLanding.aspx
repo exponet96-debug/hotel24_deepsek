@@ -56,7 +56,7 @@
             <% If FromCity Is Nothing OrElse ToCity Is Nothing Then %>
 
             <h1 class="train-title">Страница не найдена</h1>
-            <p class="train-lead">Такого направления у нас нет. Посмотрите расписание в <a href="https://travel.yandex.ru/trains/?affiliate_clid=2767477" target="_blank" rel="nofollow noindex noopener">поиске рейсов Яндекс Путешествий</a>.</p>
+            <p class="train-lead">Такого направления у нас нет. Посмотрите расписание в <a href="https://travel.yandex.ru/trains/?affiliate_clid=2767477&erid=5jtCeReNx12oajjGdv7hBCK&utm_source=distribution&utm_medium=cpa" target="_blank" rel="nofollow noindex noopener">поиске рейсов Яндекс Путешествий</a>.</p>
 
             <% Else %>
 

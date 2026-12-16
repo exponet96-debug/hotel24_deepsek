@@ -49,10 +49,10 @@
         <span class="ya-tab ya-tab--active" aria-current="page">
             <span class="ya-tab-icon" aria-hidden="true">🏨</span>Гостиницы</span>
         <!--noindex-->
-        <a class="ya-tab ya-tab--train" href="https://travel.yandex.ru/--/f2Yc3xfM7F9MWg?erid=5jtCeReNx12oajvG3by3fX2"
+        <a class="ya-tab ya-tab--train" href="https://travel.yandex.ru/--/f2Yc3xfM7F9MWg?erid=5jtCeReNx12oajjGdv7hBCK&amp;utm_source=distribution&amp;utm_medium=cpa"
            target="_blank" rel="nofollow noindex noopener" data-goal="train_avia">
             <span class="ya-tab-icon" aria-hidden="true">🚆</span>Ж/д билеты</a>
-        <a class="ya-tab ya-tab--avia" href="https://travel.yandex.ru/--/YDWCNjsy7F9Hck?erid=5jtCeReNx12oajvG3by3Lij"
+        <a class="ya-tab ya-tab--avia" href="https://travel.yandex.ru/--/YDWCNjsy7F9Hck?erid=5jtCeReNx12oajjGdv7hBCK&amp;utm_source=distribution&amp;utm_medium=cpa"
            target="_blank" rel="nofollow noindex noopener" data-goal="train_avia">
             <span class="ya-tab-icon" aria-hidden="true">✈️</span>Авиабилеты</a>
         <!--/noindex-->

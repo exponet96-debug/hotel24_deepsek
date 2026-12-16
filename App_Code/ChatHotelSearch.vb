@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Globalization
@@ -772,7 +772,7 @@ Namespace HotelsApp
                     hotel.Longitude = feedHotel.Longitude
                     hotel.ImageUrls = feedHotel.ImageUrls
                     hotel.ImageUrl = feedHotel.ImageUrl
-                    hotel.LandingUrl = feedHotel.HotelUrl
+                    hotel.LandingUrl = HotelsFormat.WithYandexErid(feedHotel.HotelUrl)
                     hotel.LocalMatch = feedHotel
                 else
                     dim info as OstrovokStaticHotel = Nothing

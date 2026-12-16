@@ -1648,9 +1648,9 @@ namespace HotelsApp
                 return ""
             end if
 
-            return "https://travel.yandex.ru/trains/" & fromSlug & "--" & toSlug &
+            return HotelsFormat.WithYandexErid("https://travel.yandex.ru/trains/" & fromSlug & "--" & toSlug &
                    "/?when=" & travelDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) &
-                   "&affiliate_clid=" & AffiliateClid
+                   "&affiliate_clid=" & AffiliateClid)
         End Function
 
         ''' <summary>
@@ -1663,7 +1663,7 @@ namespace HotelsApp
         ''' а заметить это по виду ссылки нельзя.
         ''' </summary>
         Public Shared Function TrainsSearchUrl() as string
-            return "https://travel.yandex.ru/trains/?affiliate_clid=" & AffiliateClid
+            return HotelsFormat.WithYandexErid("https://travel.yandex.ru/trains/?affiliate_clid=" & AffiliateClid)
         End Function
 
         ''' <summary>
@@ -1672,7 +1672,7 @@ namespace HotelsApp
         ''' значит вести людей на битую ссылку. Ведём на сам поиск с партнёрской меткой.
         ''' </summary>
         Public Shared Function AviaUrl() as string
-            return "https://travel.yandex.ru/avia/?affiliate_clid=" & AffiliateClid
+            return HotelsFormat.WithYandexErid("https://travel.yandex.ru/avia/?affiliate_clid=" & AffiliateClid)
         End Function
 
         ''' <summary>Имя города для адреса: исключение из списка либо транслитерация.</summary>
@@ -2124,7 +2124,7 @@ namespace HotelsApp
                 ' дальше по всему сайту (карточка, кнопка «Наличие мест», карта, избранное),
                 ' и приводить её к нужному виду в каждом из тех мест значило бы четыре
                 ' места, где можно забыть. См. HotelsFormat.WithTrailingPathSlash.
-                hotel.LandingUrl = HotelsFormat.WithTrailingPathSlash(DictString(item, "landing_url"))
+                hotel.LandingUrl = HotelsFormat.WithYandexErid(HotelsFormat.WithTrailingPathSlash(DictString(item, "landing_url")))
                 hotel.CityName = "" ' по умолчанию пустая строка, а не Nothing — иначе Eval(...).ToString() падает в разметке
                 hotel.Address = ""
 
@@ -19485,6 +19485,13 @@ namespace HotelsApp
         Private Const DefaultAffiliateClid As String = "2846259"
 
         ''' <summary>
+        ''' Маркировка рекламы (erid) — решение владельца 16.12.2026: этот токен ставится на
+        ''' ВСЕ ссылки, ведущие к партнёру Яндекс Путешествия (travel.yandex.ru), в том числе
+        ''' вместо уже стоящего там другого erid. См. WithYandexErid.
+        ''' </summary>
+        Public Const YandexPartnerErid As String = "5jtCeReNx12oajjGdv7hBCK"
+
+        ''' <summary>
         ''' Партнёрская метка Островка — уходит и в partner_slug, и в utm_source ссылки на
         ''' отель (см. OstrovokHotelUrl). Открытый идентификатор, не секрет, поэтому живёт в
         ''' коде, как и DefaultAffiliateClid выше.
@@ -20574,6 +20581,66 @@ namespace HotelsApp
         End Function
 
         ''' <summary>
+        ''' Ставит маркировку рекламы erid и utm-метки (utm_source=distribution,
+        ''' utm_medium=cpa) на партнёрскую ссылку Яндекса. Только адреса
+        ''' travel.yandex.ru — у Островка свои правила и чужие параметры туда не идут.
+        ''' Уже стоящие erid/utm_source/utm_medium заменяются своими, повторно не добавляются.
+        ''' </summary>
+        Public Shared Function WithYandexErid(url as string) as string
+            if String.IsNullOrEmpty(url) then
+                return url
+            end if
+
+            if url.IndexOf("travel.yandex.ru", StringComparison.OrdinalIgnoreCase) < 0 then
+                return url
+            end if
+
+            dim fragment as string = ""
+            dim head as string = url
+            dim hashAt as integer = head.IndexOf("#"c)
+            if hashAt >= 0 then
+                fragment = head.Substring(hashAt)
+                head = head.Substring(0, hashAt)
+            end if
+
+            dim query as string = ""
+            dim askAt as integer = head.IndexOf("?"c)
+            if askAt >= 0 then
+                query = head.Substring(askAt + 1)
+                head = head.Substring(0, askAt)
+            end if
+
+            dim kept as new List(Of String)()
+            if query.Length > 0 then
+                for each pair as string in query.Split("&"c)
+                    if pair.Length = 0 then
+                        Continue For
+                    end if
+
+                    dim name as string = pair
+                    dim equalsAt as integer = pair.IndexOf("="c)
+                    if equalsAt >= 0 then
+                        name = pair.Substring(0, equalsAt)
+                    end if
+
+                    if String.Equals(name, "erid", StringComparison.OrdinalIgnoreCase) orelse
+                       String.Equals(name, "utm_source", StringComparison.OrdinalIgnoreCase) orelse
+                       String.Equals(name, "utm_medium", StringComparison.OrdinalIgnoreCase) then
+                        Continue For
+                    end if
+
+                    kept.Add(pair)
+                next
+            end if
+
+            kept.Add("erid=" & YandexPartnerErid)
+            kept.Add("utm_source=distribution")
+            kept.Add("utm_medium=cpa")
+
+            return head & "?" & String.Join("&", kept) & fragment
+        End Function
+
+        ''' <summary>
         ''' Достраивает статическую ссылку на отель из bigdata.dbo.Hotels (hotel_url — просто
         ''' адрес страницы отеля на travel.yandex.ru, вообще без query-параметров, в отличие от
         ''' YandexHotel.LandingUrl, которую API живого поиска отдаёт УЖЕ полностью готовой —
@@ -20609,7 +20676,7 @@ namespace HotelsApp
 
             ' Заодно те же даты и гости: их ставим свои, а старые убираем. Иначе в адресе
             ' оказывались два комплекта «checkinDate=…», и партнёр брал не те сутки.
-            For Each name as string in New String() {"affiliate_clid", "affiliate_vid", "checkinDate", "checkoutDate", "adults"}
+            For Each name as string in New String() {"affiliate_clid", "affiliate_vid", "erid", "checkinDate", "checkoutDate", "adults"}
                 result = System.Text.RegularExpressions.Regex.Replace(result, "[?&]" & name & "=[^&]*", "")
             Next
 
@@ -20688,6 +20755,8 @@ namespace HotelsApp
             queryParts.Add("checkinDate=" & checkIn)
             queryParts.Add("checkoutDate=" & checkOut)
             queryParts.Add("adults=1")
+            ' Маркировка рекламы — на всех партнёрских ссылках (см. WithYandexErid).
+            queryParts.Add("erid=" & YandexPartnerErid)
 
             ' В адресе могли уже стоять affiliate_clid и affiliate_vid — например, ссылку из
             ' балуна карты собрал сам партнёр. Дописывать второй affiliate_clid нельзя: в
@@ -20784,7 +20853,7 @@ namespace HotelsApp
             ' ссылок (WithTrailingPathSlash). Здесь адрес собирается заново, и без этого
             ' вызова страница гостиницы уводила бы к партнёру на вид без черты, а карточки
             ' выдачи — с ней: один и тот же отель по двум разным адресам.
-            return WithTrailingPathSlash(head) & "?" & String.Join("&", kept) & fragment
+            return WithYandexErid(WithTrailingPathSlash(head) & "?" & String.Join("&", kept) & fragment)
         End Function
 
         ''' <summary>
@@ -20835,6 +20904,20 @@ namespace HotelsApp
                 result = System.Text.RegularExpressions.Regex.Replace(result, "dates=\d{2}\.\d{2}\.\d{4}-\d{2}\.\d{2}\.\d{4}",
                                        "dates=" & baseDay.AddDays(1).ToString("dd.MM.yyyy", inv) & "-" &
                                        baseDay.AddDays(2).ToString("dd.MM.yyyy", inv))
+            end if
+
+            ' Маркировка рекламы (erid): рассказы сохранены в базе со ссылками, собранными
+            ' до решения владельца 16.12.2026, — проставляем erid при отдаче, чтобы он был
+            ' и в уже написанных рассказах. В href амперсанд экранирован (&amp;), поэтому
+            ' разбираем/собираем обратно.
+            if result.IndexOf("travel.yandex.ru", StringComparison.OrdinalIgnoreCase) >= 0 then
+                result = System.Text.RegularExpressions.Regex.Replace(
+                    result,
+                    "https://travel\.yandex\.ru[^""'<>\s]*",
+                    Function(matchValue As System.Text.RegularExpressions.Match)
+                        dim marked as string = WithYandexErid(matchValue.Value.Replace("&amp;", "&"))
+                        return marked.Replace("&", "&amp;")
+                    End Function)
             end if
 
             return result

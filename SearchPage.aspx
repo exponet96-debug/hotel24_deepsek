@@ -98,7 +98,7 @@
             <%-- Ведёт к партнёру: своего поиска рейсов у нас больше нет, /rasp отдаёт
                  редирект на главную. Метка партнёрской программы в адресе обязательна,
                  без неё переход не засчитывается. --%>
-            <a class="search-link" href="https://travel.yandex.ru/trains/?affiliate_clid=2767477" target="_blank" rel="nofollow noindex noopener">🚆 Расписание и билеты</a>
+            <a class="search-link" href="https://travel.yandex.ru/trains/?affiliate_clid=2767477&erid=5jtCeReNx12oajjGdv7hBCK&utm_source=distribution&utm_medium=cpa" target="_blank" rel="nofollow noindex noopener">🚆 Расписание и билеты</a>
             <a class="search-link" href="/help">❓ Как искать гостиницу</a>
             <a class="search-link" href="/wishlist">♥ Избранное</a>
         </div>

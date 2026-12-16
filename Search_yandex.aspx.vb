@@ -2383,7 +2383,7 @@ Public Class SearchPage
             hotel.Longitude = feedHotel.Longitude
             hotel.ImageUrls = feedHotel.ImageUrls
             hotel.ImageUrl = feedHotel.ImageUrl
-            hotel.LandingUrl = feedHotel.HotelUrl
+            hotel.LandingUrl = HotelsFormat.WithYandexErid(feedHotel.HotelUrl)
             ' Цена — за всё проживание, как и у Яндекса (там это top_offers[0].price): фильтр
             ' "Цена за ночь" в сайдбаре делит её на число ночей, см. FinishLiveSearch.
             hotel.Price = offer.TotalPrice
@@ -3757,11 +3757,15 @@ Public Class SearchPage
         End If
 
         Dim pattern As String = "([?&])affiliate_vid=[^&]*"
+        Dim withVid As String
 
         If System.Text.RegularExpressions.Regex.IsMatch(url, pattern) Then
-            Return System.Text.RegularExpressions.Regex.Replace(url, pattern, "$1affiliate_vid=online")
+            withVid = System.Text.RegularExpressions.Regex.Replace(url, pattern, "$1affiliate_vid=online")
+        Else
+            withVid = url & (If(url.Contains("?"), "&", "?")) & "affiliate_vid=online"
         End If
 
-        Return url & (If(url.Contains("?"), "&", "?")) & "affiliate_vid=online"
+        ' Маркировка рекламы на всех партнёрских ссылках Яндекса (см. HotelsFormat.WithYandexErid).
+        Return HotelsFormat.WithYandexErid(withVid)
     End Function
 End Class
