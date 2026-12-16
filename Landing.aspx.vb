@@ -1702,15 +1702,10 @@ Public Class Landing
         ' посетитель; это блокировало рендер обычной страницы этим внешним вызовом без всякой
         ' нужды. Для карты вместо geo_id теперь передаётся название города — MapMove.ashx резолвит
         ' geo_id сам, по запросу, только когда карту реально подвинули (см. тот же приём там).
-        Dim hasStarsOrPriceFilter As Boolean = HasSelectedStayDates() OrElse
-            Not String.IsNullOrEmpty(Q("stars")) OrElse
-            Not String.IsNullOrEmpty(Q("pricemin")) OrElse Not String.IsNullOrEmpty(Q("pricemax"))
-        ' Владикавказ (city_id 65) всегда идёт в живой поиск (см. ShouldUseLiveYandexSearch),
-        ' поэтому geo_id нужен ему и без фильтров — иначе оставался 0 и страница молча
-        ' показывала список из фида.
-        If hasStarsOrPriceFilter OrElse ResolvedCityId = 65 Then
-            LandingGeoId = ResolveLandingGeoId(ResolvedCityName)
-        End If
+        ' geo_id нужен для живого поиска на всех лендингах (решение владельца 16.12.2026:
+        ' список везде берётся из hotels/search, как на /vladikavkaz/65). Резолв кэшируется
+        ' на час по городу, так что обычный рендер внешним вызовом не блокируется.
+        LandingGeoId = ResolveLandingGeoId(ResolvedCityName)
         ' Вокзал/аэропорт/метро — та же логика "конкретная точка", что и street_id (не центр города).
         Dim isSpecificPoint As Boolean = hasVokId OrElse hasStreetId OrElse hasMetroId OrElse hasScienceId OrElse
             hasMuseumId OrElse hasHospitalId OrElse hasMallId OrElse hasHallId OrElse
@@ -1888,14 +1883,7 @@ Public Class Landing
         ' центром города может быть мало — расширяем радиус по умолчанию до потолка
         ' (MaxRadiusKm), чтобы не показывать пустую выдачу. На лендинге конкретной точки она
         ' точнее — оставляем прежние 10 км.
-        Dim defaultRadius As Double = If(isSpecificPoint, 200, MaxRadiusKm)
-
-        ' Владикавказ (city_id 65): по решению владельца 16.12.2026 радиус по умолчанию —
-        ' 50 км. Он идёт и в bbox живого поиска (из координат лендинга), и в заголовок
-        ' страницы, чтобы цифра там совпадала с тем, что реально ищется.
-        If ResolvedCityId = 65 AndAlso Not isSpecificPoint Then
-            defaultRadius = 50
-        End If
+        Dim defaultRadius As Double = 50
         ' Для формы поиска выбранное метро/район/пляж — такая же конкретная точка, как улица
         ' или вокзал: городской радиус вокруг станции метро увёл бы выдачу /online в соседние
         ' районы, и от переданного фильтра остался бы один чип. Радиус самой этой страницы не
@@ -1998,11 +1986,11 @@ Public Class Landing
             ' (см. rptYandexHotels/Else в Landing.aspx), поэтому скрываем.
             pnlEmpty.Visible = False
 
-            ' Владикавказ (city_id 65): на первой загрузке (обычный GET) страницу отдаём
-            ' сразу, без ожидания живого поиска, — со скелетоном списка. Сам запрос к
-            ' hotels/search страница делает сразу вслед за этим по AJAX (landing.js →
-            ' ajaxNavigate с заголовком X-Requested-With), и список подменяется на месте.
-            ' Раньше здесь её задерживал ответ партнёра на 5–20 секунд.
+            ' Владикавказ (city_id 65) и — с 16.12.2026 — ВСЕ лендинги: на первой загрузке
+            ' (обычный GET) страницу отдаём сразу, без ожидания живого поиска, — со
+            ' скелетоном списка. Сам запрос к hotels/search страница делает следом по AJAX
+            ' (landing.js → ajaxNavigate с заголовком X-Requested-With), список подменяется
+            ' на месте. Раньше здесь её задерживал ответ партнёра на 5–20 секунд.
             '
             ' AJAX-запросы фильтров/пагинации (заголовок есть) идут обычным путём — их
             ' результат сразу и есть то, что нужно показать.
@@ -2010,7 +1998,7 @@ Public Class Landing
                 String.Equals(Request.Headers("X-Requested-With"), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) OrElse
                 Q("ajax") = "1"
 
-            If ResolvedCityId = 65 AndAlso Not isAjaxRequest Then
+            If Not isAjaxRequest Then
                 LandingLiveDeferred = True
             Else
                 ' Пейджер/lblPageInfo, которые уже выставил BindResults выше — про bigdata-выдачу,
@@ -2052,27 +2040,17 @@ Public Class Landing
             Return False
         End If
 
-        ' Владикавказ (city_id 65): по решению владельца 16.12.2026 список гостиниц на этой
-        ' странице всегда берётся прямо из hotels/search партнёрского API — сегодня-завтра,
-        ' 1 взрослый, 0 детей — даже без выбранных дат и фильтров. Остальные города идут
-        ' прежним путём (bigdata, а живой поиск — только при датах/звёздах/цене).
+        ' Решение владельца 16.12.2026: на ВСЕХ лендингах список гостиниц берётся прямо из
+        ' hotels/search партнёрского API (как было сделано для /vladikavkaz/65). Дата/гости —
+        ' из адреса, если человек их выбирал, иначе сегодня-завтра и 1 взрослый.
         '
         ' Исключение — фильтры «тип размещения» и «удобства»: их словарь у Яндекса другой,
-        ' чем у нас, и живым поиском не отбирается. С ними эта страница, как и остальные,
-        ' уходит в обычную bigdata-выдачу.
-        Dim hasTypeOrAmenities As Boolean = Not String.IsNullOrEmpty(Q("ytype")) OrElse
-            Not String.IsNullOrEmpty(Q("amenities"))
+        ' чем у нас, и живым поиском не отбирается. С ними страница уходит в обычную
+        ' bigdata-выдачу.
+        Dim hasTypeOrAmenities As Boolean = ReadSelectedTypes().Count > 0 OrElse
+            ReadSelectedAmenities().Count > 0
 
-        If ResolvedCityId = 65 AndAlso LandingGeoId > 0 AndAlso Not hasTypeOrAmenities Then
-            Return True
-        End If
-
-        ' Выбранные даты — такой же повод уйти в живой поиск, как звёзды и цена: в фиде цена
-        ' к датам не привязана, и ответить "сколько стоит на эти дни" может только партнёр.
-        Dim hasStarsOrPrice As Boolean = HasSelectedStayDates() OrElse
-            Not String.IsNullOrEmpty(Q("stars")) OrElse
-            Not String.IsNullOrEmpty(Q("pricemin")) OrElse Not String.IsNullOrEmpty(Q("pricemax"))
-        Return hasStarsOrPrice AndAlso Not hasTypeOrAmenities AndAlso LandingGeoId > 0
+        Return LandingGeoId > 0 AndAlso Not hasTypeOrAmenities
     End Function
 
     ''' <summary>
