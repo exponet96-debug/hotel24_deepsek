@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="HotelPage.aspx.vb" Inherits="HotelPage" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="HotelPage.aspx.vb" Inherits="HotelPage" %>
 <%@ Import Namespace="HotelsApp" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
@@ -822,6 +822,12 @@
          и скелетон полосы цен переливался бы вечно, обещая то, чего не будет. Прячем его
          ровно в этом случае; с включённым скриптом правило не действует. --%>
     <noscript><style>.hp-dates { display: none; }</style></noscript>
+
+    <%-- Загрузчик РСЯ: ставится один раз на страницу, дальше им вызываются блоки.
+         Рекламный блок R-A-123905-18 стоит в теле страницы под номерами. --%>
+    <!-- Yandex.RTB -->
+    <script>window.yaContextCb=window.yaContextCb||[]</script>
+    <script src="https://yandex.ru/ads/system/context.js" async></script>
 </head>
 <body>
     <header class="site-header">
@@ -1111,6 +1117,21 @@
                 <div class="hp-rooms" id="hpRooms" data-rooms-url="<%= H(RoomsUrl()) %>"></div>
                 <% End If %>
 
+                <%-- Рекламный блок РСЯ R-A-123905-18. Место — под номерами и ценами: выше
+                     человек ищет саму гостиницу и её цены, и реклама там мешала бы; ниже —
+                     уже прочитал главное. Загрузчик (context.js) стоит в <head>. --%>
+                <div class="hp-ad" style="margin:1.25rem 0">
+                    <!-- Yandex.RTB R-A-123905-18 -->
+                    <div id="yandex_rtb_R-A-123905-18"></div>
+                    <script>
+                        window.yaContextCb.push(() => {
+                            Ya.Context.AdvManager.render({
+                                "blockId": "R-A-123905-18",
+                                "renderTo": "yandex_rtb_R-A-123905-18"
+                            })
+                        })
+                    </script>
+                </div>
 
                 <%-- Жильё рядом. Приезжает отдельным запросом (/hotelnearby.ashx): соседей
                      ищет ещё один вызов к партнёру. Под списком номеров намеренно: это
