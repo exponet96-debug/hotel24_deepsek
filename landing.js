@@ -2130,6 +2130,15 @@ function ajaxNavigate(url, pushState) {
                 document.title = newTitle.textContent;
             }
 
+            // Описание в <meta> тоже берётся из новой страницы: в нём те же цифры выдачи
+            // («найдено 50 гостиниц, цены от …»), а в отложенной загрузке на первом
+            // ответе их ещё нет — они считаются по живому списку при ajax-запросе.
+            var newDescription = doc.querySelector('meta[name="description"]');
+            var currentDescription = document.querySelector('meta[name="description"]');
+            if (newDescription && currentDescription) {
+                currentDescription.setAttribute('content', newDescription.getAttribute('content') || '');
+            }
+
             updatePriceSliderVisuals(null);
             buildActiveFilterChips();
             applyCardView(getSavedCardView());

@@ -484,7 +484,7 @@
                 <% If YandexResults.Count > 0 Then %>
                 <asp:repeater id="rptYandexHotels" runat="server">
                     <headertemplate>
-                        <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>"
+                        <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="yandex"
                              itemscope itemtype="https://schema.org/ItemList"></headertemplate>
                     <itemtemplate>
                         <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
@@ -588,7 +588,7 @@
 
                 <asp:repeater id="rptHotels" runat="server">
                     <headertemplate>
-                        <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>"
+                        <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="feed"
                              itemscope itemtype="https://schema.org/ItemList"></headertemplate>
                     <itemtemplate>
                         <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("HotelUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
