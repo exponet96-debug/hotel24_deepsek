@@ -2019,13 +2019,26 @@ Public Class Landing
             Return False
         End If
 
+        ' Владикавказ (city_id 65): по решению владельца 16.12.2026 список гостиниц на этой
+        ' странице всегда берётся прямо из hotels/search партнёрского API — сегодня-завтра,
+        ' 1 взрослый, 0 детей — даже без выбранных дат и фильтров. Остальные города идут
+        ' прежним путём (bigdata, а живой поиск — только при датах/звёздах/цене).
+        '
+        ' Исключение — фильтры «тип размещения» и «удобства»: их словарь у Яндекса другой,
+        ' чем у нас, и живым поиском не отбирается. С ними эта страница, как и остальные,
+        ' уходит в обычную bigdata-выдачу.
+        Dim hasTypeOrAmenities As Boolean = Not String.IsNullOrEmpty(Q("ytype")) OrElse
+            Not String.IsNullOrEmpty(Q("amenities"))
+
+        If ResolvedCityId = 65 AndAlso LandingGeoId > 0 AndAlso Not hasTypeOrAmenities Then
+            Return True
+        End If
+
         ' Выбранные даты — такой же повод уйти в живой поиск, как звёзды и цена: в фиде цена
         ' к датам не привязана, и ответить "сколько стоит на эти дни" может только партнёр.
         Dim hasStarsOrPrice As Boolean = HasSelectedStayDates() OrElse
             Not String.IsNullOrEmpty(Q("stars")) OrElse
             Not String.IsNullOrEmpty(Q("pricemin")) OrElse Not String.IsNullOrEmpty(Q("pricemax"))
-        Dim hasTypeOrAmenities As Boolean = Not String.IsNullOrEmpty(Q("ytype")) OrElse
-            Not String.IsNullOrEmpty(Q("amenities"))
         Return hasStarsOrPrice AndAlso Not hasTypeOrAmenities AndAlso LandingGeoId > 0
     End Function
 
@@ -2050,11 +2063,15 @@ Public Class Landing
         ' Даты из адреса, если человек их выбирал (см. SelectedCheckInDate), иначе прежние
         ' сегодня-завтра. Цену именно на эти дни знает только живой поиск — ради этого всё и
         ' затевалось.
-        Dim checkInDate As Date = If(SelectedCheckInDate(), DateTime.Today)
-        Dim checkOutDate As Date = If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights))
+        '
+        ' Владикавказ (city_id 65): всегда сегодня-завтра и 1 взрослый, 0 детей — так
+        ' просил владелец (16.12.2026). Даты/гости из адреса для этой страницы не берём.
+        Dim isVladikavkaz As Boolean = (ResolvedCityId = 65)
+        Dim checkInDate As Date = If(isVladikavkaz, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
+        Dim checkOutDate As Date = If(isVladikavkaz, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
         Dim checkIn As String = checkInDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim checkOut As String = checkOutDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-        Dim adults As Integer = SelectedAdults()
+        Dim adults As Integer = If(isVladikavkaz, 1, SelectedAdults())
 
         Dim starsList As List(Of String) = ReadSelectedStars()
 
