@@ -1047,6 +1047,69 @@
         тридцати запросов.
     </p>
 
+    <%-- Группы запросов: свой список у каждого набора (город, район, сеть). Проверка
+         группы запускает обычную проверку по её запросам — кнопка «Проверить группу»
+         отправляет group_id, а запросы подставляются из базы (см. LoadPositionGroups в
+         Stat.aspx.vb). Группы и их запросы лежат в z217499, рядом с историей позиций. --%>
+    <% If PositionGroupError <> "" Then %>
+    <div class="error">Группы запросов: <%= H(PositionGroupError) %></div>
+    <% End If %>
+    <% If PositionGroupNotice <> "" Then %>
+    <div class="note"><%= H(PositionGroupNotice) %></div>
+    <% End If %>
+
+    <h2 style="margin:1.5rem 0 .5rem">Группы запросов</h2>
+
+    <% If PositionGroupList.Count = 0 Then %>
+    <p class="muted">Групп пока нет. Заведите первую: имя и список запросов, по одному в строке.</p>
+    <% Else %>
+    <table class="table" style="margin-bottom:1rem">
+        <thead>
+            <tr>
+                <th>Группа</th>
+                <th class="num">Запросов</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% For Each group As PositionGroups.GroupInfo In PositionGroupList %>
+            <tr>
+                <td><%= H(group.Name) %><% If group.Id = PositionGroupId Then %> <span class="muted">(проверяется)</span><% End If %></td>
+                <td class="num"><%= N(group.QueryCount) %></td>
+                <td>
+                    <form method="post" action="/stat?view=position" style="display:inline">
+                        <input type="hidden" name="group_id" value="<%= PlainNumber(group.Id) %>" />
+                        <input type="hidden" name="url" value="<%= H(PositionUrl) %>" />
+                        <input type="hidden" name="region" value="<%= PlainNumber(PositionRegion) %>" />
+                        <input type="hidden" name="pages" value="<%= PlainNumber(PositionPages) %>" />
+                        <button type="submit">Проверить группу</button>
+                    </form>
+                    <form method="post" action="/stat?view=position" style="display:inline" onsubmit="return confirm('Удалить группу?')">
+                        <input type="hidden" name="action" value="group_delete" />
+                        <input type="hidden" name="group_id" value="<%= PlainNumber(group.Id) %>" />
+                        <button type="submit">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            <% Next %>
+        </tbody>
+    </table>
+    <% End If %>
+
+    <form method="post" action="/stat?view=position" style="margin-bottom:1.5rem">
+        <div class="bar">
+            <input type="hidden" name="action" value="group_create" />
+            <label>Новая группа
+                <input type="text" name="group_name" style="width:16rem" maxlength="200" placeholder="Гостиницы Казани" />
+            </label>
+            <button type="submit">Создать группу</button>
+        </div>
+        <label style="display:block;margin-bottom:1rem">
+            Запросы новой группы — по одному в строке
+            <textarea name="group_queries" rows="5" maxlength="20000" style="display:block;width:100%;max-width:52rem;margin-top:.25rem;padding:.5rem .625rem;border:1px solid #cbd5e1;border-radius:.5rem;font:inherit;background:#fff"></textarea>
+        </label>
+    </form>
+
     <% If PositionConfigMissing.Count > 0 Then %>
     <div class="note">
         В <b>web.config</b> нет ключей <b><%= H(String.Join(", ", PositionConfigMissing.ToArray())) %></b> —

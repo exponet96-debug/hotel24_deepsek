@@ -766,6 +766,64 @@ Public Class StatPage
     ''' <summary>Почему не удалось записать историю. "" — записалось (или писать было нечего).</summary>
     Protected PositionHistoryError As String = ""
 
+    ''' <summary>Группы запросов для проверки позиций (список для страницы).</summary>
+    Protected PositionGroupList As New List(Of PositionGroups.GroupInfo)
+
+    ''' <summary>Номер группы, по которой запущена проверка. 0 — обычный список из поля.</summary>
+    Protected PositionGroupId As Integer = 0
+
+    ''' <summary>Имя группы, по которой запущена проверка. "" — её нет.</summary>
+    Protected PositionGroupName As String = ""
+
+    ''' <summary>Плашка о действии с группами (создана, удалена). "" — действия не было.</summary>
+    Protected PositionGroupNotice As String = ""
+
+    ''' <summary>Почему не удалось прочитать или изменить группы. "" — всё в порядке.</summary>
+    Protected PositionGroupError As String = ""
+
+    ''' <summary>
+    ''' Группы запросов: читает список, разбирает кнопки «создать» и «удалить», ставит
+    ''' PositionGroupId, если нажата кнопка «Проверить группу».
+    '''
+    ''' Всё в try/catch: таблиц групп может ещё не быть, и тогда проверять позиции по
+    ''' свободному списку это не должно мешать — показываем ошибку отдельной плашкой.
+    ''' </summary>
+    Private Sub LoadPositionGroups()
+        Try
+            PositionGroups.EnsureSchema()
+
+            Dim action As String = F("action").Trim().ToLowerInvariant()
+
+            If action = "group_create" Then
+                Dim groupName As String = F("group_name").Trim()
+
+                If groupName.Length = 0 Then
+                    PositionGroupError = "Укажите название группы."
+                Else
+                    PositionGroups.CreateGroup(groupName, PositionGroups.NormalizeQueries(F("group_queries")))
+                    PositionGroupNotice = "Группа «" & groupName & "» создана."
+                End If
+            ElseIf action = "group_delete" Then
+                Dim removeId As Integer
+                If Integer.TryParse(F("group_id"), NumberStyles.Integer, CultureInfo.InvariantCulture, removeId) AndAlso removeId > 0 Then
+                    PositionGroups.DeleteGroup(removeId)
+                    PositionGroupNotice = "Группа удалена."
+                End If
+            End If
+
+            PositionGroupList = PositionGroups.ListGroups()
+
+            ' Проверка группы — только когда не нажата кнопка управления группами.
+            Dim checkId As Integer
+            If action.Length = 0 AndAlso Integer.TryParse(F("group_id"), NumberStyles.Integer, CultureInfo.InvariantCulture, checkId) AndAlso checkId > 0 Then
+                PositionGroupId = checkId
+                PositionGroupName = PositionGroups.GroupName(checkId)
+            End If
+        Catch ex As Exception
+            PositionGroupError = ex.Message
+        End Try
+    End Sub
+
     ''' <summary>
     ''' Проверка списка запросов по кнопке.
     '''
@@ -801,6 +859,19 @@ Public Class StatPage
 
         If Integer.TryParse(F("pages"), NumberStyles.Integer, CultureInfo.InvariantCulture, pages) AndAlso pages > 0 Then
             PositionPages = Math.Min(pages, PositionMaxPages)
+        End If
+
+        ' ---- Группы запросов: список, создание, удаление и проверка по группе ----
+        LoadPositionGroups()
+
+        ' Проверка группы: запросы берём из базы, а не из поля формы. Дальше всё как
+        ' обычно — разбор, параллельная проверка, история.
+        If PositionGroupId > 0 Then
+            Dim groupQueries As List(Of String) = PositionGroups.Queries(PositionGroupId)
+
+            If groupQueries.Count > 0 Then
+                PositionRawQueries = String.Join(vbCrLf, groupQueries.ToArray())
+            End If
         End If
 
         ' Список — из поля; старые ссылки с ?q= (один запрос) тоже понимаем.
