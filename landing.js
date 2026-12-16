@@ -1,3 +1,25 @@
+/* ?ajax=1 — служебный параметр отложенной загрузки живого списка (Владикавказ): если
+   страница всё же открылась с ним в адресе (полная перезагрузка, ссылка из истории),
+   убираем его — адрес должен остаться чистым. Список при этом уже отрисован. */
+(function () {
+    try {
+        var search = window.location.search;
+        if (!/[?&]ajax=1(&|$)/.test(search)) {
+            return;
+        }
+
+        var cleaned = search.replace(/([?&])ajax=1(&|$)/, function (match, lead, tail) {
+            return tail ? lead : '';
+        });
+
+        if (cleaned === '?') {
+            cleaned = '';
+        }
+
+        window.history.replaceState(window.history.state, '', window.location.pathname + cleaned + window.location.hash);
+    } catch (e) {
+    }
+})();
 
 
 /* Панелей фильтров и сортировки на странице может не быть вовсе: при пустой выдаче без
@@ -2121,32 +2143,49 @@ function ajaxNavigate(url, pushState) {
                 return;
             }
 
-            region.innerHTML = newRegion.innerHTML;
-            syncSearchFormLocation(doc);
-            syncOutOfRegionBlocks(doc);
+            var replaced = false;
 
-            var newTitle = doc.querySelector('title');
-            if (newTitle) {
-                document.title = newTitle.textContent;
+            try {
+                region.innerHTML = newRegion.innerHTML;
+                replaced = true;
+
+                syncSearchFormLocation(doc);
+                syncOutOfRegionBlocks(doc);
+
+                var newTitle = doc.querySelector('title');
+                if (newTitle) {
+                    document.title = newTitle.textContent;
+                }
+
+                // Описание в <meta> тоже берётся из новой страницы: в нём те же цифры выдачи
+                // («найдено 50 гостиниц, цены от …»), а в отложенной загрузке на первом
+                // ответе их ещё нет — они считаются по живому списку при ajax-запросе.
+                var newDescription = doc.querySelector('meta[name="description"]');
+                var currentDescription = document.querySelector('meta[name="description"]');
+                if (newDescription && currentDescription) {
+                    currentDescription.setAttribute('content', newDescription.getAttribute('content') || '');
+                }
+
+                updatePriceSliderVisuals(null);
+                buildActiveFilterChips();
+                applyCardView(getSavedCardView());
+                hotelPhotoLazyInit();
+                // true — за новым рассказом не ходим: это пагинация или смена фильтров, а
+                // рассказ о месте от них не зависит.
+                streetGuideInit(true);
+                resetEndlessList();
+            } catch (e) {
+                // Разметка уже подменена — уходить на полную перезагрузку из-за сбоя
+                // одной из функций инициализации нельзя: раньше это и происходило, и
+                // адрес получал ?ajax=1 (см. catch ниже). Ошибку писал в консоль.
+                if (window.console && console.error) {
+                    console.error('ajaxNavigate: инициализация после подмены', e);
+                }
+
+                if (!replaced) {
+                    throw e;
+                }
             }
-
-            // Описание в <meta> тоже берётся из новой страницы: в нём те же цифры выдачи
-            // («найдено 50 гостиниц, цены от …»), а в отложенной загрузке на первом
-            // ответе их ещё нет — они считаются по живому списку при ajax-запросе.
-            var newDescription = doc.querySelector('meta[name="description"]');
-            var currentDescription = document.querySelector('meta[name="description"]');
-            if (newDescription && currentDescription) {
-                currentDescription.setAttribute('content', newDescription.getAttribute('content') || '');
-            }
-
-            updatePriceSliderVisuals(null);
-            buildActiveFilterChips();
-            applyCardView(getSavedCardView());
-            hotelPhotoLazyInit();
-            // true — за новым рассказом не ходим: это пагинация или смена фильтров, а
-            // рассказ о месте от них не зависит.
-            streetGuideInit(true);
-            resetEndlessList();
 
             if (pushState !== false) {
                 history.pushState({ ajaxUrl: url }, '', url);
