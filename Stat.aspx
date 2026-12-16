@@ -1077,7 +1077,7 @@
                 <td><%= H(group.Name) %><% If group.Id = PositionGroupId Then %> <span class="muted">(проверяется)</span><% End If %></td>
                 <td class="num"><%= N(group.QueryCount) %></td>
                 <td>
-                    <form method="post" action="/stat?view=position" style="display:inline">
+                    <form method="post" action="/stat?view=position" class="position-group-check" data-group-id="<%= PlainNumber(group.Id) %>" style="display:inline">
                         <input type="hidden" name="group_id" value="<%= PlainNumber(group.Id) %>" />
                         <input type="hidden" name="url" value="<%= H(PositionUrl) %>" />
                         <input type="hidden" name="region" value="<%= PlainNumber(PositionRegion) %>" />
@@ -1121,7 +1121,7 @@
 
     <%-- Форма POST-ом: список запросов в строке адреса не помещается. view остаётся в
          query string, поэтому IsPositionView() срабатывает и на POST. --%>
-    <form method="post" action="/stat?view=position">
+    <form method="post" action="/stat?view=position" id="positionForm">
         <div class="bar">
             <label>URL или домен
                 <input type="text" name="url" value="<%= H(PositionUrl) %>" style="width:18rem" maxlength="500" placeholder="hotel24.ru" />
@@ -1139,6 +1139,235 @@
             <textarea name="queries" rows="10" maxlength="20000" style="display:block;width:100%;max-width:52rem;margin-top:.25rem;padding:.5rem .625rem;border:1px solid #cbd5e1;border-radius:.5rem;font:inherit;background:#fff"><%= H(PositionRawQueries) %></textarea>
         </label>
     </form>
+
+    <%-- Результаты AJAX-проверки: строки доезжают по одной, как только ответил API.
+         Сюда же попадает и проверка группы со списком групп выше. Если JavaScript
+         выключен, формы отправляются обычным POST-ом и страница срабатывает как раньше. --%>
+    <div id="positionLive" style="display:none">
+        <p class="muted" id="positionLiveStatus"></p>
+        <div class="tiles" style="margin-bottom:1rem">
+            <div class="tile"><div class="tile-label">Запросов</div><div class="tile-value" id="positionLiveTotal">0</div></div>
+            <div class="tile"><div class="tile-label">Найдено</div><div class="tile-value" id="positionLiveFound">0</div></div>
+            <div class="tile"><div class="tile-label">Не найдено</div><div class="tile-value" id="positionLiveNotFound">0</div></div>
+            <div class="tile"><div class="tile-label">Ошибок</div><div class="tile-value" id="positionLiveErrors">0</div></div>
+        </div>
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="num">№</th>
+                        <th>Запрос</th>
+                        <th class="num">Позиция</th>
+                        <th>Найденный адрес</th>
+                        <th class="num">Страниц</th>
+                        <th class="num">Документов</th>
+                        <th>Примечание</th>
+                    </tr>
+                </thead>
+                <tbody id="positionLiveRows"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <%-- AJAX-проверка позиций: по одному запросу за раз, строка появляется сразу по ответу
+         (PositionCheck.ashx). Очередь важна: квота Search API — 1 запрос в секунду, и
+         сервер сам выдерживает интервал; параллельные вызовы из браузера только удлиняли
+         бы ожидание. Формы без JS работают по-старому, обычным POST-ом. --%>
+    <script>
+        (function () {
+            var live = document.getElementById('positionLive');
+            var form = document.getElementById('positionForm');
+
+            if (!live || !form) { return; }
+
+            var endpoint = '/positioncheck.ashx';
+            var rows = document.getElementById('positionLiveRows');
+            var status = document.getElementById('positionLiveStatus');
+            var totalNode = document.getElementById('positionLiveTotal');
+            var foundNode = document.getElementById('positionLiveFound');
+            var missingNode = document.getElementById('positionLiveNotFound');
+            var errorNode = document.getElementById('positionLiveErrors');
+            var running = false;
+
+            function cell(text, className) {
+                var node = document.createElement('td');
+                if (className) { node.className = className; }
+                node.textContent = text;
+                return node;
+            }
+
+            function parseQueries(text) {
+                var seen = {};
+                var out = [];
+
+                String(text || '').split(/\r\n|\r|\n/).forEach(function (line) {
+                    var value = line.trim();
+                    if (!value || value.length > 400) { return; }
+
+                    var key = value.toLowerCase();
+                    if (seen[key]) { return; }
+
+                    seen[key] = true;
+                    out.push(value);
+                });
+
+                return out;
+            }
+
+            function newBatch() {
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                    var r = Math.random() * 16 | 0;
+                    var v = c === 'x' ? r : (r & 0x3 | 0x8);
+                    return v.toString(16);
+                });
+            }
+
+            function addRow(number, query) {
+                var tr = document.createElement('tr');
+                tr.appendChild(cell(String(number), 'num'));
+                tr.appendChild(cell(query));
+                tr.appendChild(cell('…', 'num'));
+                var link = cell('');
+                tr.appendChild(link);
+                tr.appendChild(cell('…', 'num'));
+                tr.appendChild(cell('…', 'num'));
+                tr.appendChild(cell(''));
+
+                rows.appendChild(tr);
+                return { tr: tr, link: link };
+            }
+
+            function fillRow(handle, data) {
+                var tr = handle.tr;
+                var error = data.error || '';
+                var position = (data.position || 0);
+
+                tr.children[2].textContent = error ? '—' : (position > 0 ? String(position) : '—');
+                handle.link.textContent = data.foundUrl || '';
+                tr.children[4].textContent = error ? '—' : String(data.pagesChecked || 0);
+                tr.children[5].textContent = error ? '—' : String(data.docsChecked || 0);
+                tr.children[6].textContent = error || '';
+
+                if (error) {
+                    errorNode.textContent = String(Number(errorNode.textContent) + 1);
+                } else if (position > 0) {
+                    foundNode.textContent = String(Number(foundNode.textContent) + 1);
+                } else {
+                    missingNode.textContent = String(Number(missingNode.textContent) + 1);
+                }
+            }
+
+            function run(queries, url, region, pages) {
+                if (running) {
+                    status.textContent = 'Проверка уже идёт, дождитесь конца.';
+                    return;
+                }
+
+                if (!url) {
+                    status.textContent = 'Укажите URL (или домен) сайта.';
+                    return;
+                }
+
+                if (!queries.length) {
+                    status.textContent = 'Нет запросов для проверки.';
+                    return;
+                }
+
+                running = true;
+                live.style.display = '';
+                rows.innerHTML = '';
+                foundNode.textContent = '0';
+                missingNode.textContent = '0';
+                errorNode.textContent = '0';
+                totalNode.textContent = String(queries.length);
+
+                var batch = newBatch();
+                var historyError = '';
+                var index = 0;
+
+                function next() {
+                    if (index >= queries.length) {
+                        running = false;
+                        status.textContent = 'Готово: проверено ' + queries.length + ' запросов.' +
+                            (historyError ? ' История не записалась: ' + historyError : '');
+                        return;
+                    }
+
+                    var query = queries[index];
+                    index += 1;
+                    status.textContent = 'Проверяется ' + index + ' из ' + queries.length + ': ' + query;
+
+                    var handle = addRow(index, query);
+                    var body = 'q=' + encodeURIComponent(query) +
+                        '&url=' + encodeURIComponent(url) +
+                        '&region=' + encodeURIComponent(region) +
+                        '&pages=' + encodeURIComponent(pages) +
+                        '&batch=' + encodeURIComponent(batch);
+
+                    fetch(endpoint, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: body
+                    })
+                        .then(function (response) { return response.json(); })
+                        .then(function (data) {
+                            if (data && data.ok === false) {
+                                fillRow(handle, { error: data.error || 'ошибка' });
+                            } else {
+                                fillRow(handle, data || {});
+                                if (data && data.historyError) { historyError = data.historyError; }
+                            }
+                        })
+                        .catch(function (error) {
+                            fillRow(handle, { error: String(error) });
+                        })
+                        .then(next);
+                }
+
+                next();
+            }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                var url = form.querySelector('[name=url]').value.trim();
+                var region = form.querySelector('[name=region]').value.trim() || '213';
+                var pages = form.querySelector('[name=pages]').value.trim() || '1';
+                var queries = parseQueries(form.querySelector('[name=queries]').value);
+
+                run(queries, url, region, pages);
+            });
+
+            Array.prototype.forEach.call(document.querySelectorAll('.position-group-check'), function (groupForm) {
+                groupForm.addEventListener('submit', function (event) {
+                    event.preventDefault();
+
+                    var groupId = groupForm.getAttribute('data-group-id');
+                    var url = form.querySelector('[name=url]').value.trim();
+                    var region = form.querySelector('[name=region]').value.trim() || '213';
+                    var pages = form.querySelector('[name=pages]').value.trim() || '1';
+
+                    status.textContent = 'Загружаю запросы группы…';
+                    live.style.display = '';
+
+                    fetch(endpoint + '?group=' + encodeURIComponent(groupId), { credentials: 'same-origin' })
+                        .then(function (response) { return response.json(); })
+                        .then(function (data) {
+                            if (!data || !data.ok) {
+                                status.textContent = (data && data.error) || 'Не удалось прочитать группу.';
+                                return;
+                            }
+
+                            run(data.queries || [], url, region, pages);
+                        })
+                        .catch(function (error) {
+                            status.textContent = 'Не удалось прочитать группу: ' + error;
+                        });
+                });
+            });
+        })();
+    </script>
 
     <% If PositionSkippedQueries > 0 Then %>
     <div class="note">
