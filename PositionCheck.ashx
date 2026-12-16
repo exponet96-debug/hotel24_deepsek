@@ -43,6 +43,8 @@ Public Class PositionCheckHandler
         Try
             If Not IsAllowedClient(context) Then
                 context.Response.StatusCode = 403
+                ' Без этого IIS подменит наш JSON своей HTML-страницей ошибки.
+                context.Response.TrySkipIisCustomErrors = True
                 context.Response.Write(serializer.Serialize(New Dictionary(Of String, Object) From {
                     {"ok", False}, {"error", "Доступ запрещён."}}))
                 Return
