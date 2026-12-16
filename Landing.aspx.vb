@@ -2182,6 +2182,11 @@ Public Class Landing
         ResolvedHotelsFoundCount = totalCount
         ResolvedMinPriceFound = Nothing
 
+        ' Радиус в заголовке — тот, что реально пошёл в bbox живого поиска. Раньше здесь
+        ' оставалось число из bigdata-процедуры (у Москвы 3 км, у Петербурга 1 км), и
+        ' заголовок противоречил списку: гостиницы искались в 50 км, а подпись говорила 3.
+        ResolvedEffectiveRadiusKm = radiusKm
+
         For Each counted As YandexHotel In YandexResults
             If counted.Price.HasValue AndAlso
                (Not ResolvedMinPriceFound.HasValue OrElse counted.Price.Value < ResolvedMinPriceFound.Value) Then
