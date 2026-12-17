@@ -2008,18 +2008,16 @@ Public Class Landing
             ' AJAX-запросы фильтров/пагинации (заголовок есть) идут обычным путём — их
             ' результат сразу и есть то, что нужно показать.
             '
-            ' Поисковый робот JavaScript не выполняет: при отложенной загрузке в HTML
-            ' остались бы только скелетон и «Ищем отели…», без единой карточки гостиницы —
-            ' ровно так робот Яндекса и получал эту страницу (200 OK, но списка в разметке
-            ' нет). Поэтому роботу отдаём готовый список сразу (тот же живой поиск, но
-            ' серверно), а живому посетителю — скелетон и AJAX, как и было.
-            Dim isCrawlerRequest As Boolean = IsSearchCrawlerUserAgent()
-
+            ' Живой список из API подгружается всегда асинхронно (AJAX). Поисковый робот
+            ' JavaScript не выполняет, поэтому списка не видит вовсе — и это то, что нужно:
+            ' в HTML для робота (см. Landing.aspx, IsSearchCrawlerUserAgent) нет ни карточек,
+            ' ни скелетона, ни блока загрузки, остаются h1, title, meta description и
+            ' сниппет. Раньше роботу отдавался список серверно — от этого и был долгий пинг.
             Dim isAjaxRequest As Boolean =
                 String.Equals(Request.Headers("X-Requested-With"), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) OrElse
                 Q("ajax") = "1"
 
-            If Not isAjaxRequest AndAlso Not isCrawlerRequest Then
+            If Not isAjaxRequest Then
                 LandingLiveDeferred = True
             Else
                 ' Пейджер/lblPageInfo, которые уже выставил BindResults выше — про bigdata-выдачу,
@@ -2097,7 +2095,7 @@ Public Class Landing
     ''' пропускает заслонка (RateLimitBypassAgents), плюс Яндекс.Картинки: у всех
     ''' роботов Яндекса в UA есть yandex.com/bots, это основной признак.
     ''' </summary>
-    Private Function IsSearchCrawlerUserAgent() As Boolean
+    Protected Function IsSearchCrawlerUserAgent() As Boolean
         Dim ua As String = Request.UserAgent
         If String.IsNullOrEmpty(ua) Then
             Return False
