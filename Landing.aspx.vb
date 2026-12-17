@@ -2007,11 +2007,19 @@ Public Class Landing
             '
             ' AJAX-запросы фильтров/пагинации (заголовок есть) идут обычным путём — их
             ' результат сразу и есть то, что нужно показать.
+            '
+            ' Поисковый робот JavaScript не выполняет: при отложенной загрузке в HTML
+            ' остались бы только скелетон и «Ищем отели…», без единой карточки гостиницы —
+            ' ровно так робот Яндекса и получал эту страницу (200 OK, но списка в разметке
+            ' нет). Поэтому роботу отдаём готовый список сразу (тот же живой поиск, но
+            ' серверно), а живому посетителю — скелетон и AJAX, как и было.
+            Dim isCrawlerRequest As Boolean = IsSearchCrawlerUserAgent()
+
             Dim isAjaxRequest As Boolean =
                 String.Equals(Request.Headers("X-Requested-With"), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) OrElse
                 Q("ajax") = "1"
 
-            If Not isAjaxRequest Then
+            If Not isAjaxRequest AndAlso Not isCrawlerRequest Then
                 LandingLiveDeferred = True
             Else
                 ' Пейджер/lblPageInfo, которые уже выставил BindResults выше — про bigdata-выдачу,
@@ -2080,6 +2088,32 @@ Public Class Landing
         Return String.Equals(value, "apartment", StringComparison.OrdinalIgnoreCase) OrElse
                String.Equals(value, "апартаменты", StringComparison.OrdinalIgnoreCase) OrElse
                String.Equals(value, "квартира", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
+    ''' Поисковый робот (по User-Agent). Нужен, чтобы отдать ему список гостиниц в HTML
+    ''' сразу, а не скелетон: JavaScript робот не выполняет и карточек не увидит.
+    ''' Список маркеров — по тем же ботам, что исключает IisLogStats (HourSkipAgents) и
+    ''' пропускает заслонка (RateLimitBypassAgents), плюс Яндекс.Картинки: у всех
+    ''' роботов Яндекса в UA есть yandex.com/bots, это основной признак.
+    ''' </summary>
+    Private Function IsSearchCrawlerUserAgent() As Boolean
+        Dim ua As String = Request.UserAgent
+        If String.IsNullOrEmpty(ua) Then
+            Return False
+        End If
+
+        Dim lower As String = ua.ToLowerInvariant()
+        For Each marker As String In New String() {
+            "yandexbot", "yandex.com/bots", "yandeximages", "yandexvideo",
+            "googlebot", "googleother", "bingbot", "mail.ru_bot", "applebot", "petalbot",
+            "duckduckbot", "semrushbot", "ahrefsbot"
+        }
+            If lower.Contains(marker) Then
+                Return True
+            End If
+        Next
+        Return False
     End Function
 
     ''' <summary>
@@ -2155,11 +2189,17 @@ Public Class Landing
         Const CityLiveTargetCount As Integer = 30
         Dim liveTargetCount As Integer = If(LandingIsPoint, PointLiveTargetCount, CityLiveTargetCount)
         Dim radiiToTry As New List(Of Double)
-        For Each pointStep As Double In New Double() {0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0}
-            If pointStep < radiusKm Then
-                radiiToTry.Add(pointStep)
-            End If
-        Next
+        ' Роботу ступени не нужны: он получает список серверно в СВОЁМ запросе, а каждая
+        ' ступень — это запрос к API (у робота на один заход есть свой таймаут, и 8 вызовов
+        ' подряд — 30+ секунд, чего он может не дождаться). Ему — один запрос в радиусе
+        ' страницы, как было до ступеней; живому посетителю — ступени с накоплением.
+        If Not IsSearchCrawlerUserAgent() Then
+            For Each pointStep As Double In New Double() {0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0}
+                If pointStep < radiusKm Then
+                    radiiToTry.Add(pointStep)
+                End If
+            Next
+        End If
         radiiToTry.Add(radiusKm)
 
         Dim liveRadiusKm As Double = radiusKm
