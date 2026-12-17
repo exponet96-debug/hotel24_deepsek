@@ -2140,23 +2140,26 @@ Public Class Landing
         ' или стадиона показывал гостиницы с другого конца города, а на городской странице
         ' радиус (в том числе ограничение MaxRadiusKm) просто переставал действовать.
         '
-        ' Для лендинга конкретной точки (улица, метро, вокзал…) одного bbox мало: API внутри
-        ' него отдаёт первые 50 по релевантности, а не ближайшие. В Москве при bbox 10 км
-        ' вокруг Абельмановской улицы ближайшие отели в этот топ-50 не попали, и список
-        ' начинался с 2,2 км, хотя в 1,2 км гостиницы есть. Поэтому для точечного лендинга
-        ' ищем ступенями от малого bbox (0,5 → 1 → 2 → 3 → 5 → радиус страницы) и
-        ' останавливаемся на первом, где набралось достаточно гостиниц: при малом bbox API
-        ' отдаёт практически всё, что вокруг точки, и сортировка по расстоянию даёт
-        ' настоящие ближайшие. У городского лендинга ступеней нет — один запрос в его радиусе.
+        ' Для любого лендинга одного bbox мало: API внутри него отдаёт первые 50 по
+        ' релевантности, а не ближайшие. В Москве при bbox 10 км вокруг Абельмановской
+        ' улицы ближайшие отели в этот топ-50 не попали, и список начинался с 2,2 км, хотя
+        ' в 1,2 км гостиницы есть. Поэтому ищем ступенями от малого bbox (0,5 → 1 → 2 → 3 →
+        ' 5 → 10 → 20 → радиус страницы) и останавливаемся на первом, где набралось
+        ' достаточно гостиниц: при малом bbox API отдаёт практически всё, что вокруг точки,
+        ' и сортировка по расстоянию даёт настоящие ближайшие. Решение владельца 17.12.2026 —
+        ' так на ВСЕХ лендингах (и на городских тоже: у города точка — центр города).
+        ' Достаточно гостиниц: точечному лендингу хватает одной страницы (10), городскому
+        ' — трёх (30). Город с редкой сетью (Владикавказ) так и остаётся на своих 50 км,
+        ' а плотный (Москва, Казань) останавливается на ближнем радиусе — где и набралось.
         Const PointLiveTargetCount As Integer = 10
+        Const CityLiveTargetCount As Integer = 30
+        Dim liveTargetCount As Integer = If(LandingIsPoint, PointLiveTargetCount, CityLiveTargetCount)
         Dim radiiToTry As New List(Of Double)
-        If LandingIsPoint Then
-            For Each pointStep As Double In New Double() {0.5, 1.0, 2.0, 3.0, 5.0}
-                If pointStep < radiusKm Then
-                    radiiToTry.Add(pointStep)
-                End If
-            Next
-        End If
+        For Each pointStep As Double In New Double() {0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0}
+            If pointStep < radiusKm Then
+                radiiToTry.Add(pointStep)
+            End If
+        Next
         radiiToTry.Add(radiusKm)
 
         Dim liveRadiusKm As Double = radiusKm
@@ -2200,7 +2203,7 @@ Public Class Landing
             liveHotels = filteredAttempt
             liveRadiusKm = candidateRadius
 
-            If filteredAttempt.Count >= PointLiveTargetCount Then
+            If filteredAttempt.Count >= liveTargetCount Then
                 Exit For
             End If
         Next
