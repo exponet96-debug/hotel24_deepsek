@@ -2186,6 +2186,25 @@ Public Class Landing
         Const PointLiveTargetCount As Integer = 10
         Const CityLiveTargetCount As Integer = 30
         Dim liveTargetCount As Integer = If(LandingIsPoint, PointLiveTargetCount, CityLiveTargetCount)
+
+        ' ---- Казань (city_id 3): список гостиниц — из API Островка, а не из Яндекса ----
+        ' Решение владельца 17.12.2026. В фиде Островка (PartnerFeed) российских гостиниц
+        ' нет, поэтому не фид, а живые запросы к их API. Список тот же List(Of YandexHotel),
+        ' поэтому карточки, фильтры, сортировка и пагинация ниже работают без изменений.
+        Dim useOstrovokApi As Boolean = (ResolvedCityId = 3) AndAlso OstrovokApiClient.IsConfigured()
+        Dim bboxLatDelta As Double = radiusKm / 111.0
+        Dim bboxLngDelta As Double = radiusKm / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
+
+        If useOstrovokApi Then
+            YandexResults = LoadOstrovokLandingHotels(lat, lng, checkIn, checkOut, adults, starsList, priceMin, priceMax)
+            If ShowYandexDebug Then
+                YandexDebugText = "=== список из API Островка ===" & vbCrLf &
+                    "город: " & ResolvedCityName & " · country_id=" & ResolvedCountryId &
+                    " · " & checkIn & " → " & checkOut & " · взрослых " & adults & vbCrLf &
+                    "ошибка API: " & If(String.IsNullOrEmpty(YandexErrorMessage), "нет", YandexErrorMessage) & vbCrLf &
+                    "отелей с описанием: " & YandexResults.Count & vbCrLf & vbCrLf
+            End If
+        Else
         Dim radiiToTry As New List(Of Double)
         ' Роботу ступени не нужны: он получает список серверно в СВОЁМ запросе, а каждая
         ' ступень — это запрос к API (у робота на один заход есть свой таймаут, и 8 вызовов
@@ -2261,14 +2280,18 @@ Public Class Landing
         YandexResults = liveHotels
         radiusKm = liveRadiusKm
 
-        Dim bboxLatDelta As Double = radiusKm / 111.0
-        Dim bboxLngDelta As Double = radiusKm / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
-
         If ShowYandexDebug Then
             rawSearchResponse = client.LastRawResponse
             rawSearchUrl = client.LastRequestUrl
             YandexDebugSteps = String.Join(" · ", radiiTried)
         End If
+        End If
+
+        ' Расстояние до точки лендинга — и для Яндекса, и для Островка: по нему идут
+        ' фильтр радиуса, сортировка и подпись в карточке.
+        For Each hotel As YandexHotel In YandexResults
+            hotel.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, hotel.Latitude, hotel.Longitude)
+        Next
 
         ' Углы прямоугольника — точным расстоянием, как и в локальной ветке (там это делает
         ' процедура). До подсчёта total/пагинации, по той же причине, что фильтры фото и цены ниже.
@@ -2317,7 +2340,7 @@ Public Class Landing
         Dim totalCount As Integer = YandexResults.Count
         Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(totalCount / CDbl(PageSize))))
 
-        If ShowYandexDebug Then
+        If ShowYandexDebug AndAlso Not useOstrovokApi Then
             Dim dbg As New System.Text.StringBuilder()
             dbg.AppendLine("=== запрос живого поиска ===")
             dbg.AppendLine("geo_id=" & LandingGeoId & " · checkin=" & checkIn & " · checkout=" & checkOut &
@@ -2408,6 +2431,207 @@ Public Class Landing
             NextPageUrl = PageUrl(clampedPageNumber + 1)
         End If
     End Sub
+
+    ''' <summary>
+    ''' Сколько описаний гостиниц Островка (hotel/info) разрешено запросить за один поиск
+    ''' лендинга. У Островка лимит частоты (порядка десяти запросов в минуту), и по России
+    ''' описания иначе нечем получить: в фиде PartnerFeed российских гостиниц нет.
+    ''' Кэшируются в базе (OstrovokHotelInfo) и копятся от запроса к запросу.
+    ''' </summary>
+    Private Const OstrovokLandingInfoLimit As Integer = 20
+
+    ''' <summary>
+    ''' Сколько описаний Островка достаточно накопить, чтобы перестать их догружать на
+    ''' каждом заходе. Выдача лендинга — 10–20 карточек на страницу, и 300 описаний с
+    ''' запасом покрывают первые страницы; дальше лимит частоты API тратить незачем.
+    ''' </summary>
+    Private Const OstrovokLandingInfoTarget As Integer = 300
+
+
+    ''' <summary>
+    ''' Казань (city_id 3): живой список гостиниц из API Островка вместо hotels/search
+    ''' Яндекса — решение владельца 17.12.2026. В фиде Островка (bigdata.dbo.PartnerFeed)
+    ''' российских гостиниц нет, поэтому берём из их API: цены, номера и питание — из
+    ''' search/serp/geo (или serp/region, если у города есть region_id Островка), а
+    ''' статику (название, адрес, координаты, фото, звёзды) — из кэша описаний
+    ''' (OstrovokHotelInfo) и запросом hotel/info к API: в ответе поиска её нет вовсе.
+    ''' Возвращает тот же List(Of YandexHotel), поэтому карточки, фильтры и пагинация
+    ''' дальше не меняются.
+    ''' </summary>    ''' <summary>
+    ''' Похож ли слаг гостиницы Островка на квартиру/апартаменты. Нужно только для
+    ''' порядка запросов hotel/info: такие гостиницы лендинг всё равно отсекает
+    ''' (IsApartmentStay), а в выдаче Островка их почти половина.
+    ''' </summary>
+    Private Shared Function LooksLikeApartmentSlug(slug As String) As Boolean
+        Dim value As String = If(slug, "").ToLowerInvariant()
+        If value.Length = 0 Then
+            Return False
+        End If
+        For Each marker As String In New String() {"_flat", "flat_", "apartment", "apartament", "kvartir", "studiya", "studio"}
+            If value.Contains(marker) Then
+                Return True
+            End If
+        Next
+        Return False
+    End Function
+
+    Private Function LoadOstrovokLandingHotels(lat As Double, lng As Double, checkIn As String, checkOut As String,
+                                               adults As Integer, starsList As List(Of String),
+                                               priceMin As Double?, priceMax As Double?) As List(Of YandexHotel)
+        Dim result As New List(Of YandexHotel)()
+        Dim currency As String = SelectedOstrovokCurrency()
+        Dim client As New OstrovokApiClient()
+
+        Dim regionId As Integer = 0
+        If OstrovokApiClient.PrefersRegionSearch() Then
+            regionId = HotelsDb.FindOstrovokRegionId(ResolvedCityName, ResolvedCountryId)
+        End If
+
+        Dim serp As List(Of OstrovokSerpHotel)
+        If regionId > 0 Then
+            serp = client.SearchSerpRegion(regionId, checkIn, checkOut, adults, New List(Of Integer)(),
+                                           OstrovokApiClient.Residency(), OstrovokApiClient.Language(), currency)
+        Else
+            serp = client.SearchSerpGeo(lat, lng, OstrovokApiClient.GeoRadius(), checkIn, checkOut, adults,
+                                        New List(Of Integer)(), OstrovokApiClient.Residency(),
+                                        OstrovokApiClient.Language(), currency)
+        End If
+
+        If Not String.IsNullOrEmpty(client.LastError) Then
+            YandexErrorMessage = If(OstrovokApiClient.IsConfigured(), client.LastError,
+                                    "Не удалось получить цены у партнёра. Попробуйте повторить поиск через минуту.")
+            Return result
+        End If
+
+        If serp Is Nothing OrElse serp.Count = 0 Then
+            Return result
+        End If
+
+        Dim checkInDate As DateTime? = SelectedCheckInDate()
+        Dim checkOutDate As DateTime? = SelectedCheckOutDate()
+
+        ' Статика по hid из нашей выгрузки фида — по России её нет, но у стран, где фид
+        ' есть, этот путь даёт описания без запросов к hotel/info.
+        Dim staticByHid As Dictionary(Of String, BigDataHotel) = HotelsDb.FetchPartnerFeedHotelsByHids(
+            serp.Select(Function(h) h.Hid).ToList(), ResolvedCountryId, checkInDate, checkOutDate,
+            adults, currency)
+
+        Dim missing As List(Of OstrovokSerpHotel) = serp.
+            Where(Function(h) staticByHid Is Nothing OrElse Not staticByHid.ContainsKey(h.Hid)).ToList()
+
+        Dim infoByHid As Dictionary(Of String, OstrovokStaticHotel) =
+            HotelsDb.FetchOstrovokInfoByHids(missing.Select(Function(h) h.Hid).ToList())
+        If infoByHid Is Nothing Then
+            infoByHid = New Dictionary(Of String, OstrovokStaticHotel)(StringComparer.OrdinalIgnoreCase)
+        End If
+
+        ' Старые записи кэша (сделанные до исправления разбора hotel/info: адрес и координаты
+        ' лежат в data, а не в location) пришли без координат — считаем их отсутствующими,
+        ' чтобы описание запросилось заново.
+        For Each staleKey As String In infoByHid.
+            Where(Function(kv) kv.Value Is Nothing OrElse kv.Value.Latitude = 0 OrElse kv.Value.Longitude = 0).
+            Select(Function(kv) kv.Key).ToList()
+            infoByHid.Remove(staleKey)
+        Next
+
+        ' Чего нет в кэше — спрашиваем у API (hotel/info), не больше OstrovokLandingInfoLimit
+        ' за запрос и только пока описаний мало (OstrovokLandingInfoTarget). Запрошенные
+        ' складываем в базу (OstrovokHotelInfo) — от запроса к запросу выдача наполняется.
+        ' Сначала — те, чей слаг не выглядит как квартира: апартаменты лендинг всё равно
+        ' отсекает (IsApartmentStay), а в выдаче Островка их почти половина, и запросы
+        ' hotel/info на них тратили бы лимит частоты впустую.
+        Dim needInfo As List(Of OstrovokSerpHotel) = missing.
+            Where(Function(h) Not infoByHid.ContainsKey(h.Hid) AndAlso Not String.IsNullOrEmpty(h.IdSlug)).
+            OrderBy(Function(h) If(LooksLikeApartmentSlug(h.IdSlug), 1, 0)).
+            Take(OstrovokLandingInfoLimit).ToList()
+
+        If needInfo.Count > 0 AndAlso infoByHid.Count < OstrovokLandingInfoTarget Then
+            Dim parallelOptions As New System.Threading.Tasks.ParallelOptions()
+            parallelOptions.MaxDegreeOfParallelism = 6
+            Dim fetched As New List(Of OstrovokStaticHotel)()
+
+            Try
+                System.Threading.Tasks.Parallel.ForEach(needInfo, parallelOptions,
+                    Sub(candidate As OstrovokSerpHotel)
+                        Dim info As OstrovokStaticHotel = New OstrovokApiClient().HotelInfo(candidate.IdSlug)
+                        If info IsNot Nothing Then
+                            If String.IsNullOrEmpty(info.Hid) Then
+                                info.Hid = candidate.Hid
+                            End If
+                            SyncLock fetched
+                                fetched.Add(info)
+                            End SyncLock
+                        End If
+                    End Sub)
+            Catch
+                ' Один сбойный запрос не должен ронять выдачу: что успело прийти — покажем.
+            End Try
+
+            For Each info As OstrovokStaticHotel In fetched
+                HotelsDb.StoreOstrovokInfo(info)
+                infoByHid(info.Hid) = info
+            Next
+        End If
+
+        For Each offer As OstrovokSerpHotel In serp
+            Dim feedHotel As BigDataHotel = Nothing
+            Dim hotel As YandexHotel = Nothing
+
+            If staticByHid IsNot Nothing AndAlso
+               staticByHid.TryGetValue(offer.Hid, feedHotel) AndAlso feedHotel IsNot Nothing Then
+                hotel = New YandexHotel()
+                hotel.Name = feedHotel.Name
+                hotel.Address = feedHotel.Address
+                hotel.CityName = feedHotel.City
+                hotel.Stars = feedHotel.Stars
+                hotel.AccommType = If(feedHotel.TypeHotel, "")
+                hotel.Latitude = feedHotel.Latitude
+                hotel.Longitude = feedHotel.Longitude
+                hotel.ImageUrls = feedHotel.ImageUrls
+                hotel.ImageUrl = feedHotel.ImageUrl
+                hotel.LandingUrl = HotelsFormat.WithYandexErid(feedHotel.HotelUrl)
+                hotel.LocalMatch = feedHotel
+            Else
+                Dim info As OstrovokStaticHotel = Nothing
+                If infoByHid.TryGetValue(offer.Hid, info) AndAlso info IsNot Nothing Then
+                    hotel = New YandexHotel()
+                    hotel.Name = info.Name
+                    hotel.Address = info.Address
+                    hotel.CityName = info.CityName
+                    hotel.Stars = info.Stars
+                    hotel.AccommType = If(info.Kind, "")
+                    hotel.Latitude = info.Latitude
+                    hotel.Longitude = info.Longitude
+                    hotel.ImageUrls = info.ImageUrls
+                    hotel.Rating = info.Rating
+                    If info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0 Then
+                        hotel.ImageUrl = info.ImageUrls(0)
+                    End If
+                    hotel.LandingUrl = HotelsFormat.OstrovokRoomsUrl(offer.Hid, checkInDate, checkOutDate,
+                                                                     adults, currency, info.IdSlug)
+                End If
+            End If
+
+            If hotel Is Nothing Then
+                Continue For
+            End If
+
+            hotel.HotelId = offer.Hid
+            hotel.Price = offer.TotalPrice
+            hotel.Currency = offer.Currency
+            hotel.RoomTypeName = offer.RoomName
+            hotel.MealTypeName = OstrovokApiClient.MealLabel(offer.MealToken)
+
+            result.Add(hotel)
+        Next
+
+        ' Звёзды — постфильтром, как и в ветке Яндекса: API фильтрами не сужает.
+        If starsList IsNot Nothing AndAlso starsList.Count > 0 Then
+            result = result.Where(Function(h) starsList.Contains(h.Stars.ToString(CultureInfo.InvariantCulture))).ToList()
+        End If
+
+        Return result
+    End Function
 
     ' ---- GET-параметры и построение ссылок (пагинация/сортировка/сброс фильтров) ----
 

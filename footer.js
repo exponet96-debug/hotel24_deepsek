@@ -345,8 +345,14 @@ function reachPartnerOutboundGoal(context) {
     var href = context.url || (context.link ? context.link.getAttribute('href') : '');
     if (href && isOwnSiteUrl(href)) return;
 
-    /* Сначала партнёр страницы, и только если страница молчит — партнёр по адресу. */
-    var goal = partnerOutboundGoal() || partnerFromUrl(href);
+    /* Сначала партнёр страницы, и только если страница молчит — партнёр по адресу.
+       Исключение — лендинг Казани: выдача там из Островка, а карта и window.temp
+       по-прежнему bigdata (Яндекс), поэтому страница называет не того партнёра.
+       Если сама ссылка ведёт на Островок, верим ссылке: цель Метрики должна совпадать
+       с тем, куда человек действительно ушёл. */
+    var pageGoal = partnerOutboundGoal();
+    var urlGoal = partnerFromUrl(href);
+    var goal = (urlGoal === 'ostrovok' && pageGoal === 'travel_yandex') ? urlGoal : (pageGoal || urlGoal);
     if (!goal) return;
 
     if (typeof ym === 'function') ym(9288445, 'reachGoal', goal);

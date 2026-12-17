@@ -4557,6 +4557,21 @@ namespace HotelsApp
                 item.CityName = JsonRead.Str(location, "city")
                 item.Latitude = JsonRead.Dbl(location, "lat")
                 item.Longitude = JsonRead.Dbl(location, "lon")
+            else
+                ' Нынешний ответ hotel/info кладёт адрес и координаты прямо в data:
+                ' address, latitude, longitude, а город — в region {id, name}. Старый
+                ' формат (location {address, city, lat, lon}) тоже поддерживаем: без этой
+                ' ветки по России карточки собирались без города и координат, и фильтр
+                ' радиуса (DistanceKm) выбрасывал их все — лендинг оставался пустым.
+                item.Address = JsonRead.Str(data, "address")
+                item.Latitude = JsonRead.Dbl(data, "latitude")
+                item.Longitude = JsonRead.Dbl(data, "longitude")
+
+                dim region as Dictionary(Of String, Object) = JsonRead.Obj(data, "region")
+
+                if region isnot nothing then
+                    item.CityName = JsonRead.Str(region, "name")
+                end if
             end if
 
             dim ratings as Dictionary(Of String, Object) = JsonRead.Obj(data, "ratings")
@@ -18467,7 +18482,13 @@ namespace HotelsApp
                                 if shots.Length > 0 then
                                     Try
                                         dim parser as new JavaScriptSerializer()
-                                        dim urls as ArrayList = TryCast(parser.DeserializeObject(shots), ArrayList)
+                                        ' DeserializeObject на JSON-массиве отдаёт object(), а не
+                                        ' ArrayList: TryCast к ArrayList всегда давал Nothing, и
+                                        ' гостиницы из кэша приходили без фотографий — а лендинг
+                                        ' без фото карточку не показывает, то есть выдача
+                                        ' Островка по России оставалась пустой.
+                                        dim urls As System.Collections.IEnumerable =
+                                            TryCast(parser.DeserializeObject(shots), System.Collections.IEnumerable)
 
                                         if urls isnot nothing then
                                             for each url as Object in urls
