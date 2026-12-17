@@ -2602,10 +2602,13 @@ Public Class Landing
                     hotel.AccommType = If(info.Kind, "")
                     hotel.Latitude = info.Latitude
                     hotel.Longitude = info.Longitude
-                    hotel.ImageUrls = info.ImageUrls
+                    ' Галерея карточки рассчитана на 8 кадров, как у Яндекса (там их top8): у
+                    ' Островка в описании снимков бывает по три десятка, и с ними полоса точек
+                    ' расползалась под фото, а лента становилась в разы шире. Берём первые восемь.
+                    hotel.ImageUrls = If(info.ImageUrls Is Nothing, New List(Of String)(), info.ImageUrls.Take(8).ToList())
                     hotel.Rating = info.Rating
-                    If info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0 Then
-                        hotel.ImageUrl = info.ImageUrls(0)
+                    If hotel.ImageUrls.Count > 0 Then
+                        hotel.ImageUrl = hotel.ImageUrls(0)
                     End If
                     hotel.LandingUrl = HotelsFormat.OstrovokRoomsUrl(offer.Hid, checkInDate, checkOutDate,
                                                                      adults, currency, info.IdSlug)
