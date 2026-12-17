@@ -733,6 +733,14 @@
                 <div class="pager-info landing-page-status">Страница <%= CurrentPageNumber %> из <%= TotalPagesCount %></div>
                 <% End If %>
 
+                <%-- Debug живого поиска (?debug=1): сырой ответ hotels/search и параметры запроса. --%>
+                <% If ShowYandexDebug Then %>
+                <div class="ya-debug" id="yandexDebug">
+                    <div class="ya-debug-title">Debug: сырой ответ API (виден благодаря &amp;debug=1 в адресе)</div>
+                    <pre><%= H(YandexDebugText) %></pre>
+                </div>
+                <% End If %>
+
                 <%-- Отправка показанной подборки на почту. Внизу страницы: человек сначала
                      смотрит выдачу и только потом решает, забрать ли её с собой.
 

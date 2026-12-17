@@ -659,6 +659,13 @@ Public Class Landing
     ''' делает landing.js сразу после загрузки (см. Page_Load и Landing.aspx).
     ''' </summary>
     Protected LandingLiveDeferred As Boolean = False
+
+    ''' <summary>
+    ''' Диагностика живого поиска: включается ?debug=1 в адресе (как на /online), показывает
+    ''' параметры запроса и сырой ответ hotels/search. Отладочный блок — в конце выдачи.
+    ''' </summary>
+    Protected ShowYandexDebug As Boolean = False
+    Protected YandexDebugText As String = ""
     Protected YandexResults As New List(Of YandexHotel)
     Protected YandexErrorMessage As String = ""
     Protected CurrentPageNumber As Integer = 1
@@ -2087,6 +2094,12 @@ Public Class Landing
 
         Dim starsList As List(Of String) = ReadSelectedStars()
 
+        ' ?debug=1 — диагностика живого поиска (как ShowYandexDebug на /online): показываем
+        ' параметры запроса и сырой ответ hotels/search.
+        ShowYandexDebug = (Q("debug") = "1")
+        Dim rawSearchResponse As String = ""
+        Dim rawSearchUrl As String = ""
+
         Dim priceMinValue As Double
         Dim priceMin As Double? = If(HotelsDb.TryParseInvariant(Q("pricemin"), priceMinValue), priceMinValue, CType(Nothing, Double?))
         Dim priceMaxValue As Double
@@ -2127,6 +2140,11 @@ Public Class Landing
         For Each hotel As YandexHotel In YandexResults
             hotel.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, hotel.Latitude, hotel.Longitude)
         Next
+
+        If ShowYandexDebug Then
+            rawSearchResponse = client.LastRawResponse
+            rawSearchUrl = client.LastRequestUrl
+        End If
 
         ' Углы прямоугольника — точным расстоянием, как и в локальной ветке (там это делает
         ' процедура). До подсчёта total/пагинации, по той же причине, что фильтры фото и цены ниже.
@@ -2174,6 +2192,30 @@ Public Class Landing
         ' фактически показанный список, т.к. в разметке пейджер один на обе ветки.
         Dim totalCount As Integer = YandexResults.Count
         Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(totalCount / CDbl(PageSize))))
+
+        If ShowYandexDebug Then
+            Dim dbg As New System.Text.StringBuilder()
+            dbg.AppendLine("=== запрос живого поиска ===")
+            dbg.AppendLine("geo_id=" & LandingGeoId & " · checkin=" & checkIn & " · checkout=" & checkOut &
+                           " · adults=" & adults & " · radius=" & radiusKm.ToString("0.#", CultureInfo.InvariantCulture) & " км")
+            dbg.AppendLine("bbox=" &
+                (lng - bboxLngDelta).ToString("0.######", CultureInfo.InvariantCulture) & "," &
+                (lat - bboxLatDelta).ToString("0.######", CultureInfo.InvariantCulture) & "~" &
+                (lng + bboxLngDelta).ToString("0.######", CultureInfo.InvariantCulture) & "," &
+                (lat + bboxLatDelta).ToString("0.######", CultureInfo.InvariantCulture))
+            dbg.AppendLine("sort=" & If(String.IsNullOrEmpty(sortKey), "(по умолчанию)", sortKey) &
+                           " · stars=" & String.Join("|", starsList) &
+                           " · pricemin=" & If(priceMin.HasValue, priceMin.Value.ToString(CultureInfo.InvariantCulture), "") &
+                           " · pricemax=" & If(priceMax.HasValue, priceMax.Value.ToString(CultureInfo.InvariantCulture), ""))
+            dbg.AppendLine("adults: " & adults & " · " & If(rawSearchUrl <> "", rawSearchUrl, "(адрес не сохранён)"))
+            dbg.AppendLine()
+            dbg.AppendLine("=== сырой ответ hotels/search (как отдал Яндекс) ===")
+            dbg.AppendLine(rawSearchResponse)
+            dbg.AppendLine()
+            dbg.AppendLine("=== после фильтров лендинга (фото, цена, не апартаменты) ===")
+            dbg.AppendLine("отелей: " & totalCount & " · страниц: " & totalPages)
+            YandexDebugText = dbg.ToString()
+        End If
 
         ' Цифры для h1 и meta description (SearchResultFacts) по умолчанию берутся из
         ' bigdata-выдачи, которую посчитал BindResults. В живой ветке список другой — из
