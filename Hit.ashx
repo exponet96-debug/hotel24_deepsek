@@ -1,4 +1,4 @@
-﻿<%@ WebHandler Language="VB" Class="HitHandler" %>
+<%@ WebHandler Language="VB" Class="HitHandler" %>
 
 Imports System
 Imports System.Configuration
@@ -102,6 +102,10 @@ Public Class HitHandler
         Dim pageUrl As String = Cut(Field(context, "u"), MaxUrlLength)
         Dim partner As String = Cut(Field(context, "p"), MaxShortLength)
         Dim place As String = Cut(Field(context, "pl"), MaxShortLength)
+        ' Признак «клик со страницы-лендинга»: sendPartnerClickHit в footer.js добавляет
+        ' ld=1, когда на странице есть #ajaxRegion[data-landing-region]. По нему в
+        ' sc-substatus ставится 701 (см. ниже, перед ответом 204). Пусто — не лендинг.
+        Dim landing As String = Cut(Field(context, "ld"), 8)
         Dim hotelName As String = Cut(Field(context, "h"), MaxNameLength)
         Dim currency As String = Cut(Field(context, "c"), MaxCurrencyLength)
         Dim priceText As String = Field(context, "pr")
@@ -174,6 +178,18 @@ Public Class HitHandler
                                      End Sub)
 
         context.Response.StatusCode = 204
+
+        ' Маркировка клика в журнале IIS: подсостояние ответа (sc-substatus) — числовой
+        ' признак, по которому запрос /hit.ashx находится в W3C-журнале, ведь тело POST
+        ' туда не попадает. 701 — клик по карточке на лендинге (pl=card и ld=1 — страница
+        ' с #ajaxRegion[data-landing-region], см. sendPartnerClickHit в footer.js),
+        ' 702 — прочие партнёрские переходы. 9 не занимать: им помечена капча-заглушка
+        ' (200 + sc-substatus=9, см. RespondChallenge в Global.asax).
+        If String.Equals(place, "card", StringComparison.OrdinalIgnoreCase) AndAlso landing = "1" Then
+            context.Response.SubStatusCode = 701
+        Else
+            context.Response.SubStatusCode = 702
+        End If
     End Sub
 
     ''' <summary>

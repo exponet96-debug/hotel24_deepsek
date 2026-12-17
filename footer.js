@@ -305,6 +305,13 @@ function sendPartnerClickHit(goal, context) {
             '&p=' + encodeURIComponent(goal) +
             '&pl=' + encodeURIComponent(context.place || 'card');
 
+        /* Метка «клик со страницы-лендинга»: Hit.ashx по ней ставит подсостояние 701
+           (журнал IIS: sc-substatus=701), без неё — 702. Лендинг узнаётся по тому же
+           признаку, что отличает его от /online: #ajaxRegion с data-landing-region. */
+        if (document.querySelector('#ajaxRegion[data-landing-region="1"]')) {
+            body += '&ld=1';
+        }
+
         if (info.hotel_name) body += '&h=' + encodeURIComponent(info.hotel_name);
         if (info.hotel_price) body += '&pr=' + encodeURIComponent(info.hotel_price);
         if (t && t.currency) body += '&c=' + encodeURIComponent(t.currency);
