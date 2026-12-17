@@ -666,6 +666,10 @@ Public Class Landing
     ''' </summary>
     Protected ShowYandexDebug As Boolean = False
     Protected YandexDebugText As String = ""
+    Protected YandexDebugSteps As String = ""
+
+    ''' <summary>Лендинг конкретной точки (улица, метро, вокзал…), а не города — см. isSpecificPoint.</summary>
+    Protected LandingIsPoint As Boolean = False
     Protected YandexResults As New List(Of YandexHotel)
     Protected YandexErrorMessage As String = ""
     Protected CurrentPageNumber As Integer = 1
@@ -1722,6 +1726,7 @@ Public Class Landing
             hasExpoId OrElse hasStadiumId OrElse hasTheaterId OrElse hasNightClubId OrElse
             hasEmbassyId OrElse hasZooId OrElse hasAquaParkId OrElse
             hasFsinId OrElse hasFactoryId OrElse hasMfcId OrElse hasMosqueId OrElse hasParkId
+        LandingIsPoint = isSpecificPoint
 
         SearchFormControl.DefaultCityName = ResolvedCityName
         SearchFormControl.DefaultAdultsCount = StayAdults.ToString(CultureInfo.InvariantCulture)
@@ -2062,6 +2067,22 @@ Public Class Landing
     End Function
 
     ''' <summary>
+    ''' Апартаменты/квартиры в обычной выдаче лендинга не показываем (страница про гостиницы).
+    ''' API отдаёт тип по-русски ("Апартаменты", "Квартира"), а не ключом "apartment" —
+    ''' поэтому сверяем и ключ, и подписи; "Апарт-отель" (отель) не исключаем.
+    ''' </summary>
+    Private Shared Function IsApartmentStay(accommType As String) As Boolean
+        Dim value As String = If(accommType, "").Trim()
+        If value.Length = 0 Then
+            Return False
+        End If
+
+        Return String.Equals(value, "apartment", StringComparison.OrdinalIgnoreCase) OrElse
+               String.Equals(value, "апартаменты", StringComparison.OrdinalIgnoreCase) OrElse
+               String.Equals(value, "квартира", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
     ''' Живой запрос к hotels/search Партнёрского API Яндекс Путешествий по уже резолвленному
     ''' geo_id (см. ResolveLandingGeoId), с фильтрами по звёздам/цене. Даты/гости — фиксированные
     ''' (сегодня-завтра, 2 гостя, как и у карты в MapTempJson): у лендинга нет своей формы
@@ -2118,32 +2139,82 @@ Public Class Landing
         ' одному geo_id, то есть по всему городу/региону: стоило выбрать цену, и лендинг метро
         ' или стадиона показывал гостиницы с другого конца города, а на городской странице
         ' радиус (в том числе ограничение MaxRadiusKm) просто переставал действовать.
-        ' Прямоугольник описан вокруг круга (дельта = r/111 без запаса), поэтому ничего в
-        ' радиусе не теряется, а углы отсекаются точным расстоянием ниже.
+        '
+        ' Для лендинга конкретной точки (улица, метро, вокзал…) одного bbox мало: API внутри
+        ' него отдаёт первые 50 по релевантности, а не ближайшие. В Москве при bbox 10 км
+        ' вокруг Абельмановской улицы ближайшие отели в этот топ-50 не попали, и список
+        ' начинался с 2,2 км, хотя в 1,2 км гостиницы есть. Поэтому для точечного лендинга
+        ' ищем ступенями от малого bbox (0,5 → 1 → 2 → 3 → 5 → радиус страницы) и
+        ' останавливаемся на первом, где набралось достаточно гостиниц: при малом bbox API
+        ' отдаёт практически всё, что вокруг точки, и сортировка по расстоянию даёт
+        ' настоящие ближайшие. У городского лендинга ступеней нет — один запрос в его радиусе.
+        Const PointLiveTargetCount As Integer = 10
+        Dim radiiToTry As New List(Of Double)
+        If LandingIsPoint Then
+            For Each pointStep As Double In New Double() {0.5, 1.0, 2.0, 3.0, 5.0}
+                If pointStep < radiusKm Then
+                    radiiToTry.Add(pointStep)
+                End If
+            Next
+        End If
+        radiiToTry.Add(radiusKm)
+
+        Dim liveRadiusKm As Double = radiusKm
+        Dim liveHotels As New List(Of YandexHotel)()
+        Dim radiiTried As New List(Of String)()
+
+        For Each candidateRadius As Double In radiiToTry
+            Dim stepLatDelta As Double = candidateRadius / 111.0
+            Dim stepLngDelta As Double = candidateRadius / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
+
+            Dim attempt As List(Of YandexHotel) = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
+                lat - stepLatDelta, lng - stepLngDelta,
+                lat + stepLatDelta, lng + stepLngDelta,
+                orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
+
+            If attempt.Count = 0 Then
+                ' Первая попытка иногда возвращает пустую выдачу даже для валидного запроса
+                ' (не ошибка API) — та же логика устойчивости, что в HandleYandexSearch.
+                attempt = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
+                    lat - stepLatDelta, lng - stepLngDelta,
+                    lat + stepLatDelta, lng + stepLngDelta,
+                    orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
+            End If
+
+            For Each hotel As YandexHotel In attempt
+                hotel.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, hotel.Latitude, hotel.Longitude)
+            Next
+
+            ' Те же фильтры, что и у финальной выдачи (круг, а не квадрат bbox; фото, цена,
+            ' не апартаменты) — «набралось достаточно» значит ровно то, что увидит человек.
+            Dim filteredAttempt As List(Of YandexHotel) = attempt.
+                Where(Function(h) h.DistanceKm.HasValue AndAlso h.DistanceKm.Value <= candidateRadius).
+                Where(Function(h) Not String.IsNullOrEmpty(h.ImageUrl)).
+                Where(Function(h) h.Price.HasValue).
+                Where(Function(h) Not IsApartmentStay(h.AccommType)).
+                ToList()
+
+            radiiTried.Add(String.Format(CultureInfo.InvariantCulture, "{0} км: {1}",
+                candidateRadius.ToString("0.#", CultureInfo.InvariantCulture), filteredAttempt.Count))
+
+            liveHotels = filteredAttempt
+            liveRadiusKm = candidateRadius
+
+            If filteredAttempt.Count >= PointLiveTargetCount Then
+                Exit For
+            End If
+        Next
+
+        YandexResults = liveHotels
+        radiusKm = liveRadiusKm
+
         Dim bboxLatDelta As Double = radiusKm / 111.0
         Dim bboxLngDelta As Double = radiusKm / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
-
-        YandexResults = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
-            lat - bboxLatDelta, lng - bboxLngDelta,
-            lat + bboxLatDelta, lng + bboxLngDelta,
-            orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
-
-        If YandexResults.Count = 0 Then
-            ' Первая попытка иногда возвращает пустую выдачу даже для валидного запроса
-            ' (не ошибка API) — та же логика устойчивости, что в HandleYandexSearch.
-            YandexResults = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
-                lat - bboxLatDelta, lng - bboxLngDelta,
-                lat + bboxLatDelta, lng + bboxLngDelta,
-                orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
-        End If
-
-        For Each hotel As YandexHotel In YandexResults
-            hotel.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, hotel.Latitude, hotel.Longitude)
-        Next
 
         If ShowYandexDebug Then
             rawSearchResponse = client.LastRawResponse
             rawSearchUrl = client.LastRequestUrl
+            YandexDebugSteps = String.Join(" · ", radiiTried)
         End If
 
         ' Углы прямоугольника — точным расстоянием, как и в локальной ветке (там это делает
@@ -2172,7 +2243,7 @@ Public Class Landing
         ' total/пагинации — по той же причине, что фото и цену выше.
         ' "apart-hotel" (Апарт-отель) не трогаем: это гостиница, а не квартира.
         YandexResults = YandexResults.
-            Where(Function(h) Not String.Equals(If(h.AccommType, "").Trim(), "apartment", StringComparison.OrdinalIgnoreCase)).
+            Where(Function(h) Not IsApartmentStay(h.AccommType)).
             ToList()
 
         Select Case sortKey
@@ -2208,6 +2279,9 @@ Public Class Landing
                            " · pricemin=" & If(priceMin.HasValue, priceMin.Value.ToString(CultureInfo.InvariantCulture), "") &
                            " · pricemax=" & If(priceMax.HasValue, priceMax.Value.ToString(CultureInfo.InvariantCulture), ""))
             dbg.AppendLine("adults: " & adults & " · " & If(rawSearchUrl <> "", rawSearchUrl, "(адрес не сохранён)"))
+            If YandexDebugSteps <> "" Then
+                dbg.AppendLine("ступени радиуса: " & YandexDebugSteps)
+            End If
             dbg.AppendLine()
             dbg.AppendLine("=== сырой ответ hotels/search (как отдал Яндекс) ===")
             dbg.AppendLine(rawSearchResponse)
