@@ -1641,10 +1641,6 @@
             ' Правило владельца: «Accept-Language like '%kk%'» и «%fr%» — капча.
             ' Список языков лежит в одной константе, здесь только вызов проверки.
             '
-            ' Плюс отдельное правило владельца 17.12.2026: Accept-Language ровно «ru» (один
-            ' тег, без региона и других языков) — тоже заслонка. Живой браузер так не шлёт;
-            ' такой заголовок — признак автомата (см. LanguageHeaderIsRussianOnly).
-            '
             ' Признак языковой, а не адресный: посетитель с казахским или французским
             ' языком интерфейса видит проверку один раз в сутки, а перебор адресов по
             ' шаблону отметку не получает и дальше не проходит. Русскоязычных не касается —
@@ -1663,7 +1659,7 @@
             ' должно работать. Так же сделано для прихода из Google без русского языка.
             If Not ownerBypass AndAlso _
                String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
-               (LanguageHeaderHasCaptchaMarker() OrElse LanguageHeaderIsRussianOnly()) AndAlso _
+               LanguageHeaderHasCaptchaMarker() AndAlso _
                AcceptsHtml() AndAlso _
                Not IsCrawlerBypassAgent() AndAlso _
                Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
@@ -3866,24 +3862,6 @@
         Next
 
         Return False
-    End Function
-
-    ''' <summary>
-    ''' Accept-Language ровно «ru» — один-единственный русский тег, без региона и без
-    ''' других языков. Правило владельца 17.12.2026: такой заголовок — признак автомата
-    ''' (браузер так не шлёт: он добавляет либо регион «ru-RU», либо перечисление
-    ''' «ru,en;q=0.9»), и вместо страницы показываем заслонку с капчей.
-    ''' </summary>
-    Function LanguageHeaderIsRussianOnly() As Boolean
-        Dim raw As String = ""
-
-        Try
-            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
-        Catch ex As Exception
-            raw = ""
-        End Try
-
-        Return String.Equals(If(raw, "").Trim(), "ru", StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
