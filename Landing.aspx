@@ -442,9 +442,21 @@
 
                 <% If LandingLiveDeferred Then %>
 
-                <%-- Владикавказ: страница уже пришла, живой поиск идёт следом по AJAX.
-                     Пока он идёт — скелетон карточек (те же классы, что у настоящих), запрос
-                     делает landing.js (ajaxNavigate с X-Requested-With). --%>
+                <%-- Лендинг: страница уже пришла, живой поиск идёт следом по AJAX.
+                     Пока он идёт — блок с подписью и анимацией (та же разметка и стили
+                     .ya-preloader-*, что у полноэкранного прелоадера поиска, только в
+                     области выдачи) и скелетон карточек. Запрос делает landing.js
+                     (ajaxNavigate с X-Requested-With). --%>
+                <div class="landing-loading" id="landingLiveLoading" aria-live="polite">
+                    <div class="ya-preloader-icon">
+                        <span class="ya-preloader-emoji-box" id="landingLiveLoadingEmojiBox"><span class="ya-preloader-emoji" id="landingLiveLoadingEmoji">🔍</span></span>
+                    </div>
+                    <div class="ya-preloader-text">
+                        <span id="landingLiveLoadingMessage">Ищем отели…</span>
+                        <span class="ya-preloader-hint">Цены и свободные номера проверяем прямо сейчас — иногда это пара секунд</span>
+                    </div>
+                    <div class="ya-preloader-bar" aria-hidden="true"><span></span></div>
+                </div>
                 <div class="hotel-list" id="landingLiveList" aria-busy="true">
                     <% For skeletonIndex As Integer = 1 To 6 %>
                     <div class="hotel-card skeleton-card">

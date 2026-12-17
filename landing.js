@@ -1915,6 +1915,102 @@ function showListSkeleton(region) {
     if (list) {
         list.innerHTML = buildSkeletonCards(6);
     }
+    startLandingLoading(region);
+}
+
+/* Блок ожидания в области выдачи: подпись, значок и полоска — те же, что у
+   полноэкранного прелоадера поиска (yaPreloaderMessages и .ya-preloader-* в
+   search-form.css), но над скелетоном списка, а не поверх всей страницы.
+   Владелец попросил 17.12.2026: прелоадер — только в области загрузки гостиниц. */
+var landingLoadingTimer = null;
+var landingLoadingIndex = 0;
+
+function landingLoadingMessages() {
+    if (window.yaPreloaderMessages && window.yaPreloaderMessages.length) {
+        return window.yaPreloaderMessages;
+    }
+    return [{ emoji: '🔍', text: 'Ищем отели…' }];
+}
+
+function landingLoadingAnimate(el) {
+    if (!el) return;
+    el.classList.remove('is-new');
+    void el.offsetWidth;
+    el.classList.add('is-new');
+}
+
+function landingLoadingShow(messages, index, animate) {
+    var item = messages[index % messages.length] || {};
+    var text = typeof item === 'string' ? item : (item.text || '');
+    var emoji = typeof item === 'string' ? '' : (item.emoji || '');
+
+    var textEl = document.getElementById('landingLiveLoadingMessage');
+    var emojiEl = document.getElementById('landingLiveLoadingEmoji');
+    var emojiBox = document.getElementById('landingLiveLoadingEmojiBox');
+
+    if (textEl) {
+        textEl.textContent = text;
+        if (animate) landingLoadingAnimate(textEl);
+    }
+
+    if (emojiEl && emoji) {
+        emojiEl.textContent = emoji;
+        if (animate) landingLoadingAnimate(emojiBox);
+    }
+}
+
+function ensureLandingLoading(region) {
+    var list = region.querySelector('.hotel-list');
+    if (!list) return null;
+
+    var block = region.querySelector('.landing-loading');
+    if (block) return block;
+
+    block = document.createElement('div');
+    block.className = 'landing-loading';
+    block.id = 'landingLiveLoading';
+    block.setAttribute('aria-live', 'polite');
+    block.innerHTML =
+        '<div class="ya-preloader-icon">' +
+            '<span class="ya-preloader-emoji-box" id="landingLiveLoadingEmojiBox">' +
+                '<span class="ya-preloader-emoji" id="landingLiveLoadingEmoji">🔍</span>' +
+            '</span>' +
+        '</div>' +
+        '<div class="ya-preloader-text">' +
+            '<span id="landingLiveLoadingMessage">Ищем отели…</span>' +
+            '<span class="ya-preloader-hint">Цены и свободные номера проверяем прямо сейчас — иногда это пара секунд</span>' +
+        '</div>' +
+        '<div class="ya-preloader-bar" aria-hidden="true"><span></span></div>';
+
+    list.parentNode.insertBefore(block, list);
+    return block;
+}
+
+function startLandingLoading(region) {
+    var block = ensureLandingLoading(region);
+    if (!block) return;
+
+    block.hidden = false;
+
+    var messages = landingLoadingMessages();
+    landingLoadingIndex = 0;
+    landingLoadingShow(messages, 0, false);
+
+    if (landingLoadingTimer) {
+        window.clearInterval(landingLoadingTimer);
+    }
+
+    landingLoadingTimer = window.setInterval(function () {
+        landingLoadingIndex = (landingLoadingIndex + 1) % messages.length;
+        landingLoadingShow(messages, landingLoadingIndex, true);
+    }, 1600);
+}
+
+function stopLandingLoading() {
+    if (landingLoadingTimer) {
+        window.clearInterval(landingLoadingTimer);
+        landingLoadingTimer = null;
+    }
 }
 
 // Следующая серверная страница дописывается к списку при приближении к его концу.
@@ -2203,6 +2299,7 @@ function ajaxNavigate(url, pushState) {
         .finally(function () {
             region.classList.remove('ajax-loading');
             ajaxNavInProgress = false;
+            stopLandingLoading();
 
             if (ajaxPendingUrl) {
                 var nextUrl = ajaxPendingUrl;

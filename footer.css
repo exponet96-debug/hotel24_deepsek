@@ -7012,3 +7012,17 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
    видимость, а тускнеет и не кликается только сам список. */
 .page-layout.ajax-loading { opacity: 1; pointer-events: auto; }
 .page-layout.ajax-loading .hotel-list { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
+/* Блок «идёт загрузка» внутри области выдачи (скелетон списка гостиниц): подпись, значок
+   и полоска — те же .ya-preloader-* из search-form.css, но не поверх всей страницы
+   (полноэкранный .ya-preloader остался только у формы поиска). Раскладка — столбиком,
+   по центру ширины списка, с небольшими отступами. */
+.landing-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    padding: 1rem 1.5rem 1.25rem;
+    text-align: center;
+}
+.landing-loading[hidden] { display: none; }
