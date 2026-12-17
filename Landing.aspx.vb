@@ -1993,40 +1993,42 @@ Public Class Landing
 
 
         If ShouldUseLiveYandexSearch() Then
-            LandingYandexActive = True
-            ' pnlEmpty ("Отели не найдены. Измените радиус или фильтры.") относится к
-            ' bigdata-выдаче — в живом режиме у пустой выдачи своё сообщение прямо в разметке
-            ' (см. rptYandexHotels/Else в Landing.aspx), поэтому скрываем.
-            pnlEmpty.Visible = False
-
-            ' Владикавказ (city_id 65) и — с 16.12.2026 — ВСЕ лендинги: на первой загрузке
-            ' (обычный GET) страницу отдаём сразу, без ожидания живого поиска, — со
-            ' скелетоном списка. Сам запрос к hotels/search страница делает следом по AJAX
-            ' (landing.js → ajaxNavigate с заголовком X-Requested-With), список подменяется
-            ' на месте. Раньше здесь её задерживал ответ партнёра на 5–20 секунд.
-            '
-            ' AJAX-запросы фильтров/пагинации (заголовок есть) идут обычным путём — их
-            ' результат сразу и есть то, что нужно показать.
-            '
-            ' Поисковый робот JavaScript не выполняет: при отложенной загрузке в HTML
-            ' остались бы только скелетон и «Ищем отели…», без единой карточки гостиницы —
-            ' ровно так робот Яндекса и получал эту страницу (200 OK, но списка в разметке
-            ' нет). Поэтому роботу отдаём готовый список сразу (тот же живой поиск, но
-            ' серверно), а живому посетителю — скелетон и AJAX, как и было.
+            ' Поисковый робот JavaScript не выполняет: отложенная страница отдала бы ему
+            ' скелетон без единой карточки (так и было — 200 OK, но списка в разметке нет),
+            ' а живой поиск серверно — это секунды на запрос к API (в Вебмастере пинг вырос
+            ' с 293 мс до нескольких секунд). Поэтому роботу отдаём статическую выдачу из
+            ' фида — bigdata: её BindResults уже посчитал выше, в API она не ходит, и
+            ' карточки гостиниц в HTML есть. Живому посетителю — скелетон + AJAX, как и было.
             Dim isCrawlerRequest As Boolean = IsSearchCrawlerUserAgent()
 
-            Dim isAjaxRequest As Boolean =
-                String.Equals(Request.Headers("X-Requested-With"), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) OrElse
-                Q("ajax") = "1"
+            If Not isCrawlerRequest Then
+                LandingYandexActive = True
+                ' pnlEmpty ("Отели не найдены. Измените радиус или фильтры.") относится к
+                ' bigdata-выдаче — в живом режиме у пустой выдачи своё сообщение прямо в разметке
+                ' (см. rptYandexHotels/Else в Landing.aspx), поэтому скрываем.
+                pnlEmpty.Visible = False
 
-            If Not isAjaxRequest AndAlso Not isCrawlerRequest Then
-                LandingLiveDeferred = True
-            Else
-                ' Пейджер/lblPageInfo, которые уже выставил BindResults выше — про bigdata-выдачу,
-                ' а показываем сейчас YandexResults, поэтому пересчитываем те же общие поля (пейджер
-                ' в разметке общий для обеих веток) под фактически показанный список — иначе после
-                ' фильтрации по звёздам/цене пагинация продолжала бы отражать не то, что видно.
-                BindYandexFilteredResults(lat, lng, radius, pageNumber)
+                ' Владикавказ (city_id 65) и — с 16.12.2026 — ВСЕ лендинги: на первой загрузке
+                ' (обычный GET) страницу отдаём сразу, без ожидания живого поиска, — со
+                ' скелетоном списка. Сам запрос к hotels/search страница делает следом по AJAX
+                ' (landing.js → ajaxNavigate с заголовком X-Requested-With), список подменяется
+                ' на месте. Раньше здесь её задерживал ответ партнёра на 5–20 секунд.
+                '
+                ' AJAX-запросы фильтров/пагинации (заголовок есть) идут обычным путём — их
+                ' результат сразу и есть то, что нужно показать.
+                Dim isAjaxRequest As Boolean =
+                    String.Equals(Request.Headers("X-Requested-With"), "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) OrElse
+                    Q("ajax") = "1"
+
+                If Not isAjaxRequest Then
+                    LandingLiveDeferred = True
+                Else
+                    ' Пейджер/lblPageInfo, которые уже выставил BindResults выше — про bigdata-выдачу,
+                    ' а показываем сейчас YandexResults, поэтому пересчитываем те же общие поля (пейджер
+                    ' в разметке общий для обеих веток) под фактически показанный список — иначе после
+                    ' фильтрации по звёздам/цене пагинация продолжала бы отражать не то, что видно.
+                    BindYandexFilteredResults(lat, lng, radius, pageNumber)
+                End If
             End If
         End If
 
