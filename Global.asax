@@ -1351,6 +1351,22 @@
             Exit Sub
         End If
 
+        ' User-Agent с китайской локалью (zh_CN) — отказ 403, по решению владельца
+        ' 17.12.2026. Такие запросы приходят пачками (сборщики/боты с китайской локалью
+        ' браузера), живых посетителей с ней у русскоязычного сайта не бывает.
+        ' Проверка стоит здесь, до ownerBypass и russianNoReferer: отказ не должен
+        ' сниматься правилом «ru + пустой Referer + Россия».
+        If UserAgentContainsAny("zh_cn") Then
+            Response.Clear()
+            Response.StatusCode = 403
+            Response.AddHeader("X-H24-Deny", "blocked-ua")
+            Response.ContentType = "text/plain"
+            Response.TrySkipIisCustomErrors = True
+            Response.Write("Access denied.")
+            HttpContext.Current.ApplicationInstance.CompleteRequest()
+            Exit Sub
+        End If
+
         ' ---------- GeoIP блокировка ----------
         Dim path As String = Request.Path.ToLower()
 
