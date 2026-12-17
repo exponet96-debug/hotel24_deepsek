@@ -2164,6 +2164,7 @@ Public Class Landing
 
         Dim liveRadiusKm As Double = radiusKm
         Dim liveHotels As New List(Of YandexHotel)()
+        Dim liveHotelIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim radiiTried As New List(Of String)()
 
         For Each candidateRadius As Double In radiiToTry
@@ -2197,13 +2198,24 @@ Public Class Landing
                 Where(Function(h) Not IsApartmentStay(h.AccommType)).
                 ToList()
 
-            radiiTried.Add(String.Format(CultureInfo.InvariantCulture, "{0} км: {1}",
-                candidateRadius.ToString("0.#", CultureInfo.InvariantCulture), filteredAttempt.Count))
+            ' НАКАПЛИВАЕМ результаты всех ступеней, а не берём последнюю: у Яндекса в
+            ' каждом bbox свои первые 50 по релевантности, и при большем радиусе самые
+            ' близкие отели из него выпадают. Так было у Киевского вокзала: на 0,5 км
+            ' четыре гостиницы в 135–177 м, а на 2 км (где набралось 18) их в топ-50 уже
+            ' нет — список начинался с 954 м. Объединение по hotel_id возвращает их.
+            For Each hotel As YandexHotel In filteredAttempt
+                If Not liveHotelIds.Contains(hotel.HotelId) Then
+                    liveHotelIds.Add(hotel.HotelId)
+                    liveHotels.Add(hotel)
+                End If
+            Next
 
-            liveHotels = filteredAttempt
+            radiiTried.Add(String.Format(CultureInfo.InvariantCulture, "{0} км: {1} (всего {2})",
+                candidateRadius.ToString("0.#", CultureInfo.InvariantCulture), filteredAttempt.Count, liveHotels.Count))
+
             liveRadiusKm = candidateRadius
 
-            If filteredAttempt.Count >= liveTargetCount Then
+            If liveHotels.Count >= liveTargetCount Then
                 Exit For
             End If
         Next
