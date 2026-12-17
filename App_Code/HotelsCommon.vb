@@ -18424,41 +18424,46 @@ namespace HotelsApp
                     return result
                 end if
 
-                ' Список hid уходит параметрами по одному, а не склейкой в текст запроса:
-                ' значения приходят из ответа партнёра, и подставлять их в SQL строкой
-                ' нельзя ни при каких обстоятельствах.
-                dim names as new List(Of String)
+                ' У команды SQL Server предел 2100 параметров, а выдача Островка по Москве и
+                ' Петербургу приносит по три тысячи hid: одной командой она не выполнялась
+                ' (ошибка молча гасилась в Catch ниже), и кэш описаний по большим городам
+                ' был всегда пуст. Поэтому — порциями, как FetchPartnerFeedHotelsByHids.
+                dim distinctIds as List(Of String) = hids.
+                    Where(function(id) not string.IsNullOrEmpty(id)).
+                    Distinct(StringComparer.OrdinalIgnoreCase).
+                    ToList()
 
                 Using connection as new SqlConnection(settings.ConnectionString)
-                    Using command as new SqlCommand()
-                        command.Connection = connection
+                    connection.Open()
 
-                        for index as integer = 0 to hids.Count - 1
-                            dim hid as string = hids(index)
+                    dim offset as integer = 0
 
-                            if string.IsNullOrEmpty(hid) then
-                                Continue For
-                            end if
+                    while offset < distinctIds.Count
+                        dim chunk as List(Of String) = distinctIds.Skip(offset).Take(HidLookupChunkSize).ToList()
+                        offset += chunk.Count
 
-                            dim name as string = "@h" & index.ToString(CultureInfo.InvariantCulture)
-                            names.Add(name)
-                            command.Parameters.Add(name, SqlDbType.VarChar, 32).Value = hid
-                        next
+                        ' Список hid уходит параметрами по одному, а не склейкой в текст запроса:
+                        ' значения приходят из ответа партнёра, и подставлять их в SQL строкой
+                        ' нельзя ни при каких обстоятельствах.
+                        dim names as new List(Of String)
 
-                        if names.Count = 0 then
-                            return result
-                        end if
+                        Using command as new SqlCommand()
+                            command.Connection = connection
 
-                        command.CommandText =
-                            "IF OBJECT_ID(N'" & OstrovokInfoTable & "', N'U') IS NOT NULL " &
-                            "SELECT [hid], [id_slug], [name], [address], [city_name], [latitude], " &
-                            "[longitude], [stars], [kind], [rating], [images_json] " &
-                            "FROM " & OstrovokInfoTable &
-                            " WHERE [hid] IN (" & String.Join(",", names) & ")"
+                            for index as integer = 0 to chunk.Count - 1
+                                dim name as string = "@h" & index.ToString(CultureInfo.InvariantCulture)
+                                names.Add(name)
+                                command.Parameters.Add(name, SqlDbType.VarChar, 32).Value = chunk(index)
+                            next
 
-                        connection.Open()
+                            command.CommandText =
+                                "IF OBJECT_ID(N'" & OstrovokInfoTable & "', N'U') IS NOT NULL " &
+                                "SELECT [hid], [id_slug], [name], [address], [city_name], [latitude], " &
+                                "[longitude], [stars], [kind], [rating], [images_json] " &
+                                "FROM " & OstrovokInfoTable &
+                                " WHERE [hid] IN (" & String.Join(",", names) & ")"
 
-                        Using reader as SqlDataReader = command.ExecuteReader()
+                            Using reader as SqlDataReader = command.ExecuteReader()
                             while reader.Read()
                                 dim item as new OstrovokStaticHotel()
                                 item.Hid = ReadString(reader, "hid")
@@ -18510,7 +18515,8 @@ namespace HotelsApp
                                 end if
                             end while
                         End Using
-                    End Using
+                        End Using
+                    end while
                 End Using
             Catch ex as Exception
                 ' Молча: см. пояснение выше.

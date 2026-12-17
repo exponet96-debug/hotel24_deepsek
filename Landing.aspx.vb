@@ -2140,13 +2140,14 @@ Public Class Landing
         ' просил владелец (16.12.2026). Даты/гости из адреса для этой страницы не берём.
         Dim isVladikavkaz As Boolean = (ResolvedCityId = 65)
 
-        ' Казань (city_id 3) — решение владельца 17.12.2026: лендинг всегда ищет гостиницы
-        ' на сегодня-завтра, как и Владикавказ. И ссылка на Островок тогда несёт те же даты:
-        ' раньше она собиралась из SelectedCheckInDate, который без дат в адресе давал
-        ' «завтра-послезавтра», и карточка вела не на те сутки, за которые показана цена.
-        Dim isKazan As Boolean = (ResolvedCityId = 3)
-        Dim checkInDate As Date = If(isVladikavkaz OrElse isKazan, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
-        Dim checkOutDate As Date = If(isVladikavkaz OrElse isKazan, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
+        ' Города Островка (Казань, Москва, Санкт-Петербург) — решение владельца 17.12.2026:
+        ' лендинг всегда ищет гостиницы на сегодня-завтра, как и Владикавказ. И ссылка на
+        ' Островок тогда несёт те же даты: раньше она собиралась из SelectedCheckInDate,
+        ' который без дат в адресе давал «завтра-послезавтра», и карточка вела не на те
+        ' сутки, за которые показана цена.
+        Dim isOstrovokCity As Boolean = IsOstrovokApiCity()
+        Dim checkInDate As Date = If(isVladikavkaz OrElse isOstrovokCity, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
+        Dim checkOutDate As Date = If(isVladikavkaz OrElse isOstrovokCity, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
         Dim checkIn As String = checkInDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim checkOut As String = checkOutDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim adults As Integer = If(isVladikavkaz, 1, SelectedAdults())
@@ -2193,11 +2194,12 @@ Public Class Landing
         Const CityLiveTargetCount As Integer = 30
         Dim liveTargetCount As Integer = If(LandingIsPoint, PointLiveTargetCount, CityLiveTargetCount)
 
-        ' ---- Казань (city_id 3): список гостиниц — из API Островка, а не из Яндекса ----
-        ' Решение владельца 17.12.2026. В фиде Островка (PartnerFeed) российских гостиниц
-        ' нет, поэтому не фид, а живые запросы к их API. Список тот же List(Of YandexHotel),
-        ' поэтому карточки, фильтры, сортировка и пагинация ниже работают без изменений.
-        Dim useOstrovokApi As Boolean = (ResolvedCityId = 3) AndAlso OstrovokApiClient.IsConfigured()
+        ' ---- Казань (city_id 3), Москва (1) и Санкт-Петербург (2): список гостиниц — из API
+        ' Островка, а не из Яндекса (решение владельца 17.12.2026). В фиде Островка
+        ' (PartnerFeed) российских гостиниц нет, поэтому не фид, а живые запросы к их API.
+        ' Список тот же List(Of YandexHotel), поэтому карточки, фильтры, сортировка и
+        ' пагинация ниже работают без изменений.
+        Dim useOstrovokApi As Boolean = IsOstrovokApiCity() AndAlso OstrovokApiClient.IsConfigured()
         Dim bboxLatDelta As Double = radiusKm / 111.0
         Dim bboxLngDelta As Double = radiusKm / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
 
@@ -2447,6 +2449,17 @@ Public Class Landing
     Private Const OstrovokLandingInfoLimit As Integer = 20
 
     ''' <summary>
+    ''' Города, чьи лендинги ведём через API Островка, а не через Яндекс. Список, а не
+    ''' сравнение в коде: добавление города — правка одной строки. Сейчас Казань (3),
+    ''' Москва (1) и Санкт-Петербург (2) — решение владельца 17.12.2026.
+    ''' </summary>
+    Private Shared ReadOnly OstrovokApiCityIds As New HashSet(Of Integer) From {1, 2, 3}
+
+    Private Function IsOstrovokApiCity() As Boolean
+        Return OstrovokApiCityIds.Contains(ResolvedCityId)
+    End Function
+
+    ''' <summary>
     ''' Сколько описаний Островка достаточно накопить, чтобы перестать их догружать на
     ''' каждом заходе. Выдача лендинга — 10–20 карточек на страницу, и 300 описаний с
     ''' запасом покрывают первые страницы; дальше лимит частоты API тратить незачем.
@@ -2455,14 +2468,14 @@ Public Class Landing
 
 
     ''' <summary>
-    ''' Казань (city_id 3): живой список гостиниц из API Островка вместо hotels/search
-    ''' Яндекса — решение владельца 17.12.2026. В фиде Островка (bigdata.dbo.PartnerFeed)
-    ''' российских гостиниц нет, поэтому берём из их API: цены, номера и питание — из
-    ''' search/serp/geo (или serp/region, если у города есть region_id Островка), а
-    ''' статику (название, адрес, координаты, фото, звёзды) — из кэша описаний
-    ''' (OstrovokHotelInfo) и запросом hotel/info к API: в ответе поиска её нет вовсе.
-    ''' Возвращает тот же List(Of YandexHotel), поэтому карточки, фильтры и пагинация
-    ''' дальше не меняются.
+    ''' Казань (city_id 3), Москва (1) и Санкт-Петербург (2): живой список гостиниц из API
+    ''' Островка вместо hotels/search Яндекса — решение владельца 17.12.2026. В фиде
+    ''' Островка (bigdata.dbo.PartnerFeed) российских гостиниц нет, поэтому берём из их API:
+    ''' цены, номера и питание — из search/serp/geo (или serp/region, если у города есть
+    ''' region_id Островка), а статику (название, адрес, координаты, фото, звёзды) — из
+    ''' кэша описаний (OstrovokHotelInfo) и запросом hotel/info к API: в ответе поиска её
+    ''' нет вовсе. Возвращает тот же List(Of YandexHotel), поэтому карточки, фильтры и
+    ''' пагинация дальше не меняются.
     ''' </summary>    ''' <summary>
     ''' Похож ли слаг гостиницы Островка на квартиру/апартаменты. Нужно только для
     ''' порядка запросов hotel/info: такие гостиницы лендинг всё равно отсекает
