@@ -2139,8 +2139,14 @@ Public Class Landing
         ' Владикавказ (city_id 65): всегда сегодня-завтра и 1 взрослый, 0 детей — так
         ' просил владелец (16.12.2026). Даты/гости из адреса для этой страницы не берём.
         Dim isVladikavkaz As Boolean = (ResolvedCityId = 65)
-        Dim checkInDate As Date = If(isVladikavkaz, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
-        Dim checkOutDate As Date = If(isVladikavkaz, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
+
+        ' Казань (city_id 3) — решение владельца 17.12.2026: лендинг всегда ищет гостиницы
+        ' на сегодня-завтра, как и Владикавказ. И ссылка на Островок тогда несёт те же даты:
+        ' раньше она собиралась из SelectedCheckInDate, который без дат в адресе давал
+        ' «завтра-послезавтра», и карточка вела не на те сутки, за которые показана цена.
+        Dim isKazan As Boolean = (ResolvedCityId = 3)
+        Dim checkInDate As Date = If(isVladikavkaz OrElse isKazan, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
+        Dim checkOutDate As Date = If(isVladikavkaz OrElse isKazan, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
         Dim checkIn As String = checkInDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim checkOut As String = checkOutDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim adults As Integer = If(isVladikavkaz, 1, SelectedAdults())
@@ -2507,14 +2513,21 @@ Public Class Landing
             Return result
         End If
 
-        Dim checkInDate As DateTime? = SelectedCheckInDate()
-        Dim checkOutDate As DateTime? = SelectedCheckOutDate()
+        ' Даты ссылки — ровно те, что ушли в поиск (checkIn/checkOut уже с учётом
+        ' сегодня-завтра по умолчанию). SelectedCheckInDate() здесь не годится: без дат в
+        ' адресе он возвращает Nothing, и ссылка на Островок получала «завтра-послезавтра»
+        ' вместо показанных суток.
+        Dim checkInDate As DateTime? = DateTime.ParseExact(checkIn, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+        Dim checkOutDate As DateTime? = DateTime.ParseExact(checkOut, "yyyy-MM-dd", CultureInfo.InvariantCulture)
 
         ' Статика по hid из нашей выгрузки фида — по России её нет, но у стран, где фид
-        ' есть, этот путь даёт описания без запросов к hotel/info.
-        Dim staticByHid As Dictionary(Of String, BigDataHotel) = HotelsDb.FetchPartnerFeedHotelsByHids(
-            serp.Select(Function(h) h.Hid).ToList(), ResolvedCountryId, checkInDate, checkOutDate,
-            adults, currency)
+        ' есть, этот путь даёт описания без запросов к hotel/info. По России запрос в фид
+        ' не делаем вовсе: он всё равно вернёт пусто, а на ~1800 hid это полсекунды.
+        Dim staticByHid As Dictionary(Of String, BigDataHotel) =
+            If(HotelsDb.UsesOstrovokFeed(ResolvedCountryId),
+               HotelsDb.FetchPartnerFeedHotelsByHids(serp.Select(Function(h) h.Hid).ToList(),
+                                                     ResolvedCountryId, checkInDate, checkOutDate, adults, currency),
+               New Dictionary(Of String, BigDataHotel)(StringComparer.OrdinalIgnoreCase))
 
         Dim missing As List(Of OstrovokSerpHotel) = serp.
             Where(Function(h) staticByHid Is Nothing OrElse Not staticByHid.ContainsKey(h.Hid)).ToList()
