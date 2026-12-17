@@ -7004,3 +7004,11 @@ html[data-theme='dark'] .h24d-rates-back {
 html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
 
 /* h24-card-compact — конец блока. */
+
+/* Загрузка выдачи (класс ajax-loading ставит ajaxNavigate на лендинге и на /online):
+   его правило в site.css гасит (.page-layout.ajax-loading { opacity: .5 }) ВСЮ страницу —
+   сайдбар фильтров, заголовок, кнопки сортировки, пейджер. Владелец попросил показывать
+   загрузку только в области списка гостиниц (17.12.2026). Возвращаем странице полную
+   видимость, а тускнеет и не кликается только сам список. */
+.page-layout.ajax-loading { opacity: 1; pointer-events: auto; }
+.page-layout.ajax-loading .hotel-list { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
