@@ -2108,10 +2108,15 @@ Public Class SearchPage
         End If
 
         Dim cityPoint As GeoPoint = HotelsDb.GetCityCenter(cityId)
-        ' Решение владельца 11.12.2026: по России снова ищем в Яндексе. Островок оставляем
-        ' только для стран, по которым загружена выгрузка их фида (UsesOstrovokFeed):
-        ' по российским городам фида нет, и островковая выдача выходила пустой.
-        If cityPoint Is Nothing OrElse Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId) Then
+        If cityPoint Is Nothing Then
+            Return Nothing
+        End If
+
+        ' Решение владельца 18.12.2026: поиск /online тоже берёт гостиницы из API Островка
+        ' на ВСЕХ городах России — как лендинги. Для стран Островка (UsesOstrovokFeed) всё
+        ' как было: фид. Россию узнаём по ISO-коду справочника ("RU").
+        If Not HotelsDb.UsesOstrovokFeed(cityPoint.CountryId) AndAlso
+           Not String.Equals(HotelsDb.GetCountryIsoCode(cityPoint.CountryId), "RU", StringComparison.OrdinalIgnoreCase) Then
             Return Nothing
         End If
 
@@ -2163,6 +2168,12 @@ Public Class SearchPage
         OstrovokSearched = True
         OstrovokChildrenIgnored = False
         OstrovokCountryCode = HotelsDb.OstrovokFeedCountryCode(context.CountryId)
+        ' По России кода страны фида нет (её в фиде нет вовсе) — задаём ISO напрямую: им
+        ' пользуется валюта выдачи и метка страны для карты.
+        If String.IsNullOrEmpty(OstrovokCountryCode) AndAlso
+           String.Equals(HotelsDb.GetCountryIsoCode(context.CountryId), "RU", StringComparison.OrdinalIgnoreCase) Then
+            OstrovokCountryCode = "RU"
+        End If
 
         If String.IsNullOrEmpty(ResolvedCityName) Then
             ResolvedCityName = context.CityName
@@ -2299,11 +2310,22 @@ Public Class SearchPage
         '
         ' Каждый запрос идёт СВОИМ клиентом: LastError и LastRawResponse у клиента общие,
         ' и делить один экземпляр между потоками нельзя.
-        Dim infoByHid As New Dictionary(Of String, OstrovokStaticHotel)()
+        ' Кого нет в выгрузке фида (по России — никого), берём описание из нашего кэша
+        ' OstrovokHotelInfo — его наполняют лендинги и этот же поиск, — а чего нет и там,
+        ' спрашиваем у API hotel/info и складываем в тот же кэш. Раньше был только
+        ' суточный кэш в памяти приложения: после перезапуска он пуст, и по России
+        ' выдача снова собиралась с нуля.
+        Dim infoByHid As Dictionary(Of String, OstrovokStaticHotel) = HotelsDb.FetchOstrovokInfoByHids(
+            serp.Where(Function(h) Not staticByHid.ContainsKey(h.Hid)).Select(Function(h) h.Hid).ToList())
+        If infoByHid Is Nothing Then
+            infoByHid = New Dictionary(Of String, OstrovokStaticHotel)(StringComparer.OrdinalIgnoreCase)
+        End If
+
         Dim needInfo As New List(Of OstrovokSerpHotel)()
 
         For Each candidate As OstrovokSerpHotel In serp
-            If Not staticByHid.ContainsKey(candidate.Hid) AndAlso Not String.IsNullOrEmpty(candidate.IdSlug) Then
+            If Not staticByHid.ContainsKey(candidate.Hid) AndAlso Not infoByHid.ContainsKey(candidate.Hid) AndAlso
+               Not String.IsNullOrEmpty(candidate.IdSlug) Then
                 needInfo.Add(candidate)
                 If needInfo.Count >= OstrovokInfoPerRequestLimit Then Exit For
             End If
@@ -2320,6 +2342,12 @@ Public Class SearchPage
                             OstrovokInfoCached(New OstrovokApiClient(), candidate.IdSlug)
 
                         If description IsNot Nothing Then
+                            If String.IsNullOrEmpty(description.Hid) Then
+                                description.Hid = candidate.Hid
+                            End If
+
+                            HotelsDb.StoreOstrovokInfo(description)
+
                             SyncLock infoByHid
                                 infoByHid(candidate.Hid) = description
                             End SyncLock
@@ -2341,11 +2369,6 @@ Public Class SearchPage
                 ' Спрашиваем не всё подряд: у них жёсткий лимит частоты, а человеку нужны
                 ' первые карточки. Описание кэшируется на сутки (см. OstrovokInfoCached),
                 ' поэтому повторные показы тех же гостиниц идут уже без запросов.
-                If matchedFromApi >= OstrovokInfoPerRequestLimit OrElse String.IsNullOrEmpty(offer.IdSlug) Then
-                    missingInFeed += 1
-                    Continue For
-                End If
-
                 Dim info As OstrovokStaticHotel = Nothing
                 infoByHid.TryGetValue(offer.Hid, info)
                 If info Is Nothing OrElse String.IsNullOrEmpty(info.Name) Then
@@ -2369,6 +2392,12 @@ Public Class SearchPage
                     feedHotel.ImageUrls.Add(info.ImageUrls(0))
                 End If
                 feedHotel.ImageUrl = If(info.ImageUrls IsNot Nothing AndAlso info.ImageUrls.Count > 0, info.ImageUrls(0), "")
+                ' Своей ссылки у этой гостиницы нет — по России фида нет вовсе, — поэтому
+                ' собираем адрес страницы Островка, как на лендинге: короткая форма
+                ' /rooms/{slug} с датами и валютой.
+                feedHotel.HotelUrl = HotelsFormat.OstrovokRoomsUrl(
+                    offer.Hid, checkInDate, checkOutDate, adults, SelectedOstrovokCurrency(),
+                    If(String.IsNullOrEmpty(info.IdSlug), offer.IdSlug, info.IdSlug))
                 matchedFromApi += 1
             End If
 
