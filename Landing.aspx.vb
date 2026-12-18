@@ -2069,7 +2069,7 @@ Public Class Landing
         Dim hasTypeOrAmenities As Boolean = ReadSelectedTypes().Count > 0 OrElse
             ReadSelectedAmenities().Count > 0
 
-        Return LandingGeoId > 0 AndAlso Not hasTypeOrAmenities
+        Return (LandingGeoId > 0 OrElse IsOstrovokApiCity()) AndAlso Not hasTypeOrAmenities
     End Function
 
     ''' <summary>
@@ -2212,7 +2212,14 @@ Public Class Landing
                     "ошибка API: " & If(String.IsNullOrEmpty(YandexErrorMessage), "нет", YandexErrorMessage) & vbCrLf &
                     "отелей с описанием: " & YandexResults.Count & vbCrLf & vbCrLf
             End If
-        Else
+        End If
+
+        ' Островок по городу ничего не дал (города нет в его выдаче — так, у Анадыря она
+        ' пуста): тогда список берём по-старому, из Яндекса, чтобы лендинг не остался пустым.
+        Dim ostrovokNoHotels As Boolean = useOstrovokApi AndAlso YandexResults.Count = 0 AndAlso
+            String.IsNullOrEmpty(YandexErrorMessage)
+
+        If (Not useOstrovokApi) OrElse ostrovokNoHotels Then
         Dim radiiToTry As New List(Of Double)
         ' Роботу ступени не нужны: он получает список серверно в СВОЁМ запросе, а каждая
         ' ступень — это запрос к API (у робота на один заход есть свой таймаут, и 8 вызовов
@@ -2348,7 +2355,7 @@ Public Class Landing
         Dim totalCount As Integer = YandexResults.Count
         Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(totalCount / CDbl(PageSize))))
 
-        If ShowYandexDebug AndAlso Not useOstrovokApi Then
+        If ShowYandexDebug AndAlso (Not useOstrovokApi OrElse ostrovokNoHotels) Then
             Dim dbg As New System.Text.StringBuilder()
             dbg.AppendLine("=== запрос живого поиска ===")
             dbg.AppendLine("geo_id=" & LandingGeoId & " · checkin=" & checkIn & " · checkout=" & checkOut &
@@ -2449,14 +2456,20 @@ Public Class Landing
     Private Const OstrovokLandingInfoLimit As Integer = 20
 
     ''' <summary>
-    ''' Города, чьи лендинги ведём через API Островка, а не через Яндекс. Список, а не
-    ''' сравнение в коде: добавление города — правка одной строки. Сейчас Казань (3),
-    ''' Москва (1) и Санкт-Петербург (2) — решение владельца 17.12.2026.
+    ''' Города, чьи лендинги ведём через API Островка, а не через Яндекс. По решению
+    ''' владельца 17.12.2026 это были Казань (3), Москва (1) и Санкт-Петербург (2), а
+    ''' 18.12.2026 — все города России: страна определяется по ISO-коду справочника
+    ''' ("RU"), поэтому добавление города в список больше не нужно. Страны Островка
+    ''' (Беларусь и другие) сюда не попадают — у них свой путь через фид, UsesOstrovokFeed.
     ''' </summary>
     Private Shared ReadOnly OstrovokApiCityIds As New HashSet(Of Integer) From {1, 2, 3}
 
     Private Function IsOstrovokApiCity() As Boolean
-        Return OstrovokApiCityIds.Contains(ResolvedCityId)
+        If OstrovokApiCityIds.Contains(ResolvedCityId) Then
+            Return True
+        End If
+
+        Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "RU", StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
