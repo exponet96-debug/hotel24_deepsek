@@ -1641,6 +1641,9 @@
             ' Правило владельца: «Accept-Language like '%kk%'» и «%fr%» — капча.
             ' Список языков лежит в одной константе, здесь только вызов проверки.
             '
+            ' Плюс отдельное правило владельца 19.12.2026: Accept-Language ровно
+            ' «en-US,en;q=0.9» — тоже заслонка (см. LanguageHeaderIsEnglishDefault).
+            '
             ' Признак языковой, а не адресный: посетитель с казахским или французским
             ' языком интерфейса видит проверку один раз в сутки, а перебор адресов по
             ' шаблону отметку не получает и дальше не проходит. Русскоязычных не касается —
@@ -1659,7 +1662,7 @@
             ' должно работать. Так же сделано для прихода из Google без русского языка.
             If Not ownerBypass AndAlso _
                String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
-               LanguageHeaderHasCaptchaMarker() AndAlso _
+               (LanguageHeaderHasCaptchaMarker() OrElse LanguageHeaderIsEnglishDefault()) AndAlso _
                AcceptsHtml() AndAlso _
                Not IsCrawlerBypassAgent() AndAlso _
                Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
@@ -3862,6 +3865,30 @@
         Next
 
         Return False
+    End Function
+
+    ''' <summary>
+    ''' Accept-Language ровно «en-US,en;q=0.9» — так по умолчанию присылает английский
+    ''' Chrome. Правило владельца 19.12.2026: такой заголовок идёт в журнале потоком и
+    ''' живым человеком не является, поэтому вместо страницы — заслонка с капчей.
+    ''' Сравнение — всё значение целиком (пробелы не важны, регистр не важен): браузер с
+    ''' английским языком по умолчанию присылает ещё и другие языки списком, и под
+    ''' правило попадает именно этот короткий вариант.
+    ''' </summary>
+    Function LanguageHeaderIsEnglishDefault() As Boolean
+        Dim raw As String = ""
+
+        Try
+            raw = Request.ServerVariables("HTTP_ACCEPT_LANGUAGE")
+        Catch ex As Exception
+            raw = ""
+        End Try
+
+        If String.IsNullOrEmpty(raw) Then
+            Return False
+        End If
+
+        Return String.Equals(raw.Trim().Replace(" ", ""), "en-US,en;q=0.9", StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
