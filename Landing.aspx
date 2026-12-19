@@ -852,36 +852,6 @@
 
         <%= RenderBreadcrumbs() %>
 
-        <%-- Ссылки на разделы каталога этого города — метро, районы, пляжи, и только те
-             из них, что у города непустые (см. CatalogSectionLinks). Блок вне #ajaxRegion
-             намеренно: фильтры и пагинация меняют только выдачу, а разделы каталога от
-             них не зависят, и переставлять их на каждый чих незачем. --%>
-        <% Dim catalogSections = CatalogSectionLinks() %>
-        <%-- Чипс гида выходных стоит в этом же ряду, последним. Отдельной строкой его
-             заводить незачем: это такая же ссылка на страницу города, и рядом с разделами
-             каталога она на месте. Условие своё (ShowWeekendChip — гид уже написан), и
-             весь ряд теперь выводится, даже когда разделов каталога у города нет, а гид
-             есть; подпись «Каталог …» в этом случае не нужна — ряд не о каталоге. --%>
-        <%-- Имя переменной НЕ showWeekendChip: в VB регистр в именах не различается, и
-             такая переменная затеняет метод ShowWeekendChip — страница перестаёт
-             компилироваться (BC30471, проверено на сервере). --%>
-        <% Dim hasWeekendChip As Boolean = ShowWeekendChip() %>
-        <% If catalogSections.Count > 0 OrElse hasWeekendChip Then %>
-        <nav class="catalog-sections" aria-label="Разделы каталога">
-            <% If catalogSections.Count > 0 Then %>
-            <span class="catalog-sections-title">Каталог <%= H(If(String.IsNullOrEmpty(ResolvedCityNameGenitive), ResolvedCityName, ResolvedCityNameGenitive)) %>:</span>
-            <% End If %>
-            <% For Each section In catalogSections %>
-            <%-- Значок перед подписью — разметкой из CatalogSectionIcon, а не шрифтом
-                 значков: поезда и метро во Flaticon нет вовсе. Экранировать его нельзя,
-                 это готовый SVG, собранный нами же, без единого значения извне. --%>
-            <a class="catalog-sections-link" href="<%= H(section.Href) %>"><%= CatalogSectionIcon(section.TypeKey) %><span><%= H(section.DisplayName) %></span></a>
-            <% Next %>
-            <% If hasWeekendChip Then %>
-            <a class="catalog-sections-link" href="<%= H(WeekendChipUrl()) %>"><%= CatalogSectionIcon("weekend") %><span>Чем заняться в выходные</span></a>
-            <% End If %>
-        </nav>
-        <% End If %>
     </div>
 
     <%-- Временная диагностика скорости: сколько заняла процедура поиска и сколько — вся
