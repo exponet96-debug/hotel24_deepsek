@@ -2066,10 +2066,18 @@ Public Class Landing
         ' Исключение — фильтры «тип размещения» и «удобства»: их словарь у Яндекса другой,
         ' чем у нас, и живым поиском не отбирается. С ними страница уходит в обычную
         ' bigdata-выдачу.
+        '
+        ' Решение владельца 19.12.2026: российские города возвращены на статику —
+        ' bigdata.dbo.Hotels (процедура usp_LandingHotelSearch). Островок (и живой поиск
+        ' вообще) у них отключён: список из Hotels отдаётся сразу, без AJAX-скелетона.
+        If IsRussianCity() Then
+            Return False
+        End If
+
         Dim hasTypeOrAmenities As Boolean = ReadSelectedTypes().Count > 0 OrElse
             ReadSelectedAmenities().Count > 0
 
-        Return (LandingGeoId > 0 OrElse IsOstrovokApiCity()) AndAlso Not hasTypeOrAmenities
+        Return LandingGeoId > 0 AndAlso Not hasTypeOrAmenities
     End Function
 
     ''' <summary>
@@ -2469,6 +2477,15 @@ Public Class Landing
             Return True
         End If
 
+        Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "RU", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ''' <summary>
+    ''' Российский город: страна по ISO-коду справочника ("RU"). Решение владельца
+    ''' 19.12.2026 — лендинги российских городов снова берут список гостиниц из статики:
+    ''' bigdata.dbo.Hotels (usp_LandingHotelSearch), без живого поиска и без Островка.
+    ''' </summary>
+    Private Function IsRussianCity() As Boolean
         Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "RU", StringComparison.OrdinalIgnoreCase)
     End Function
 
