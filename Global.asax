@@ -624,7 +624,8 @@
     ' Список расширяется одной строкой. Отличие от robots.txt простое: там просьба, тут
     ' отказ. Честный обходчик послушается robots.txt и сюда не дойдёт, а этот не слушается
     ' (потому и попал в список).
-    Const BlockedUserAgents As String = "seopultcontentanalyzer"
+    ' Решение владельца 19.12.2026: CMSAuditBot — отказ 403 (обходчик аудита CMS).
+    Const BlockedUserAgents As String = "seopultcontentanalyzer,cmsauditbot"
 
     ' ---- Источники перехода по адресу страницы ----
     '
