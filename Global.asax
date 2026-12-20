@@ -626,7 +626,8 @@
     ' (потому и попал в список).
     ' Решение владельца 19.12.2026: CMSAuditBot — отказ 403 (обходчик аудита CMS).
     ' 20.12.2026: MJ12bot (Majestic-12, +http://mj12bot.com) — тоже отказ 403.
-    Const BlockedUserAgents As String = "seopultcontentanalyzer,cmsauditbot,mj12bot"
+    ' 20.12.2026: VertepBot — тоже отказ 403.
+    Const BlockedUserAgents As String = "seopultcontentanalyzer,cmsauditbot,mj12bot,vertepbot"
 
     ' ---- Источники перехода по адресу страницы ----
     '
