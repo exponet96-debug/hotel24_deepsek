@@ -2013,205 +2013,6 @@ function stopLandingLoading() {
     }
 }
 
-// Следующая серверная страница дописывается к списку при приближении к его концу.
-// «Показать ещё» остаётся ручным способом загрузить порцию, а номера страниц заменяют
-// выдачу через ajaxNavigate. Без fetch кнопка остаётся обычной ссылкой.
-// ENDLESS_BATCH соответствует PageSize в Landing.aspx.vb и нужен только для скелетонов.
-var ENDLESS_BATCH = 10;
-
-var endlessBusy = false;
-var endlessStopped = false;
-var endlessObserver = null;
-var endlessSeen = {};
-
-function endlessMoreBox() {
-    var region = document.getElementById('ajaxRegion');
-
-    return region ? region.querySelector('.hotel-more') : null;
-}
-
-function endlessNextLink() {
-    var box = endlessMoreBox();
-
-    return box ? box.querySelector('a[data-page-next][href]') : null;
-}
-
-function endlessAppend(url) {
-    var region = document.getElementById('ajaxRegion');
-
-    if (!region || endlessBusy || endlessStopped || !url || endlessSeen[url]) {
-        return;
-    }
-
-    var list = region.querySelector('.hotel-list');
-
-    if (!list) {
-        return;
-    }
-
-    endlessSeen[url] = true;
-    endlessBusy = true;
-
-    var box = endlessMoreBox();
-
-    // Ссылку убираем на время запроса: нажатие по ней во время дозагрузки увело бы
-    // человека на вторую страницу, которую мы в этот же миг дописываем на эту.
-    if (box) {
-        box.classList.add('is-loading');
-    }
-
-    // Скелетоны — столько же, сколько приедет карточек: список не прыгнет, когда они
-    // сменятся настоящими.
-    list.insertAdjacentHTML('beforeend', buildSkeletonCards(ENDLESS_BATCH));
-
-    // Заголовок обязателен: на странице с отложенным живым списком (Владикавказ)
-    // сервер по этому заголовку отличает ajax-запрос и отдаёт список, а без него
-    // отдал бы страницу-скелетон — дозагрузка ломалась и уводила на полную перезагрузку.
-    fetch(endlessFetchUrl(url), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-        .then(function (resp) {
-            if (!resp.ok) { throw new Error('http ' + resp.status); }
-            return resp.text();
-        })
-        .then(function (html) {
-            var doc = new DOMParser().parseFromString(html, 'text/html');
-            var freshList = doc.querySelector('#ajaxRegion .hotel-list');
-
-            if (!freshList) {
-                throw new Error('hotel list missing');
-            }
-
-            endlessClearSkeletons(list);
-
-            while (freshList.firstChild) {
-                list.appendChild(freshList.firstChild);
-            }
-
-            // Ссылка «ещё» берётся из приехавшей страницы: в ней уже адрес следующей
-            // порции. Нет её там — порция была последней.
-            var freshBox = doc.querySelector('#ajaxRegion .hotel-more');
-
-            if (box && box.parentNode) {
-                if (freshBox) {
-                    box.innerHTML = freshBox.innerHTML;
-                } else {
-                    box.parentNode.removeChild(box);
-                    endlessStopped = true;
-                }
-            }
-
-            var info = region.querySelector('.pager-info:not(.landing-page-status)');
-            var freshInfo = doc.querySelector('#ajaxRegion .pager-info:not(.landing-page-status)');
-
-            if (info && freshInfo) {
-                info.innerHTML = freshInfo.innerHTML;
-            }
-
-            var pager = region.querySelector('.pager');
-            var freshPager = doc.querySelector('#ajaxRegion .pager');
-
-            if (pager && freshPager) {
-                pager.innerHTML = freshPager.innerHTML;
-            }
-
-            var status = region.querySelector('.landing-page-status');
-            var freshStatus = doc.querySelector('#ajaxRegion .landing-page-status');
-
-            if (status && freshStatus) {
-                status.innerHTML = freshStatus.innerHTML;
-            }
-
-            endlessAfterAppend();
-        })
-        .catch(function () {
-            delete endlessSeen[url];
-            window.location.href = url;
-        })
-        .finally(function () {
-            endlessClearSkeletons(list);
-
-            var stillThere = endlessMoreBox();
-
-            if (stillThere) {
-                stillThere.classList.remove('is-loading');
-            }
-
-            endlessBusy = false;
-            initEndlessList();
-        });
-}
-
-function endlessClearSkeletons(list) {
-    var ghosts = list.querySelectorAll('.skeleton-card');
-
-    for (var i = 0; i < ghosts.length; i++) {
-        if (ghosts[i].parentNode) {
-            ghosts[i].parentNode.removeChild(ghosts[i]);
-        }
-    }
-}
-
-function initEndlessList() {
-    if (endlessObserver) {
-        endlessObserver.disconnect();
-        endlessObserver = null;
-    }
-
-    if (!window.IntersectionObserver || !window.fetch || endlessStopped) {
-        return;
-    }
-
-    var box = endlessMoreBox();
-
-    if (!box || !endlessNextLink()) {
-        return;
-    }
-
-    endlessObserver = new IntersectionObserver(function (entries) {
-        for (var i = 0; i < entries.length; i++) {
-            if (!entries[i].isIntersecting) {
-                continue;
-            }
-
-            var next = endlessNextLink();
-
-            if (next) {
-                endlessAppend(next.getAttribute('href'));
-            }
-
-            return;
-        }
-    }, { rootMargin: '0px 0px 700px 0px' });
-
-    endlessObserver.observe(box);
-}
-
-// Что сделать с дописанными карточками. Набор тот же, что ajaxNavigate делает после
-// подмены выдачи, но только карточное: вид списка/плитки и ленивые фотографии. Сердечки
-// избранного и кнопку «На карте» дописанным карточкам ставят сами wishlist.js и
-// map-fullscreen-claude.js — они следят за разметкой (MutationObserver), и звать их
-// отсюда не нужно.
-function endlessAfterAppend() {
-    applyCardView(getSavedCardView());
-    hotelPhotoLazyInit();
-}
-
-// Адрес, по которому спрашивается следующая порция. На лендинге — тот же, что в ссылке
-// «Показать ещё»: дописывать нечего. На выдаче /online этот же код дописывает ostrovok=1
-// (см. ajaxFetchUrl там) — без признака ответ пришёл бы пустым скелетоном. Поэтому вызов
-// есть в обоих местах, а отличие — ровно в одной строке.
-function endlessFetchUrl(url) {
-    return url;
-}
-
-// Выдачу подменили целиком (фильтры, сортировка, другое место) — счёт дозагрузки
-// начинается заново: список другой, и прежние адреса к нему не относятся.
-function resetEndlessList() {
-    endlessSeen = {};
-    endlessStopped = false;
-    endlessBusy = false;
-    initEndlessList();
-}
-
 function ajaxNavigate(url, pushState) {
     var region = document.getElementById('ajaxRegion');
     if (!region) {
@@ -2272,7 +2073,6 @@ function ajaxNavigate(url, pushState) {
                 // true — за новым рассказом не ходим: это пагинация или смена фильтров, а
                 // рассказ о месте от них не зависит.
                 streetGuideInit(true);
-                resetEndlessList();
             } catch (e) {
                 // Разметка уже подменена — уходить на полную перезагрузку из-за сбоя
                 // одной из функций инициализации нельзя: раньше это и происходило, и
@@ -2310,8 +2110,6 @@ function ajaxNavigate(url, pushState) {
         });
 }
 
-document.addEventListener('DOMContentLoaded', initEndlessList);
-
 document.addEventListener('click', function (e) {
     var link = e.target.closest('#ajaxRegion a[href]');
     if (!link) {
@@ -2325,11 +2123,6 @@ document.addEventListener('click', function (e) {
     // странице нет #ajaxRegion, и всё закончилось бы лишним запросом и списком, застрявшим
     // на скелетонах.
     if (link.hasAttribute('data-no-ajax')) {
-        return;
-    }
-    if (link.closest('.hotel-more') && link.hasAttribute('data-page-next') && window.fetch) {
-        e.preventDefault();
-        endlessAppend(link.getAttribute('href'));
         return;
     }
     var href = link.getAttribute('href');

@@ -728,12 +728,6 @@
                 <% End If %>
                 <% End If %>
 
-                <% If HasNextPage Then %>
-                <div class="hotel-more">
-                    <a class="hotel-more-btn" data-page-next="1" href="<%= NextPageUrl %>">Показать ещё</a>
-                </div>
-                <% End If %>
-
                 <% If TotalPagesCount > 1 Then %>
                 <nav class="pager" aria-label="Страницы выдачи">
                     <% If HasPrevPage Then %>
