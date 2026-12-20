@@ -48,7 +48,10 @@
          Больше ни по какому поводу тега robots здесь нет: вторая и дальше страницы выдачи
          (?page=2) раньше тоже отдавали noindex, теперь страницы со строкой запроса от
          индексации не закрываются — решение владельца. --%>
-    <% If IsNoIndex() Then %>
+    <%-- Украинские лендинги — noindex, nofollow (решение владельца 20.12.2026). --%>
+    <% If IsUkraineLanding() Then %>
+    <meta name="robots" content="noindex, nofollow" />
+    <% ElseIf IsNoIndex() Then %>
     <meta name="robots" content="noindex, follow" />
     <% End If %>
     <link rel="icon" href="https://www.hotel24.ru/favicon.ico" />
