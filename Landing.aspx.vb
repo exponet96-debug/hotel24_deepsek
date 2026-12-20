@@ -3449,6 +3449,14 @@ Public Class Landing
         Return HasSearched AndAlso ResolvedHotelsFoundCount = 0 AndAlso Not HasAnyFilterSelected()
     End Function
 
+    ''' <summary>
+    ''' Украинский лендинг (страна по ISO-коду справочника = "UA"). Решение владельца
+    ''' 20.12.2026: такие лендинги закрыты от индексации мета-тегом robots noindex, nofollow
+    ''' (см. Landing.aspx, ветка IsUkraineLanding).
+    ''' </summary>
+    Private Function IsUkraineLanding() As Boolean
+        Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "UA", StringComparison.OrdinalIgnoreCase)
+    End Function
     Protected Function IsNoIndex() As Boolean
         If Not String.IsNullOrEmpty(ErrorMessage) Then
             Return True
