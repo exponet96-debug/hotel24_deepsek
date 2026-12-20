@@ -731,11 +731,6 @@
                     </div>
 
                     <% If YandexTotalPages > 1 Then %>
-                    <% If YandexHasNextPage Then %>
-                    <div class="hotel-more">
-                        <a class="hotel-more-btn" data-page-next="1" href="<%= YandexNextPageUrl %>">Показать ещё</a>
-                    </div>
-                    <% End If %>
                     <div class="pager">
                         <% If YandexHasPrevPage Then %>
                             <a class="page-btn page-nav" href="<%= YandexPrevPageUrl %>">‹ Назад</a>
@@ -849,11 +844,6 @@
                     Отели не найдены. Измените координаты, радиус или фильтры.
                 </asp:panel>
 
-                <% If HasNextPage Then %>
-                <div class="hotel-more">
-                    <a class="hotel-more-btn" data-page-next="1" href="<%= NextPageUrl %>">Показать ещё</a>
-                </div>
-                <% End If %>
 
                 <asp:panel id="pnlPager" runat="server" cssclass="pager" visible="false">
                     <% If HasPrevPage Then %>
@@ -1352,194 +1342,6 @@
             }
         }
 
-        // Следующая серверная страница дописывается к списку при приближении к его концу.
-        // «Показать ещё» остаётся ручным способом загрузить порцию, а номера страниц
-        // заменяют выдачу через ajaxNavigate. Без fetch кнопка остаётся обычной ссылкой.
-        // ENDLESS_BATCH соответствует размеру порции и нужен для скелетонов.
-        var ENDLESS_BATCH = 20;
-
-        var endlessBusy = false;
-        var endlessStopped = false;
-        var endlessObserver = null;
-        var endlessSeen = {};
-
-        function endlessMoreBox() {
-            var region = document.getElementById('ajaxRegion');
-
-            return region ? region.querySelector('.hotel-more') : null;
-        }
-
-        function endlessNextLink() {
-            var box = endlessMoreBox();
-
-            return box ? box.querySelector('a[data-page-next][href]') : null;
-        }
-
-        function endlessAppend(url) {
-            var region = document.getElementById('ajaxRegion');
-
-            if (!region || endlessBusy || endlessStopped || !url || endlessSeen[url]) {
-                return;
-            }
-
-            var list = region.querySelector('.hotel-list');
-
-            if (!list) {
-                return;
-            }
-
-            endlessSeen[url] = true;
-            endlessBusy = true;
-
-            var box = endlessMoreBox();
-
-            if (box) {
-                box.classList.add('is-loading');
-            }
-
-            list.insertAdjacentHTML('beforeend', buildSkeletonCards(ENDLESS_BATCH));
-
-            fetch(endlessFetchUrl(url), { credentials: 'same-origin' })
-                .then(function (resp) {
-                    if (!resp.ok) { throw new Error('http ' + resp.status); }
-                    return resp.text();
-                })
-                .then(function (html) {
-                    var doc = new DOMParser().parseFromString(html, 'text/html');
-                    var freshList = doc.querySelector('#ajaxRegion .hotel-list');
-
-                    if (!freshList) {
-                        throw new Error('hotel list missing');
-                    }
-
-                    endlessClearSkeletons(list);
-
-                    while (freshList.firstChild) {
-                        list.appendChild(freshList.firstChild);
-                    }
-
-                    var freshBox = doc.querySelector('#ajaxRegion .hotel-more');
-
-                    if (box && box.parentNode) {
-                        if (freshBox) {
-                            box.innerHTML = freshBox.innerHTML;
-                        } else {
-                            box.parentNode.removeChild(box);
-                            endlessStopped = true;
-                        }
-                    }
-
-                    var pager = region.querySelector('.pager');
-                    var freshPager = doc.querySelector('#ajaxRegion .pager');
-
-                    if (pager) {
-                        if (freshPager) {
-                            pager.innerHTML = freshPager.innerHTML;
-                        } else if (pager.parentNode) {
-                            pager.parentNode.removeChild(pager);
-                            endlessStopped = true;
-                        }
-                    }
-
-                    var info = region.querySelector('.pager-info');
-                    var freshInfo = doc.querySelector('#ajaxRegion .pager-info');
-
-                    if (info && freshInfo) {
-                        info.innerHTML = freshInfo.innerHTML;
-                    }
-
-                    endlessAfterAppend();
-                })
-                .catch(function () {
-                    delete endlessSeen[url];
-                    window.location.href = url;
-                })
-                .finally(function () {
-                    endlessClearSkeletons(list);
-
-                    var stillThere = endlessMoreBox();
-
-                    if (stillThere) {
-                        stillThere.classList.remove('is-loading');
-                    }
-
-                    endlessBusy = false;
-                    initEndlessList();
-                });
-        }
-
-        function endlessClearSkeletons(list) {
-            var ghosts = list.querySelectorAll('.skeleton-card');
-
-            for (var i = 0; i < ghosts.length; i++) {
-                if (ghosts[i].parentNode) {
-                    ghosts[i].parentNode.removeChild(ghosts[i]);
-                }
-            }
-        }
-
-        function initEndlessList() {
-            if (endlessObserver) {
-                endlessObserver.disconnect();
-                endlessObserver = null;
-            }
-
-            if (!window.IntersectionObserver || !window.fetch || endlessStopped) {
-                return;
-            }
-
-            var box = endlessMoreBox();
-
-            if (!box || !endlessNextLink()) {
-                return;
-            }
-
-            endlessObserver = new IntersectionObserver(function (entries) {
-                for (var i = 0; i < entries.length; i++) {
-                    if (!entries[i].isIntersecting) {
-                        continue;
-                    }
-
-                    var next = endlessNextLink();
-
-                    if (next) {
-                        endlessAppend(next.getAttribute('href'));
-                    }
-
-                    return;
-                }
-            }, { rootMargin: '0px 0px 700px 0px' });
-
-            endlessObserver.observe(box);
-        }
-
-        // Дописанным карточкам отдельной подготовки не нужно: сердечки избранного и
-        // кнопку «На карте» им ставят wishlist.js и map-fullscreen-claude.js сами —
-        // они следят за разметкой (MutationObserver). Ползунок цены и форма поиска лежат
-        // вне списка и от дописанных карточек не зависят.
-        //
-        // Функция всё равно есть и зовётся: на лендинге в ней два вызова (вид списка и
-        // ленивые фотографии), и пусть у одинакового кода будет одинаковая форма.
-        function endlessAfterAppend() {
-        }
-
-        // Адрес следующей страницы для запроса. Здесь обязателен ostrovok=1 (ajaxFetchUrl
-        // выше): без этого признака отложенный поиск Островка ответил бы пустым
-        // скелетоном, который уже ничем не сменится. На лендинге такая же функция отдаёт
-        // адрес как есть — отличие двух копий ровно в этой строке.
-        function endlessFetchUrl(url) {
-            return ajaxFetchUrl(url);
-        }
-
-        // Выдачу подменили целиком (фильтры, сортировка, страница нажатием) — счёт
-        // дозагрузки начинается заново.
-        function resetEndlessList() {
-            endlessSeen = {};
-            endlessStopped = false;
-            endlessBusy = false;
-            initEndlessList();
-        }
-
         function ajaxNavigate(url, pushState, skipScroll) {
             var region = document.getElementById('ajaxRegion');
             if (!region) {
@@ -1587,7 +1389,6 @@
                     }
 
                     initPriceSliderDisplay();
-                    resetEndlessList();
 
                     if (pushState !== false) {
                         history.pushState({ ajaxUrl: url }, '', url);
@@ -1618,8 +1419,6 @@
                 });
         }
 
-        document.addEventListener('DOMContentLoaded', initEndlessList);
-
         document.addEventListener('click', function (e) {
             var link = e.target.closest('#ajaxRegion a[href]');
             if (!link) {
@@ -1635,11 +1434,6 @@
             // /hotel/{id}, а там никакого #ajaxRegion нет, и подмена кончилась бы пустым
             // местом вместо выдачи. Тот же признак и по той же причине понимает landing.js.
             if (link.hasAttribute('data-no-ajax')) {
-                return;
-            }
-            if (link.closest('.hotel-more') && link.hasAttribute('data-page-next') && window.fetch) {
-                e.preventDefault();
-                endlessAppend(link.getAttribute('href'));
                 return;
             }
             var href = link.getAttribute('href');
