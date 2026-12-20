@@ -3454,7 +3454,7 @@ Public Class Landing
     ''' 20.12.2026: такие лендинги закрыты от индексации мета-тегом robots noindex, nofollow
     ''' (см. Landing.aspx, ветка IsUkraineLanding).
     ''' </summary>
-    Private Function IsUkraineLanding() As Boolean
+    Protected Function IsUkraineLanding() As Boolean
         Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "UA", StringComparison.OrdinalIgnoreCase)
     End Function
     Protected Function IsNoIndex() As Boolean
