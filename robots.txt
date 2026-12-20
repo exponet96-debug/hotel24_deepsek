@@ -13,9 +13,6 @@ Disallow: /search?*
 Disallow: /place?*
 Disallow: /online
 
-# Карточки гостиниц /hotel/{id}: решение владельца 20.12.2026 — закрыть от обхода.
-Disallow: /hotel/*
-
 Disallow: /*css-test*
 Disallow: /css_item.aspx*
 
