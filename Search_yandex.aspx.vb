@@ -2447,14 +2447,6 @@ Public Class SearchPage
                 "осталось после фильтра удобств: " & YandexResults.Count & vbCrLf & vbCrLf
         End If
 
-        ' Островок по этому городу ничего не нашёл (у него нет покрытия — например, Анадырь)
-        ' и ошибки при этом не было: пусть ищет Яндекс, как было до переключения на Островок.
-        ' Ошибку самого API не подменяем — её и показываем.
-        If YandexResults.Count = 0 AndAlso String.IsNullOrEmpty(client.LastError) Then
-            OstrovokSearched = False
-            Return False
-        End If
-
         FinishLiveSearch()
 
         Return True
