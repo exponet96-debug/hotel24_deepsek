@@ -6177,6 +6177,14 @@ Public Class Landing
             ' устроен title у соседей по выдаче. Пусто или NULL — остаётся прежний путь
             ' (usp_GetLandingPageTitle, иначе BuildPageTitleFallback).
             baseTitle = "Гостиницы " & H(PlainCityTitleName()) & CityRegionSuffix()
+
+            ' Цена — решение владельца 21.12.2026: «Гостиницы Москвы — цены от 902 ₽».
+            ' Живая цифра текущей выдачи — тот же ResolvedMinPriceFound, что в h1 и
+            ' описании (SearchResultFacts); нет цены — хвоста нет.
+            If ResolvedMinPriceFound.HasValue Then
+                baseTitle &= " — цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                    " " & PriceFilterCurrencySymbol()
+            End If
         ElseIf ResolvedMetroId > 0 Then
             ' У metro нет готового SEO-заголовка (в отличие от vok) и нет колонки с предложным
             ' падежом (в отличие от street) — строим заголовок прямо здесь, минуя
