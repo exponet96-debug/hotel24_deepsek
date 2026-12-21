@@ -4,7 +4,7 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-/****** update_hotels_price_yandex_area (21.12.2026).
+/****** update_hotels_price_deepseek (21.12.2026).
 
       Обновляет цены в bigdata.dbo.Hotels по данным Яндекс.Путешествий (hotels/search).
 
@@ -32,10 +32,10 @@ GO
       css_check_output. Нужны включённые Ole Automation Procedures (sp_OACreate).
 
       Пример запуска:
-        EXEC [bigdata].[dbo].[update_hotels_price_yandex_area];             -- все города России
-        EXEC [bigdata].[dbo].[update_hotels_price_yandex_area] @cityId = 1; -- только Москва
+        EXEC [bigdata].[dbo].[update_hotels_price_deepseek];             -- все города России
+        EXEC [bigdata].[dbo].[update_hotels_price_deepseek] @cityId = 1; -- только Москва
    ******/
-CREATE OR ALTER PROCEDURE [dbo].[update_hotels_price_yandex_area]
+CREATE OR ALTER PROCEDURE [dbo].[update_hotels_price_deepseek]
     @cityId INT = NULL,
     @radius DECIMAL(7, 2) = 2,
     @maxPages INT = 5
