@@ -94,7 +94,7 @@
         </div>
     </header>
 
-    <div class="container">
+    <main class="container">
         <div class="home-hero">
             <h1>Найдите гостиницу по всей России</h1>
             <p class="subtitle">Город, даты, число гостей — и мы подберём подходящие варианты.</p>
@@ -111,7 +111,7 @@
                 <a class="home-catalog-link" href="/catalog">Каталог по странам, регионам и городам ›</a>
             </div>
         </div>
-    </div>
+    </main>
 
     <script type="text/javascript">
 
