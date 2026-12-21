@@ -2784,6 +2784,15 @@
         Return UserAgentContainsAny(RateLimitBypassAgents)
     End Function
 
+    ''' <summary>
+    ''' Робот Яндекса по User-Agent: yandex.com/bots (есть у всех его роботов) или
+    ''' yandexbot (на случай обрезанного UA). Решение владельца 21.12.2026: яндекс-боту
+    ''' капча не ставится никогда — ни по одному правилу (см. RespondChallenge).
+    ''' </summary>
+    Function IsYandexBotUserAgent() As Boolean
+        Return UserAgentContainsAny("yandex.com/bots,yandexbot")
+    End Function
+
     ''' Закрыт ли сайт этому обходчику поимённо (см. BlockedUserAgents).
     Function IsBlockedUserAgent() As Boolean
         Return UserAgentContainsAny(BlockedUserAgents)
@@ -4231,6 +4240,13 @@
     Sub RespondChallenge(clientIp As String, Optional forced As Boolean = False,
                          Optional ignoreSwitch As Boolean = False)
         If Not BrowserChallenge.CaptchaEnabled AndAlso Not ignoreSwitch Then
+            Return
+        End If
+
+        ' Яндекс-боту капча не ставится НИКОГДА (решение владельца 21.12.2026): ни по
+        ' языку, ни по рефереру, ни по частоте, ни даже по ?challenge=1. Проверка стоит
+        ' здесь, в одной точке: правил к заслонке десятки, и новое про исключение забыло бы.
+        If IsYandexBotUserAgent() Then
             Return
         End If
 
