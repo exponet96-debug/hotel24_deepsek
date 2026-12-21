@@ -6409,7 +6409,8 @@ Public Class Landing
     ''' Текст под h1 для геолендингов — три абзаца о доступных вариантах, сравнении
     ''' гостиниц и бронировании. Название места и предлог зависят от типа страницы: улица
     ''' и вокзал берут готовые формы street_pred/vok_pred, метро остаётся именительным,
-    ''' автовокзал получает фразу из GeoPlacePhrase, район встаёт после "в районе".
+    ''' автовокзал получает фразу из GeoPlacePhrase, район встаёт после "в районе",
+    ''' госучреждение — тоже GeoPlacePhrase ("рядом с ...").
     ''' Город берётся из city_pred и city_rod. Готовые абзацы выводятся как HTML.
     ''' </summary>
     Private _landingSeoParagraphs As List(Of String) = Nothing
@@ -6458,6 +6459,16 @@ Public Class Landing
         ElseIf ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
             place = "в районе " & H(ResolvedDistrictName)
             nearPlace = "в этом районе"
+        ElseIf ResolvedAgencyId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedAgencyName) Then
+            ' Госучреждения — как у улицы: трёх-абзацный текст под h1 (landing-seo-text)
+            ' вместо короткого сниппета. Фразу "рядом с ..." собирает GeoPlacePhrase —
+            ' тот же творительный падеж, что в заголовке и в FAQ; если падежа в
+            ' справочнике нет — имя в именительном (как в BuildPlaceSnippetLine).
+            place = GeoPlacePhrase()
+            If String.IsNullOrEmpty(place) Then
+                place = "рядом с " & H(ResolvedAgencyName)
+            End If
+            nearPlace = "рядом с этим учреждением"
         End If
 
         If String.IsNullOrEmpty(place) OrElse String.IsNullOrEmpty(nearPlace) Then
