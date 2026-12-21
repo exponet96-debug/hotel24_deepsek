@@ -4972,30 +4972,86 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Название объекта лендинга в именительном падеже — для запасной фразы сниппета,
-    ''' когда GeoPlacePhrase не смог собрать «рядом с …» (нет падежа названия и типа
-    ''' в таблице склонений). "" — не объектный лендинг.
+    ''' «рядом с …» для сниппета объектного лендинга — с категорией объекта, как в
+    ''' заголовке (BuildPlaceTitleBaseWithCategory): категория в творительном падеже
+    ''' встаёт перед названием, если падежа названия нет («рядом с торговым центром
+    ''' Avenue Southwest»), или в скобках после падежа названия («… (концертным залом)»).
+    ''' Категория, которая уже есть в самом названии, не повторяется.
+    ''' "" — не объектный лендинг.
     ''' </summary>
-    Private Function ResolvedObjectName() As String
-        Dim names As String() = {
-            ResolvedScienceName, ResolvedMuseumName, ResolvedHospitalName, ResolvedMallName,
-            ResolvedHallName, ResolvedAgencyName, ResolvedEduName, ResolvedStationName,
-            ResolvedVoenkomatName, ResolvedComplexName, ResolvedBathhouseName, ResolvedCourtName,
-            ResolvedRestaurantName, ResolvedChurchName, ResolvedZagsName, ResolvedExpoName,
-            ResolvedStadiumName, ResolvedTheaterName, ResolvedNightClubName, ResolvedEmbassyName,
-            ResolvedZooName, ResolvedFsinName, ResolvedFactoryName, ResolvedMfcName,
-            ResolvedMosqueName, ResolvedParkName, ResolvedAquaParkName, ResolvedBeachName
+    Private Function PlaceNearPhrase() As String
+        Dim rows As String()() = {
+            New String() {ResolvedScienceName, ResolvedScienceNameInstr, ResolvedScienceCategory},
+            New String() {ResolvedMuseumName, ResolvedMuseumNameInstr, ResolvedMuseumCategory},
+            New String() {ResolvedHospitalName, ResolvedHospitalNameInstr, ResolvedHospitalCategory},
+            New String() {ResolvedMallName, ResolvedMallNameInstr, ResolvedMallCategory},
+            New String() {ResolvedHallName, ResolvedHallNameInstr, ResolvedHallCategory},
+            New String() {ResolvedAgencyName, ResolvedAgencyNameInstr, ResolvedAgencyCategory},
+            New String() {ResolvedEduName, ResolvedEduNameInstr, ResolvedEduCategory},
+            New String() {ResolvedStationName, ResolvedStationNameInstr, ResolvedStationCategory},
+            New String() {ResolvedVoenkomatName, ResolvedVoenkomatNameInstr, ResolvedVoenkomatCategory},
+            New String() {ResolvedComplexName, ResolvedComplexNameInstr, ResolvedComplexCategory},
+            New String() {ResolvedBathhouseName, ResolvedBathhouseNameInstr, ResolvedBathhouseCategory},
+            New String() {ResolvedCourtName, ResolvedCourtNameInstr, ResolvedCourtCategory},
+            New String() {ResolvedRestaurantName, ResolvedRestaurantNameInstr, ResolvedRestaurantCategory},
+            New String() {ResolvedChurchName, ResolvedChurchNameInstr, ResolvedChurchCategory},
+            New String() {ResolvedZagsName, ResolvedZagsNameInstr, ResolvedZagsCategory},
+            New String() {ResolvedExpoName, ResolvedExpoNameInstr, ResolvedExpoCategory},
+            New String() {ResolvedStadiumName, ResolvedStadiumNameInstr, ResolvedStadiumCategory},
+            New String() {ResolvedTheaterName, TheaterNameInstrumental(), ResolvedTheaterCategory},
+            New String() {ResolvedNightClubName, ResolvedNightClubNameInstr, ResolvedNightClubCategory},
+            New String() {ResolvedEmbassyName, ResolvedEmbassyNameInstr, ResolvedEmbassyCategory},
+            New String() {ResolvedZooName, ResolvedZooNameInstr, ResolvedZooCategory},
+            New String() {ResolvedFsinName, ResolvedFsinNameInstr, ResolvedFsinCategory},
+            New String() {ResolvedFactoryName, ResolvedFactoryNameInstr, ResolvedFactoryCategory},
+            New String() {ResolvedMfcName, ResolvedMfcNameInstr, ResolvedMfcCategory},
+            New String() {ResolvedMosqueName, ResolvedMosqueNameInstr, ResolvedMosqueCategory},
+            New String() {ResolvedParkName, ResolvedParkNameInstr, ResolvedParkCategory},
+            New String() {ResolvedAquaParkName, ResolvedAquaParkNameInstr, ResolvedAquaParkCategory},
+            New String() {ResolvedBeachName, ResolvedBeachNameInstr, ResolvedBeachCategory}
         }
 
-        For Each name As String In names
-            If Not String.IsNullOrEmpty(name) Then
-                Return name
+        For Each row As String() In rows
+            Dim placeName As String = row(0)
+            Dim nameInstr As String = row(1)
+            Dim category As String = row(2)
+
+            If String.IsNullOrEmpty(placeName) AndAlso String.IsNullOrEmpty(nameInstr) Then
+                Continue For
             End If
+
+            Dim cleanCategory As String = CategoryForSentence(category)
+
+            If Not String.IsNullOrEmpty(cleanCategory) AndAlso Not String.IsNullOrEmpty(placeName) AndAlso
+               placeName.IndexOf(cleanCategory, StringComparison.OrdinalIgnoreCase) >= 0 Then
+                cleanCategory = ""
+            End If
+
+            If Not String.IsNullOrEmpty(nameInstr) Then
+                ' Родовое слово уже внутри падежа названия («театром 42 Аудитория») —
+                ' категория в скобках его повторила бы.
+                If cleanCategory.Length > 0 AndAlso nameInstr.IndexOf(cleanCategory, StringComparison.OrdinalIgnoreCase) >= 0 Then
+                    cleanCategory = ""
+                End If
+
+                Dim declinedCategory As String = CategoryInInstrumental(cleanCategory)
+                If declinedCategory.Length > 0 Then cleanCategory = declinedCategory
+
+                Return "рядом с " & H(nameInstr) & CategoryInBrackets(cleanCategory)
+            End If
+
+            If cleanCategory.Length > 0 Then
+                Dim categoryLead As String = CategoryInInstrumental(cleanCategory)
+                If categoryLead.Length > 0 Then
+                    Return "рядом с " & H(categoryLead) & " " & H(placeName)
+                End If
+            End If
+
+            Return "рядом с " & H(placeName)
         Next
 
         Return ""
     End Function
-
     ''' <summary>
     ''' От чего считается радиус в фактах. На городском лендинге — от центра города, на
     ''' странице улицы, метро или объекта — от самого места: выдача собрана вокруг него
@@ -6485,16 +6541,6 @@ Public Class Landing
         ElseIf ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
             place = "в районе " & H(ResolvedDistrictName)
             nearPlace = "в этом районе"
-        ElseIf ResolvedAgencyId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedAgencyName) Then
-            ' Госучреждения — как у улицы: трёх-абзацный текст под h1 (landing-seo-text)
-            ' вместо короткого сниппета. Фразу "рядом с ..." собирает GeoPlacePhrase —
-            ' тот же творительный падеж, что в заголовке и в FAQ; если падежа в
-            ' справочнике нет — имя в именительном (как в BuildPlaceSnippetLine).
-            place = GeoPlacePhrase()
-            If String.IsNullOrEmpty(place) Then
-                place = "рядом с " & H(ResolvedAgencyName)
-            End If
-            nearPlace = "рядом с этим учреждением"
         ElseIf ResolvedVetkaId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVetkaName) Then
             ' Линия метро — как в заголовке: «рядом с … линией метро».
             If Not String.IsNullOrEmpty(ResolvedVetkaNamePred) Then
@@ -6503,15 +6549,20 @@ Public Class Landing
                 place = "рядом с линией метро " & H(ResolvedVetkaName)
             End If
             nearPlace = "рядом с этой линией метро"
-        ElseIf Not String.IsNullOrEmpty(GeoPlacePhrase()) Then
-            ' Все остальные объектные лендинги (музеи, ТЦ, парки, больницы, театры …):
-            ' та же фраза «рядом с …», что в заголовке и FAQ (GeoPlacePhrase).
-            place = GeoPlacePhrase()
-            nearPlace = "рядом с этим местом"
-        ElseIf Not String.IsNullOrEmpty(ResolvedObjectName()) Then
-            ' Падежа названия нет и тип не склоняется по таблице — как в
-            ' BuildPlaceSnippetLine: имя в именительном после «рядом с».
-            place = "рядом с " & H(ResolvedObjectName())
+        ElseIf ResolvedAgencyId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedAgencyName) Then
+            ' Госучреждения: категорию пишем в скобках как есть — общая таблица склонений
+            ' даёт для «министерства» неверную форму «министерствой».
+            Dim agencyCategory As String = CategoryForSentence(ResolvedAgencyCategory)
+            If Not String.IsNullOrEmpty(ResolvedAgencyNameInstr) Then
+                place = "рядом с " & H(ResolvedAgencyNameInstr) & CategoryInBrackets(agencyCategory)
+            Else
+                place = "рядом с " & H(ResolvedAgencyName) & CategoryInBrackets(agencyCategory)
+            End If
+            nearPlace = "рядом с этим учреждением"
+        ElseIf Not String.IsNullOrEmpty(PlaceNearPhrase()) Then
+            ' Объектные лендинги: «рядом с …» — категория объекта в творительном падеже
+            ' перед названием (или в скобках после падежа названия) — как в заголовке.
+            place = PlaceNearPhrase()
             nearPlace = "рядом с этим местом"
         ElseIf IsPlainCityLanding() AndAlso Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
             ' Городской лендинг: «…о гостиницах в Москве всех ценовых категорий…».
