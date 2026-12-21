@@ -4972,6 +4972,31 @@ Public Class Landing
     End Function
 
     ''' <summary>
+    ''' Название объекта лендинга в именительном падеже — для запасной фразы сниппета,
+    ''' когда GeoPlacePhrase не смог собрать «рядом с …» (нет падежа названия и типа
+    ''' в таблице склонений). "" — не объектный лендинг.
+    ''' </summary>
+    Private Function ResolvedObjectName() As String
+        Dim names As String() = {
+            ResolvedScienceName, ResolvedMuseumName, ResolvedHospitalName, ResolvedMallName,
+            ResolvedHallName, ResolvedAgencyName, ResolvedEduName, ResolvedStationName,
+            ResolvedVoenkomatName, ResolvedComplexName, ResolvedBathhouseName, ResolvedCourtName,
+            ResolvedRestaurantName, ResolvedChurchName, ResolvedZagsName, ResolvedExpoName,
+            ResolvedStadiumName, ResolvedTheaterName, ResolvedNightClubName, ResolvedEmbassyName,
+            ResolvedZooName, ResolvedFsinName, ResolvedFactoryName, ResolvedMfcName,
+            ResolvedMosqueName, ResolvedParkName, ResolvedAquaParkName, ResolvedBeachName
+        }
+
+        For Each name As String In names
+            If Not String.IsNullOrEmpty(name) Then
+                Return name
+            End If
+        Next
+
+        Return ""
+    End Function
+
+    ''' <summary>
     ''' От чего считается радиус в фактах. На городском лендинге — от центра города, на
     ''' странице улицы, метро или объекта — от самого места: выдача собрана вокруг него
     ''' (см. TryGetReferencePoint), и «от центра» там было бы прямой неправдой.
@@ -6424,6 +6449,7 @@ Public Class Landing
 
         Dim place As String = ""
         Dim nearPlace As String = ""
+        Dim placeHasCity As Boolean = False
 
         If ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
             place = H(ResolvedStreetNamePred)
@@ -6469,13 +6495,36 @@ Public Class Landing
                 place = "рядом с " & H(ResolvedAgencyName)
             End If
             nearPlace = "рядом с этим учреждением"
+        ElseIf ResolvedVetkaId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVetkaName) Then
+            ' Линия метро — как в заголовке: «рядом с … линией метро».
+            If Not String.IsNullOrEmpty(ResolvedVetkaNamePred) Then
+                place = "рядом с " & H(ResolvedVetkaNamePred) & " линией метро"
+            Else
+                place = "рядом с линией метро " & H(ResolvedVetkaName)
+            End If
+            nearPlace = "рядом с этой линией метро"
+        ElseIf Not String.IsNullOrEmpty(GeoPlacePhrase()) Then
+            ' Все остальные объектные лендинги (музеи, ТЦ, парки, больницы, театры …):
+            ' та же фраза «рядом с …», что в заголовке и FAQ (GeoPlacePhrase).
+            place = GeoPlacePhrase()
+            nearPlace = "рядом с этим местом"
+        ElseIf Not String.IsNullOrEmpty(ResolvedObjectName()) Then
+            ' Падежа названия нет и тип не склоняется по таблице — как в
+            ' BuildPlaceSnippetLine: имя в именительном после «рядом с».
+            place = "рядом с " & H(ResolvedObjectName())
+            nearPlace = "рядом с этим местом"
+        ElseIf IsPlainCityLanding() AndAlso Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
+            ' Городской лендинг: «…о гостиницах в Москве всех ценовых категорий…».
+            place = H(ResolvedCityNamePred)
+            nearPlace = "в этом городе"
+            placeHasCity = True
         End If
 
         If String.IsNullOrEmpty(place) OrElse String.IsNullOrEmpty(nearPlace) Then
             Return _landingSeoParagraphs
         End If
 
-        If Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
+        If Not placeHasCity AndAlso Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
             place &= " " & H(ResolvedCityNamePred)
         End If
 
