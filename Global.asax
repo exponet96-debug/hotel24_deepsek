@@ -1832,6 +1832,13 @@
                 ' страница выпала бы из индекса. Поэтому обе проверки: подтверждение по DNS
                 ' (IsVerifiedCrawler) и по имени агента (IsCrawlerBypassAgent).
                 '
+                ' Плюс решение владельца 21.12.2026: роботы Яндекса проходят и по имени
+                ' агента без обратного DNS (yandex.com/bots, yandexbot — RateLimitBypassAgents,
+                ' см. IsRateLimitBypassAgent): у них Accept-Language пустой всегда. Прокси
+                ' Google (GoogleProxy / google-proxy) уже ловится словом google в
+                ' IsCrawlerBypassAgent. Иначе яндексовый обходчик без подтверждённого DNS
+                ' получал заслонку.
+                '
                 ' Работает при выключенной общей заслонке (третий параметр), только GET и
                 ' только страницы: заслонка отдаёт разметку и подменила бы ответ ручки.
                 If Not ownerBypass AndAlso _
@@ -1840,6 +1847,7 @@
                    Not LanguageHeaderPresent() AndAlso _
                    Not IsVerifiedCrawler(clientIp) AndAlso _
                    Not IsCrawlerBypassAgent() AndAlso _
+                   Not IsRateLimitBypassAgent() AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
                     RespondChallenge(clientIp, False, True)
                     Exit Sub
