@@ -4266,6 +4266,13 @@
         If Not forced AndAlso HasYandexSearchClickId() Then
             Return
         End If
+        ' Реферер https://iframe-yang.yandex/ — встроенный iframe Яндекса: капчу
+        ' не показывать (решение владельца 21.12.2026). Человек видит этот запрос
+        ' внутри чужого виджета, а не как нашу страницу, и заслонка там всё ломала.
+        ' ?challenge=1 (forced) исключение, как и у остальных, не перебивает.
+        If Not forced AndAlso IsYandexIframeReferer() Then
+            Return
+        End If
 
         ' Счётчик показов: если cookie у посетителя не сохраняются, скрипт отправлял бы
         ' его по кругу бесконечно. После ChallengeMaxAttempts показываем объяснение.
@@ -4658,6 +4665,14 @@
 
         Return host.StartsWith("google.", StringComparison.Ordinal) OrElse _
                host.IndexOf(".google.", StringComparison.Ordinal) >= 0
+    End Function
+    ''' <summary>
+    ''' Пришёл ли запрос со страницы https://iframe-yang.yandex/ — встроенного iframe
+    ''' Яндекса. Решение владельца 21.12.2026: капчу таким запросам не показывать.
+    ''' Узел сверяется разобранным (RefererHostMatches), поддомены попадают сами.
+    ''' </summary>
+    Function IsYandexIframeReferer() As Boolean
+        Return RefererHostMatches("iframe-yang.yandex")
     End Function
 
     ''' <summary>
