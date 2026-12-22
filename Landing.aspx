@@ -670,7 +670,7 @@
                                             <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
                                         </span>
                                     </div>
-                                    <asp:panel id="pnlAmenities" runat="server" cssclass="hotel-offer-info" visible='<%# not String.IsNullOrEmpty(FormatAmenitiesLine(Eval("Amenities"))) %>'>
+                                    <asp:panel id="pnlAmenities" runat="server" cssclass="hotel-offer-info hotel-card-amenities" visible='<%# not String.IsNullOrEmpty(FormatAmenitiesLine(Eval("Amenities"))) %>'>
                                         <%# FormatAmenitiesLine(Eval("Amenities")) %>
                                     </asp:panel>
                                 </div>
