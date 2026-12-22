@@ -363,6 +363,9 @@ namespace HotelsApp
 
         Public Property ErrorText As String = ""
         Public Property ElapsedMs As Long
+
+        ''' <summary>Когда (UTC) собран этот свод — чтобы на странице показать, на какое время данные.</summary>
+        Public Property BuiltAt As DateTime = DateTime.MinValue
     End Class
 
     ''' <summary>
@@ -1942,7 +1945,14 @@ namespace HotelsApp
             If daysBack > 60 Then daysBack = 60
             If hour < 0 OrElse hour > 23 Then hour = 0
 
-            Dim bucket As Long = DateTime.UtcNow.Ticks \ TimeSpan.FromMinutes(YandexBotCacheMinutes).Ticks
+            ' Сегодняшние сутки читаем заново каждую минуту: владелец смотрит текущий час,
+            ' и кэш на пять минут показывал бы вчерашнюю картину — столбика текущего часа
+            ' просто нет (решение владельца 22.12.2026). Прошлые сутки — как раньше, пять минут.
+            Dim moscowToday As Date = DateTime.UtcNow.AddHours(MoscowOffsetHours).Date
+            Dim isTodayView As Boolean = (dayLocal = moscowToday)
+            Dim bucketMinutes As Integer = If(isTodayView, 1, YandexBotCacheMinutes)
+
+            Dim bucket As Long = DateTime.UtcNow.Ticks \ TimeSpan.FromMinutes(bucketMinutes).Ticks
             Dim cacheKey As String = "iisyb|" & dayLocal.ToString("yyyyMMdd", CultureInfo.InvariantCulture) &
                 "|" & hour.ToString(CultureInfo.InvariantCulture) &
                 "|" & daysBack.ToString(CultureInfo.InvariantCulture) &
@@ -1957,7 +1967,7 @@ namespace HotelsApp
             Dim result As IisYandexBotStats = BuildYandexBotCore(dayLocal, hour, daysBack, logRootOverride)
 
             HttpRuntime.Cache.Insert(cacheKey, result, Nothing,
-                DateTime.UtcNow.AddMinutes(YandexBotCacheMinutes), Cache.NoSlidingExpiration)
+                DateTime.UtcNow.AddMinutes(bucketMinutes), Cache.NoSlidingExpiration)
 
             Return result
         End Function
@@ -1966,6 +1976,7 @@ namespace HotelsApp
             Dim stats As New IisYandexBotStats()
             Dim watch As Stopwatch = Stopwatch.StartNew()
 
+            stats.BuiltAt = DateTime.UtcNow
             stats.Day = dayLocal
             stats.Hour = hour
             stats.Days = daysBack

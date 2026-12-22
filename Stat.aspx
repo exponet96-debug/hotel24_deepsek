@@ -1502,7 +1502,7 @@
 
     <div class="quick">
         <a href="<%= H(YandexBotLink(YandexBotDay.AddDays(-1), YandexBotHour, YandexBotDays)) %>">← день назад</a>
-        <a href="<%= H(YandexBotLink(DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Date, YandexBotHour, YandexBotDays)) %>">Сегодня</a>
+        <a href="<%= H(YandexBotLink(DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Date, DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Hour, YandexBotDays)) %>">Сегодня</a>
         <% If YandexBotDay < DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Date Then %>
         <a href="<%= H(YandexBotLink(YandexBotDay.AddDays(1), YandexBotHour, YandexBotDays)) %>">день вперёд →</a>
         <% End If %>
@@ -1519,6 +1519,16 @@
     <h2>По часам — <%= YandexBotDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) %></h2>
     <div class="scroll conversion-chart"><%= YandexBotHoursSvg() %></div>
 
+    <% Dim ybNowMsk As DateTime = DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours) %>
+    <% If YandexBotDay = ybNowMsk.Date Then %>
+    <p class="muted">
+        Сейчас <b><%= ybNowMsk.ToString("HH:mm", CultureInfo.InvariantCulture) %></b> по Москве.
+        За текущий час (<%= ybNowMsk.Hour.ToString("00", CultureInfo.InvariantCulture) %>:00–<%= ybNowMsk.Hour.ToString("00", CultureInfo.InvariantCulture) %>:59):
+        <b><%= N(YandexBotStats.HourCounts(ybNowMsk.Hour)) %></b> запросов.
+        Данные на <b><%= YandexBotStats.BuiltAt.AddHours(IisLogReader.MoscowOffsetHours).ToString("HH:mm:ss", CultureInfo.InvariantCulture) %></b>;
+        страница обновляется раз в минуту.
+    </p>
+    <% End If %>
     <div class="quick">
         <span class="muted">Час:</span>
         <% For hh As Integer = 0 To 23 %>
@@ -1528,6 +1538,10 @@
 
     <h2>По минутам — <%= YandexBotDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) %> <%= YandexBotHour.ToString("00", CultureInfo.InvariantCulture) %>:00–<%= YandexBotHour.ToString("00", CultureInfo.InvariantCulture) %>:59</h2>
     <div class="scroll conversion-chart"><%= YandexBotMinutesSvg() %></div>
+
+    <% If YandexBotDay = ybNowMsk.Date Then %>
+    <script>window.setTimeout(function () { window.location.reload(); }, 60000);</script>
+    <% End If %>
 
     <% End If %>
 
