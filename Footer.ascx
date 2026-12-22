@@ -107,7 +107,7 @@
     </div>
 </footer>
 
-<!-- h24-drawer-ready-snippet:start -->
+<%-- h24-drawer-ready-snippet:start --%>
 <%-- Выезжающая панель гостиницы. Ставится установщиком в Footer.ascx перед </footer>
      и правится только в файле drawer.snippet.html комплекта.
 
@@ -5529,7 +5529,7 @@
     }, false);
 })();
 </script>
-<!-- h24-drawer-ready-snippet:end -->
+<%-- h24-drawer-ready-snippet:end --%>
 
 
 <%-- Билетной панели «Ж/д билеты / Авиабилеты» внизу экрана телефона больше нет —

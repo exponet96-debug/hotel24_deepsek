@@ -366,8 +366,8 @@ try {
     # the same treatment as the rest of the control (server-side comments, no extra request).
     # It is wrapped in start/end markers so a re-run REPLACES the snippet instead of skipping
     # it: the drawer is UI and gets tweaked, unlike the two one-off patches above.
-    $startMark  = '<!-- h24-drawer-ready-snippet:start -->'
-    $endMark    = '<!-- h24-drawer-ready-snippet:end -->'
+    $startMark  = '<%-- h24-drawer-ready-snippet:start --%>'
+    $endMark    = '<%-- h24-drawer-ready-snippet:end --%>'
     $legacyMark = '<!-- h24-drawer-ready-snippet -->'
 
     $snippet = (Read-TextFile -Path $srcDrawer).Text
