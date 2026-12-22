@@ -7034,18 +7034,18 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
    поиска /online и /search не задеваются.
    ============================================================================ */
 
-#landingLayout .hotel-list { row-gap: .625rem; column-gap: .625rem; }
+#landingLayout .hotel-list { row-gap: .5rem; column-gap: .5rem; }
 
 #landingLayout .hotel-list .hotel-card {
-    gap: .75rem;
-    padding: .75rem;
+    gap: .5rem;
+    padding: .5rem;
     background: #fff;
     border: 1px solid #e8edf3;
-    border-radius: .875rem !important;
+    border-radius: .625rem !important;
     box-shadow: 0 1px 4px rgba(16, 24, 40, .06);
 }
 
-#landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .625rem; }
+#landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .5rem; }
 
 /* Название — жирное, тёмное. */
 #landingLayout .hotel-card .hotel-name { color: #111827; font-size: 1rem; font-weight: 700; line-height: 1.3; }
@@ -7080,7 +7080,7 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
 #landingLayout .hotel-card .price { color: #111827; font-size: 1.375rem; font-weight: 800; letter-spacing: -.01em; }
 
 @media (min-width: 761px) {
-    #landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .875rem 0 0 .875rem; }
+    #landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .625rem 0 0 .625rem; }
 }
 
 /* Тёмная тема: те же элементы, но в палитре сайта (иначе тёмный текст на тёмной карточке). */
