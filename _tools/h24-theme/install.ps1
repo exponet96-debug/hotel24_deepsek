@@ -362,17 +362,25 @@ try {
         Show-Step "mobile theme button: patched."
     }
 
-    # Hotel drawer: an inline snippet right after the footer. Inline on purpose - it needs
-    # the same treatment as the rest of the control (server-side comments, no extra request).
-    # It is wrapped in start/end markers so a re-run REPLACES the snippet instead of skipping
-    # it: the drawer is UI and gets tweaked, unlike the two one-off patches above.
+    # Hotel drawer: the JavaScript lives in an external file, drawer.js, in the site root
+    # (served and cached like any other static asset). drawer.snippet.html is the bundle
+    # source: <script>...</script>; the installer extracts the body and writes drawer.js.
+    # Footer.ascx only references it, wrapped in start/end markers so a re-run REPLACES
+    # the block instead of skipping it: the drawer is UI and gets tweaked.
     $startMark  = '<%-- h24-drawer-ready-snippet:start --%>'
     $endMark    = '<%-- h24-drawer-ready-snippet:end --%>'
     $legacyMark = '<!-- h24-drawer-ready-snippet -->'
 
     $snippet = (Read-TextFile -Path $srcDrawer).Text
-    $snippet = ($snippet -replace "`r?`n", "`r`n").TrimEnd()
-    $drawerBlock = $startMark + "`r`n" + $snippet + "`r`n" + $endMark
+    $so = $snippet.IndexOf('<script>', [System.StringComparison]::Ordinal)
+    $se = $snippet.LastIndexOf('</script>', [System.StringComparison]::Ordinal)
+    if ($so -lt 0 -or $se -le $so) { throw "drawer.snippet.html: <script> block not found." }
+    $drawerJs = $snippet.Substring($so + 8, $se - $so - 8).Trim()
+    $pathDrawerJs = Join-Path $Root 'drawer.js'
+    Write-TextFile -Path $pathDrawerJs -Text ($drawerJs + "`r`n") -WithBom $false
+    Show-Step "hotel drawer: drawer.js written."
+
+    $drawerBlock = $startMark + "`r`n" + '<script src="/drawer.js?v=<%= HotelsFormat.AssetVersion("~/drawer.js") %>"></script>' + "`r`n" + $endMark
 
     $si = $ftrText.IndexOf($startMark, [System.StringComparison]::Ordinal)
     $ei = $ftrText.IndexOf($endMark, [System.StringComparison]::Ordinal)
