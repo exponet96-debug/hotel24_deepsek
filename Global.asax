@@ -1844,16 +1844,26 @@
                 ' IsCrawlerBypassAgent. Иначе яндексовый обходчик без подтверждённого DNS
                 ' получал заслонку.
                 '
-                ' Работает при выключенной общей заслонке (третий параметр), только GET и
-                ' только страницы: заслонка отдаёт разметку и подменила бы ответ ручки.
+                ' Работает при выключенной общей заслонке (третий параметр), только GET.
+                '
+                ' AcceptsHtml здесь НЕ проверяется (решение владельца 22.12.2026): обходчики
+                ' с пустым Accept-Language присылают Accept: */* или не присылают его вовсе
+                ' (так же, как у заслонки facebookexternalhit выше), и с этой проверкой
+                ' правило их пропускало — в журнале такие запросы идут пачками. Вместо
+                ' AcceptsHtml отсекаем обработчики и скрипты расширением
+                ' (HasRefererTrapSkipExtension); картинки, стили и прочая статика сюда и
+                ' так не доходят — isStatic отсекает их раньше.
+                ' Метка challenge=empty-language в журнале IIS отличает ответ этой
+                ' заслонки от обычной страницы: код у них один и тот же, 200.
                 If Not ownerBypass AndAlso _
                    String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
-                   AcceptsHtml() AndAlso _
+                   Not HasRefererTrapSkipExtension(path) AndAlso _
                    Not LanguageHeaderPresent() AndAlso _
                    Not IsVerifiedCrawler(clientIp) AndAlso _
                    Not IsCrawlerBypassAgent() AndAlso _
                    Not IsRateLimitBypassAgent() AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) Then
+                    Response.AppendToLog(" challenge=empty-language")
                     RespondChallenge(clientIp, False, True)
                     Exit Sub
                 End If
