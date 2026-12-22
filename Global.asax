@@ -679,7 +679,12 @@
     '
     ' Запрет по сетям (HomeBlockedIpPrefixes) не тронут: это отдельное решение по
     ' конкретному адресному диапазону, а не по стране.
-    Const ChallengedCountries As String = "KZ"
+    '
+    ' Узбекистан — решение владельца 22.12.2026: с адресов из Узбекистана — капча.
+    ' Отдельного запрета (403) для него нет; идёт тем же путём, что и Казахстан —
+    ' заслонка на любой странице, один раз, дальше cookie на сутки. Роботы исключены
+    ' общими проверками isFriendlyBot и IsVerifiedCrawler.
+    Const ChallengedCountries As String = "KZ,UZ"
 
     Shared ReadOnly ChallengedCountrySet As HashSet(Of String) =
         BuildCountrySet(ChallengedCountries)
@@ -2070,7 +2075,12 @@
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
                    Not isFriendlyBot AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
-                    RespondChallenge(clientIp)
+                    ' ignoreSwitch:=True — иначе при выключенном общем выключателе
+                    ' (BrowserChallenge.CaptchaEnabled = False) RespondChallenge молча
+                    ' возвращается и правило не делает ничего. Так же уже сделано у
+                    ' языковых заслонок выше. Без этого Узбекистан (и Казахстан) капчу
+                    ' не получали.
+                    RespondChallenge(clientIp, False, True)
                     Exit Sub
                 End If
 
