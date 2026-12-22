@@ -538,7 +538,6 @@
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
                                         <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
-                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
                                     </div>
                                     <%-- Порядок строк карточки: название → тип и звёзды → город →
                                          расстояние с кнопкой карты → цена (в .hotel-stats ниже).
@@ -551,6 +550,9 @@
                                         <asp:panel id="pnlYaStars" runat="server" cssclass="stars">
                                             <%# StarsCell(Eval("Stars")) %>
                                         </asp:panel>
+                                    </div>
+                                    <div class="hotel-rating-row">
+                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
                                     </div>
                                     <asp:panel id="pnlYaAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
                                         📍 <%# H(FormatAddress(Eval("Address"))) %>
@@ -641,7 +643,6 @@
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
                                         <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
-                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
                                     </div>
                                     <%-- Порядок строк — как в карточке живого поиска выше:
                                          название → тип и звёзды → город → расстояние с кнопкой
@@ -653,6 +654,10 @@
                                         <asp:panel id="pnlStars" runat="server" cssclass="stars">
                                             <%# StarsCell(Eval("Stars")) %>
                                         </asp:panel>
+                                    </div>
+                                    <div class="hotel-rating-row">
+                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                        <span class="hotel-rating-caption"><%# H(RatingCaption(Eval("Rating"), Eval("TotalReviewCount"))) %></span>
                                     </div>
                                     <%-- Адрес отеля, а не только город (решение владельца 22.12.2026):
                                          полная строка «улица, дом» — как в карточке живого поиска

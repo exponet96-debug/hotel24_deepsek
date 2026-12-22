@@ -5430,6 +5430,46 @@ Public Class Landing
     Protected Function FormatRating(value As Object) As String
         Return HotelsFormat.FormatRating(value)
     End Function
+    ''' <summary>
+    ''' Подпись к оценке в карточке лендинга — как на присланном владельцем образце
+    ''' (22.12.2026): «Потрясающе · 1 393 отзыва». Слово — из оценки, число отзывов — из
+    ''' TotalReviewCount. Чего-то одного нет — остаётся второе; нет ничего — пусто.
+    ''' </summary>
+    Protected Function RatingCaption(ratingValue As Object, reviewCountValue As Object) As String
+        Dim word As String = ""
+        Dim rating As Double
+
+        If ratingValue IsNot Nothing AndAlso Not Convert.IsDBNull(ratingValue) AndAlso
+           Double.TryParse(Convert.ToString(ratingValue, CultureInfo.InvariantCulture),
+                           NumberStyles.Float, CultureInfo.InvariantCulture, rating) Then
+            word = RatingWord(rating)
+        End If
+
+        ' В bigdata.dbo.Hotels колонка total_review_count сейчас везде 0 (проверено 22.12.2026:
+        ' 83 422 гостиницы, ни у одной > 0), поэтому «0 отзывов» не показываем — только слово.
+        Dim reviews As String = ""
+        Dim reviewCount As Integer
+        If reviewCountValue IsNot Nothing AndAlso Not Convert.IsDBNull(reviewCountValue) AndAlso
+           Integer.TryParse(Convert.ToString(reviewCountValue, CultureInfo.InvariantCulture), reviewCount) AndAlso
+           reviewCount > 0 Then
+            reviews = FormatReviewCount(reviewCount)
+        End If
+
+        If word.Length = 0 Then Return reviews
+        If reviews.Length = 0 Then Return word
+        Return word & " · " & reviews
+    End Function
+
+    ''' <summary>Слово к оценке по пятибалльной шкале — как в образце владельца.</summary>
+    Private Function RatingWord(rating As Double) As String
+        If rating >= 4.8 Then Return "Превосходно"
+        If rating >= 4.5 Then Return "Потрясающе"
+        If rating >= 4.0 Then Return "Великолепно"
+        If rating >= 3.5 Then Return "Очень хорошо"
+        If rating >= 3.0 Then Return "Хорошо"
+        If rating >= 2.0 Then Return "Неплохо"
+        Return "Приемлемо"
+    End Function
 
     Protected Function FormatYandexPrice(priceValue As Object, currencyValue As Object) As String
         Return HotelsFormat.FormatYandexPrice(priceValue, currencyValue)

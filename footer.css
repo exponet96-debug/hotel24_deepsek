@@ -7026,3 +7026,72 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
     text-align: center;
 }
 .landing-loading[hidden] { display: none; }
+/* ============================================================================
+   Карточки гостиниц на лендинге — стиль по образцу, присланному владельцем
+   22.12.2026: белая карточка с мягким скруглением, фото слева, синий квадрат
+   оценки рядом с «Потрясающе · N отзывов», золотые звёзды, крупная тёмная цена,
+   серые адрес/расстояние/удобства. Только лендинг (#landingLayout): карточки
+   поиска /online и /search не задеваются.
+   ============================================================================ */
+
+#landingLayout .hotel-list { row-gap: .625rem; column-gap: .625rem; }
+
+#landingLayout .hotel-list .hotel-card {
+    gap: .75rem;
+    padding: .75rem;
+    background: #fff;
+    border: 1px solid #e8edf3;
+    border-radius: .875rem !important;
+    box-shadow: 0 1px 4px rgba(16, 24, 40, .06);
+}
+
+#landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .625rem; }
+
+/* Название — жирное, тёмное. */
+#landingLayout .hotel-card .hotel-name { color: #111827; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+
+/* Тип — серой строкой без плашки, звёзды — золотые (как в образце). */
+#landingLayout .hotel-card .hotel-type { background: transparent; color: #6b7280; padding: 0; font-size: .75rem; font-weight: 400; }
+#landingLayout .hotel-card .hotel-type-row .stars { color: #f2b01e; }
+
+/* Строка оценки: синий квадрат с цифрой + подпись «Потрясающе · N отзывов». */
+#landingLayout .hotel-card .hotel-rating-row { display: flex; align-items: center; gap: .5rem; margin-top: .375rem; }
+#landingLayout .hotel-card .rating-pill {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 1.75rem; height: 1.375rem; padding: 0 .25rem;
+    border-radius: .25rem;
+    background: #2f7ce0; color: #fff;
+    font-size: .75rem; font-weight: 700; line-height: 1.1;
+}
+#landingLayout .hotel-card .rating-pill.na { display: none; }
+#landingLayout .hotel-card .hotel-rating-caption { font-size: .75rem; color: #6b7280; line-height: 1.3; }
+
+/* Адрес, расстояние и удобства — мелким серым, без жёлтых плашек. */
+#landingLayout .hotel-card .hotel-city { color: #6b7280; font-size: .75rem; margin-top: .375rem; }
+#landingLayout .hotel-card .hotel-distance-row .center-distance,
+#landingLayout .hotel-card .hotel-distance-line {
+    background: transparent; color: #6b7280; font-size: .75rem; font-weight: 400; padding: 0; border-radius: 0;
+}
+#landingLayout .hotel-card .hotel-distance-line:before { display: none; }
+#landingLayout .hotel-card .hotel-offer-info { color: #6b7280; font-size: .75rem; }
+#landingLayout .hotel-card .stay-terms { color: #6b7280; }
+
+/* Цена — крупная и тёмная (была зелёная). */
+#landingLayout .hotel-card .price { color: #111827; font-size: 1.375rem; font-weight: 800; letter-spacing: -.01em; }
+
+@media (min-width: 761px) {
+    #landingLayout .hotel-list .hotel-card .hotel-photo { border-radius: .875rem 0 0 .875rem; }
+}
+
+/* Тёмная тема: те же элементы, но в палитре сайта (иначе тёмный текст на тёмной карточке). */
+html[data-theme='dark'] #landingLayout .hotel-list .hotel-card { border-color: #2a3644; box-shadow: none; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-name { color: #e6eaef; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type { color: #b9c6d4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-city,
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-offer-info,
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption,
+html[data-theme='dark'] #landingLayout .hotel-card .stay-terms { color: #b9c6d4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-row .center-distance,
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-line { background: transparent; color: #b9c6d4; }
+html[data-theme='dark'] #landingLayout .hotel-card .rating-pill { background: #1f4f86; color: #dbeafe; }
+html[data-theme='dark'] #landingLayout .hotel-card .price { color: #e6eaef; }
