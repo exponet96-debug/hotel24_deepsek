@@ -5367,6 +5367,21 @@ Public Class Landing
     ''' Прежняя чистка (FormatHotelAddress) применяется до разбора: она уже выбрасывает
     ''' область, район и страну.
     ''' </summary>
+    ''' <summary>
+    ''' Строка адреса в карточке лендинга — полный адрес гостиницы (решение владельца
+    ''' 22.12.2026: вместо города). Та же FormatAddress, что в карточке живого поиска:
+    ''' «Санкт-Петербург, Батайский переулок, 3». Адреса нет — показываем город (City),
+    ''' как раньше: пустая строка на месте адреса хуже.
+    ''' </summary>
+    Protected Function CardAddress(cityValue As Object, addressValue As Object) As String
+        Dim address As String = FormatAddress(addressValue)
+
+        If address.Length > 0 Then
+            Return address
+        End If
+
+        Return Convert.ToString(cityValue).Trim()
+    End Function
     Protected Function CardCity(cityValue As Object, addressValue As Object) As String
         Dim city As String = Convert.ToString(cityValue).Trim()
 

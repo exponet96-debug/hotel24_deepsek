@@ -654,11 +654,12 @@
                                             <%# StarsCell(Eval("Stars")) %>
                                         </asp:panel>
                                     </div>
-                                    <%-- Только город: улицу и дом в списке не читают, а адрес
-                                         целиком смотрит уже карточка гостиницы. Откуда берётся
-                                         город — см. CardCity в Landing.aspx.vb. --%>
-                                    <asp:panel id="pnlAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(CardCity(Eval("City"), Eval("Address"))) %>'>
-                                        📍 <%# H(CardCity(Eval("City"), Eval("Address"))) %>
+                                    <%-- Адрес отеля, а не только город (решение владельца 22.12.2026):
+                                         полная строка «улица, дом» — как в карточке живого поиска
+                                         выше. Адреса нет — остаётся город. См. CardAddress в
+                                         Landing.aspx.vb. --%>
+                                    <asp:panel id="pnlAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(CardAddress(Eval("City"), Eval("Address"))) %>'>
+                                        📍 <%# H(CardAddress(Eval("City"), Eval("Address"))) %>
                                     </asp:panel>
                                     <div class="hotel-distance-row">
                                         <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
