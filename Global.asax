@@ -1721,7 +1721,21 @@
 
                 ' Перебор с подменой User-Agent — тоже только память, поэтому сразу
                 ' после ограничения частоты и до обращений к базе и DNS.
-                If Not russianNoReferer AndAlso Not isFriendlyBot AndAlso IsUserAgentRotator(clientIp) Then
+                '
+                ' Решение владельца 22.12.2026: исключение russianNoReferer (русский
+                ' язык + пустой Referer + российский адрес) на это правило больше НЕ
+                ' распространяется. Оно писалось про человека, открывшего ссылку из
+                ' закладки или мессенджера; живой браузер User-Agent между запросами не
+                ' меняет, а здесь признак — именно смена браузера на каждом запросе.
+                ' Иначе перебор из России с русским языком и без Referer проходил мимо
+                ' правила целиком.
+                '
+                ' Проверка ботов: подтверждённый по DNS робот (IsVerifiedCrawler) не
+                ' блокируется — у Google и Яндекса с одного адреса ходят разные агенты,
+                ' и это не перебор. Роботы по User-Agent (isFriendlyBot) отсекаются
+                ' ещё до проверки. DNS спрашиваем только после порога, когда сработала
+                ' память, — на обычном трафике лишнего запроса нет.
+                If Not isFriendlyBot AndAlso IsUserAgentRotator(clientIp) AndAlso Not IsVerifiedCrawler(clientIp) Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.AddHeader("X-H24-Deny", "ua-rotator")
