@@ -1,4 +1,4 @@
-﻿imports System
+imports System
 imports System.Collections.Generic
 imports System.Configuration
 imports System.Diagnostics
@@ -326,6 +326,43 @@ namespace HotelsApp
         ''' полного, а числа в плитках у них разные.
         ''' </summary>
         Public Property StatusFilter As String = ""
+    End Class
+
+    ''' <summary>
+    ''' Заходы роботов Яндекса по времени: по дням (Days суток, первая — FirstDay), по
+    ''' часам выбранных суток (24 числа) и по минутам выбранного часа (60 чисел).
+    ''' Время московское. Строит IisLogReader.BuildYandexBot одним проходом по журналам.
+    ''' </summary>
+    Public Class IisYandexBotStats
+        ''' <summary>Выбранные московские сутки.</summary>
+        Public Property Day As Date = Date.MinValue
+
+        ''' <summary>Выбранный час этих суток (0..23).</summary>
+        Public Property Hour As Integer = 0
+
+        ''' <summary>Сколько суток в дневном графике (включая выбранные).</summary>
+        Public Property Days As Integer = 14
+
+        ''' <summary>Первый день дневного графика (по Москве).</summary>
+        Public Property FirstDay As Date = Date.MinValue
+
+        ''' <summary>Запросов роботов Яндекса по дням: длина Days, первая — FirstDay.</summary>
+        Public Property DayCounts As Integer()
+
+        ''' <summary>Запросов роботов Яндекса по часам выбранных суток: 24 числа.</summary>
+        Public Property HourCounts As Integer()
+
+        ''' <summary>Запросов роботов Яндекса по минутам выбранного часа: 60 чисел.</summary>
+        Public Property MinuteCounts As Integer()
+
+        ''' <summary>Запросов роботов за выбранные сутки.</summary>
+        Public Property DayTotal As Integer = 0
+
+        ''' <summary>Запросов роботов за весь дневной период.</summary>
+        Public Property RangeTotal As Integer = 0
+
+        Public Property ErrorText As String = ""
+        Public Property ElapsedMs As Long
     End Class
 
     ''' <summary>
@@ -1886,6 +1923,227 @@ namespace HotelsApp
             return sorted(index)
         End Function
 
+        ''' <summary>
+        ''' Заходы роботов Яндекса по времени (решение владельца 22.12.2026): по дням за
+        ''' последние daysBack суток (включая dayLocal), по часам этих суток и по минутам
+        ''' часа hour. Время — московское (журнал IIS пишет UTC).
+        '''
+        ''' Робот — тот, кто называет себя им в User-Agent: yandex.com/bots (есть у всех
+        ''' роботов Яндекса) либо yandexbot. Считаются ВСЕ запросы с таким агентом, любой
+        ''' код ответа: вопрос графика — когда Яндекс приходит, а не сколько ему отдали.
+        '''
+        ''' Один проход по файлам за весь период; результат кладётся в кэш на
+        ''' YandexBotCacheMinutes, потому что чтение журналов — самая дорогая работа здесь.
+        ''' </summary>
+        Public Shared Function BuildYandexBot(dayLocal As Date, hour As Integer, daysBack As Integer, Optional logRootOverride As String = Nothing) As IisYandexBotStats
+            dayLocal = dayLocal.Date
+
+            If daysBack < 1 Then daysBack = 1
+            If daysBack > 60 Then daysBack = 60
+            If hour < 0 OrElse hour > 23 Then hour = 0
+
+            Dim bucket As Long = DateTime.UtcNow.Ticks \ TimeSpan.FromMinutes(YandexBotCacheMinutes).Ticks
+            Dim cacheKey As String = "iisyb|" & dayLocal.ToString("yyyyMMdd", CultureInfo.InvariantCulture) &
+                "|" & hour.ToString(CultureInfo.InvariantCulture) &
+                "|" & daysBack.ToString(CultureInfo.InvariantCulture) &
+                "|" & If(logRootOverride, "").GetHashCode().ToString(CultureInfo.InvariantCulture) &
+                "|" & bucket.ToString(CultureInfo.InvariantCulture)
+
+            Dim cached As IisYandexBotStats = TryCast(CacheGet(cacheKey), IisYandexBotStats)
+            If cached IsNot Nothing Then
+                Return cached
+            End If
+
+            Dim result As IisYandexBotStats = BuildYandexBotCore(dayLocal, hour, daysBack, logRootOverride)
+
+            HttpRuntime.Cache.Insert(cacheKey, result, Nothing,
+                DateTime.UtcNow.AddMinutes(YandexBotCacheMinutes), Cache.NoSlidingExpiration)
+
+            Return result
+        End Function
+
+        Private Shared Function BuildYandexBotCore(dayLocal As Date, hour As Integer, daysBack As Integer, logRootOverride As String) As IisYandexBotStats
+            Dim stats As New IisYandexBotStats()
+            Dim watch As Stopwatch = Stopwatch.StartNew()
+
+            stats.Day = dayLocal
+            stats.Hour = hour
+            stats.Days = daysBack
+            stats.FirstDay = dayLocal.AddDays(-(daysBack - 1))
+            stats.DayCounts = New Integer(daysBack - 1) {}
+            stats.HourCounts = New Integer(23) {}
+            stats.MinuteCounts = New Integer(59) {}
+
+            ' Московские сутки в журнале (UTC) начинаются в 21:00 предыдущего дня.
+            Dim fromUtc As DateTime = stats.FirstDay.AddHours(-MoscowOffsetHours)
+            Dim toUtc As DateTime = dayLocal.AddDays(1).AddHours(-MoscowOffsetHours)
+            Dim fromText As String = fromUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+            Dim toText As String = toUtc.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+
+            Try
+                Dim rootPath As String = If(String.IsNullOrEmpty(logRootOverride), LogRoot(), logRootOverride)
+
+                If Not Directory.Exists(rootPath) Then
+                    stats.ErrorText = "Каталог логов не найден: " & rootPath
+                    Return stats
+                End If
+
+                Dim skipped As New List(Of String)
+                Dim allLogs As List(Of String) = FindLogFiles(rootPath, "*.log", skipped)
+                Dim fresh As New List(Of String)
+
+                For Each logPath As String In allLogs
+                    Dim take As Boolean = False
+
+                    Try
+                        Dim written As DateTime = File.GetLastWriteTimeUtc(logPath)
+                        take = written >= fromUtc.AddDays(-1) AndAlso written <= toUtc.AddDays(1)
+                    Catch ex As Exception
+                        ' файл исчез при ротации — не повод ронять свод
+                    End Try
+
+                    If Not Take Then
+                        ' Имя суточного файла содержит дату (yyMMdd) — запасной признак.
+                        Dim fileName As String = Path.GetFileName(logPath)
+                        Dim probeDay As DateTime = fromUtc.Date.AddDays(-1)
+
+                        While probeDay <= toUtc.Date.AddDays(1)
+                            If fileName.IndexOf(probeDay.ToString("yyMMdd", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase) >= 0 Then
+                                take = True
+                                Exit While
+                            End If
+                            probeDay = probeDay.AddDays(1)
+                        End While
+                    End If
+
+                    If take Then
+                        fresh.Add(logPath)
+                    End If
+                Next
+
+                For Each logPath As String In fresh
+                    ScanYandexBotFile(logPath, fromText, toText, stats)
+                Next
+            Catch ex As Exception
+                stats.ErrorText = "Не удалось разобрать логи: " & ex.Message
+            End Try
+
+            For i As Integer = 0 To stats.DayCounts.Length - 1
+                stats.RangeTotal += stats.DayCounts(i)
+            Next
+
+            For i As Integer = 0 To 23
+                stats.DayTotal += stats.HourCounts(i)
+            Next
+
+            watch.Stop()
+            stats.ElapsedMs = watch.ElapsedMilliseconds
+            Return stats
+        End Function
+
+        ''' <summary>Робот ли это Яндекса по User-Agent: yandex.com/bots либо yandexbot.</summary>
+        Private Shared Function IsYandexBotAgent(agent As String) As Boolean
+            If String.IsNullOrEmpty(agent) Then
+                Return False
+            End If
+
+            Dim low As String = agent.ToLowerInvariant()
+            Return low.IndexOf("yandex.com/bots", StringComparison.Ordinal) >= 0 OrElse
+                   low.IndexOf("yandexbot", StringComparison.Ordinal) >= 0
+        End Function
+
+        ''' <summary>Разбор одного файла журнала: строки в окне, у которых агент — робот Яндекса.</summary>
+        Private Shared Sub ScanYandexBotFile(logPath As String, fromText As String, toText As String,
+                                              stats As IisYandexBotStats)
+            Dim fields As String() = Nothing
+            Dim cachedDayText As String = ""
+            Dim cachedDay As DateTime = Date.MinValue
+
+            Using stream As New FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+                Using reader As New StreamReader(stream, Encoding.UTF8)
+                    Dim line As String = reader.ReadLine()
+
+                    While line IsNot Nothing
+                        If line.Length > 0 Then
+                            If line(0) = "#"c Then
+                                If line.StartsWith("#Fields:", StringComparison.OrdinalIgnoreCase) Then
+                                    fields = line.Substring(8).Split(" "c).
+                                        Where(Function(part) part.Length > 0).ToArray()
+                                End If
+                            ElseIf fields IsNot Nothing Then
+                                Dim values As String() = line.Split(" "c)
+
+                                If values.Length = fields.Length Then
+                                    Dim rowDay As String = FieldValue(fields, values, "date")
+                                    Dim rowTime As String = FieldValue(fields, values, "time")
+
+                                    If rowDay.Length = 10 AndAlso rowTime.Length >= 5 Then
+                                        Dim moment As String = rowDay & " " & rowTime
+
+                                        If String.CompareOrdinal(moment, fromText) >= 0 AndAlso String.CompareOrdinal(moment, toText) < 0 Then
+                                            Dim agent As String = FieldValue(fields, values, "cs(User-Agent)")
+
+                                            If IsYandexBotAgent(agent) Then
+                                                CountYandexBotHit(rowDay, rowTime, stats, cachedDayText, cachedDay)
+                                            End If
+                                        End If
+                                    End If
+                                End If
+                            End If
+                        End If
+
+                        line = reader.ReadLine()
+                    End While
+                End Using
+            End Using
+        End Sub
+
+        ''' <summary>Одна строка робота Яндекса: в какой московский день, час и минуту она попала.</summary>
+        Private Shared Sub CountYandexBotHit(rowDay As String, rowTime As String, stats As IisYandexBotStats,
+                                              ByRef cachedDayText As String, ByRef cachedDay As DateTime)
+            Dim utcHour As Integer
+            If Not Integer.TryParse(rowTime.Substring(0, 2), utcHour) Then
+                Return
+            End If
+
+            ' Дата в журнале — строка; разбираем её заново только когда сменились сутки.
+            If cachedDayText <> rowDay Then
+                Dim parsed As DateTime
+                If Not DateTime.TryParseExact(rowDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, parsed) Then
+                    Return
+                End If
+                cachedDay = parsed
+                cachedDayText = rowDay
+            End If
+
+            Dim localDay As DateTime = cachedDay
+            Dim localHour As Integer = utcHour + MoscowOffsetHours
+
+            If localHour >= 24 Then
+                localDay = localDay.AddDays(1)
+                localHour -= 24
+            End If
+
+            Dim dayIndex As Integer = CInt((localDay - stats.FirstDay).TotalDays)
+            If dayIndex >= 0 AndAlso dayIndex < stats.DayCounts.Length Then
+                stats.DayCounts(dayIndex) += 1
+            End If
+
+            If localDay = stats.Day Then
+                stats.HourCounts(localHour) += 1
+
+                If localHour = stats.Hour Then
+                    Dim minuteNo As Integer
+                    If Integer.TryParse(rowTime.Substring(3, 2), minuteNo) AndAlso minuteNo >= 0 AndAlso minuteNo <= 59 Then
+                        stats.MinuteCounts(minuteNo) += 1
+                    End If
+                End If
+            End If
+        End Sub
+
+        ''' <summary>Сколько минут держать кэш графика роботов: пять — журнал читается долго,
+        ''' а свежесть до пяти минут в графике про обход вопросов не вызывает.</summary>
+        Private Const YandexBotCacheMinutes As Integer = 5
     End Class
 
 end namespace

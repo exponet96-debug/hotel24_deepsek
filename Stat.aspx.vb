@@ -212,6 +212,12 @@ Public Class StatPage
             Return
         End If
 
+        ' Раздел «Яндекс-бот» (?view=yandexbot): свой свод из журналов IIS, без заказов.
+        If IsYandexBotView() Then
+            LoadYandexBot()
+            Return
+        End If
+
         ResolveTable()
         ResolveDates()
         LoadOrders(DateFromIso, DateToIso)
@@ -2435,5 +2441,191 @@ Public Class StatPage
     Protected Function DayUrl(daysAgo As Integer) As String
         Dim day As String = DateTime.Today.AddDays(-daysAgo).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Return "/stat?from=" & day & "&to=" & day & PlatformQuery() & "&t=" & HttpUtility.UrlEncode(TableKey)
+    End Function
+    ' =====================================================================
+    '  Раздел «Яндекс-бот» (?view=yandexbot): заходы роботов Яндекса по времени
+    ' =====================================================================
+
+    ''' <summary>Открыт раздел графика заходов Яндекс-бота.</summary>
+    Protected Function IsYandexBotView() As Boolean
+        Return String.Equals(Q("view"), "yandexbot", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Protected YandexBotStats As IisYandexBotStats = Nothing
+    Protected YandexBotDay As DateTime = DateTime.MinValue
+    Protected YandexBotHour As Integer = 0
+    Protected YandexBotDays As Integer = 14
+    Protected YandexBotError As String = ""
+
+    ''' <summary>
+    ''' Читает свод заходов Яндекс-бота (IisLogReader.BuildYandexBot): выбранные сутки
+    ''' (?d=yyyy-MM-dd, по умолчанию сегодняшние московские), час (?h=0..23, по умолчанию
+    ''' текущий московский) и число суток дневного графика (?days=, по умолчанию 14).
+    ''' </summary>
+    Private Sub LoadYandexBot()
+        Dim moscowNow As DateTime = DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours)
+        Dim day As DateTime = moscowNow.Date
+        Dim parsed As DateTime
+
+        If DateTime.TryParseExact(Q("d"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, parsed) Then
+            day = parsed.Date
+        End If
+        If day > moscowNow.Date Then
+            day = moscowNow.Date
+        End If
+
+        Dim hour As Integer
+        If Not Integer.TryParse(Q("h"), hour) OrElse hour < 0 OrElse hour > 23 Then
+            hour = moscowNow.Hour
+        End If
+
+        Dim days As Integer = 14
+        If Integer.TryParse(Q("days"), days) Then
+            If days < 1 Then days = 1
+            If days > 60 Then days = 60
+        Else
+            days = 14
+        End If
+
+        YandexBotDay = day
+        YandexBotHour = hour
+        YandexBotDays = days
+        YandexBotStats = IisLogReader.BuildYandexBot(day, hour, days)
+
+        If YandexBotStats IsNot Nothing Then
+            YandexBotError = YandexBotStats.ErrorText
+        End If
+    End Sub
+
+    ''' <summary>Ссылка на этот же раздел с другими днём, часом и числом дней.</summary>
+    Protected Function YandexBotLink(day As DateTime, hour As Integer, days As Integer) As String
+        Return "/stat?view=yandexbot&d=" & day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) &
+               "&h=" & hour.ToString(CultureInfo.InvariantCulture) &
+               "&days=" & days.ToString(CultureInfo.InvariantCulture)
+    End Function
+
+    ''' <summary>Общий столбчатый SVG-график заходов: один столбик на значение массива.</summary>
+    Private Function YandexBotBarsSvg(values As Integer(), labels As String(), tooltips As String(),
+                                        slotWidth As Double, labelStep As Integer, ariaLabel As String) As String
+        Const plotTop As Double = 30.0
+        Const plotBottom As Double = 262.0
+        Const plotLeft As Double = 46.0
+        Const plotRight As Double = 14.0
+
+        Dim count As Integer = values.Length
+        If count = 0 Then
+            Return ""
+        End If
+
+        Dim plotHeight As Double = plotBottom - plotTop
+        Dim maximum As Integer = 0
+        For Each v As Integer In values
+            If v > maximum Then maximum = v
+        Next
+        If maximum < 1 Then maximum = 1
+
+        Dim plotWidth As Double = slotWidth * count
+        Dim width As Double = Math.Max(840.0, plotLeft + plotRight + plotWidth)
+        Dim svg As New StringBuilder()
+
+        svg.Append("<svg xmlns=""http://www.w3.org/2000/svg"" width=""").Append(SvgNumber(width)).
+            Append(""" height=""300"" viewBox=""0 0 ").Append(SvgNumber(width)).
+            Append(" 300"" role=""img"" aria-label=""").Append(H(ariaLabel)).Append(""">")
+        svg.Append("<rect width=""100%"" height=""100%"" fill=""#fff""/>")
+
+        For tick As Integer = 0 To 1
+            Dim y As Double = If(tick = 0, plotTop, plotBottom)
+            Dim value As Integer = If(tick = 0, maximum, 0)
+
+            svg.Append("<line x1=""").Append(SvgNumber(plotLeft)).
+                Append(""" y1=""").Append(SvgNumber(y)).
+                Append(""" x2=""").Append(SvgNumber(width - plotRight)).
+                Append(""" y2=""").Append(SvgNumber(y)).
+                Append(""" stroke=""").Append(If(tick = 1, "#94a3b8", "#e2e8f0")).Append("""/>")
+            svg.Append("<text x=""").Append(SvgNumber(plotLeft - 8)).
+                Append(""" y=""").Append(SvgNumber(y + 4)).
+                Append(""" text-anchor=""end"" font-size=""12"" fill=""#64748b"">").
+                Append(N(value)).Append("</text>")
+        Next
+
+        For i As Integer = 0 To count - 1
+            Dim v As Integer = values(i)
+            Dim barWidth As Double = slotWidth * 0.62
+            Dim x As Double = plotLeft + i * slotWidth + (slotWidth - barWidth) / 2
+
+            If v > 0 Then
+                Dim barHeight As Double = v * plotHeight / maximum
+                If barHeight < 2 Then barHeight = 2
+                Dim y As Double = plotBottom - barHeight
+
+                svg.Append("<rect x=""").Append(SvgNumber(x)).
+                    Append(""" y=""").Append(SvgNumber(y)).
+                    Append(""" width=""").Append(SvgNumber(barWidth)).
+                    Append(""" height=""").Append(SvgNumber(barHeight)).
+                    Append(""" rx=""3"" fill=""#2563eb"">").
+                    Append("<title>").Append(H(tooltips(i))).Append("</title></rect>")
+            End If
+
+            If i Mod labelStep = 0 Then
+                svg.Append("<text x=""").Append(SvgNumber(plotLeft + i * slotWidth + slotWidth / 2)).
+                    Append(""" y=""284"" text-anchor=""middle"" font-size=""11"" fill=""#64748b"">").
+                    Append(H(labels(i))).Append("</text>")
+            End If
+        Next
+
+        svg.Append("</svg>")
+        Return svg.ToString()
+    End Function
+
+    ''' <summary>График заходов Яндекс-бота по дням (длина — YandexBotDays от FirstDay).</summary>
+    Protected Function YandexBotDaysSvg() As String
+        If YandexBotStats Is Nothing Then Return ""
+
+        Dim count As Integer = YandexBotStats.DayCounts.Length
+        Dim labels(count - 1) As String
+        Dim tooltips(count - 1) As String
+
+        For i As Integer = 0 To count - 1
+            Dim d As DateTime = YandexBotStats.FirstDay.AddDays(i)
+            labels(i) = d.ToString("dd.MM", CultureInfo.InvariantCulture)
+            tooltips(i) = d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) & " — " &
+                "запросов: " & N(YandexBotStats.DayCounts(i))
+        Next
+
+        Dim labelEvery As Integer = If(count <= 14, 1, If(count <= 31, 2, 5))
+        Return YandexBotBarsSvg(YandexBotStats.DayCounts, labels, tooltips, 34.0, labelEvery, "Заходы Яндекс-бота по дням")
+    End Function
+
+    ''' <summary>График заходов Яндекс-бота по часам выбранных суток.</summary>
+    Protected Function YandexBotHoursSvg() As String
+        If YandexBotStats Is Nothing Then Return ""
+
+        Dim labels(23) As String
+        Dim tooltips(23) As String
+
+        For h As Integer = 0 To 23
+            labels(h) = h.ToString("00", CultureInfo.InvariantCulture)
+            tooltips(h) = h.ToString("00", CultureInfo.InvariantCulture) & ":00 — " &
+                "запросов: " & N(YandexBotStats.HourCounts(h))
+        Next
+
+        Return YandexBotBarsSvg(YandexBotStats.HourCounts, labels, tooltips, 34.0, 3, "Заходы Яндекс-бота по часам")
+    End Function
+
+    ''' <summary>График заходов Яндекс-бота по минутам выбранного часа.</summary>
+    Protected Function YandexBotMinutesSvg() As String
+        If YandexBotStats Is Nothing Then Return ""
+
+        Dim labels(59) As String
+        Dim tooltips(59) As String
+        Dim hourPrefix As String = YandexBotStats.Hour.ToString("00", CultureInfo.InvariantCulture) & ":"
+
+        For m As Integer = 0 To 59
+            labels(m) = m.ToString("00", CultureInfo.InvariantCulture)
+            tooltips(m) = hourPrefix & m.ToString("00", CultureInfo.InvariantCulture) & " — " &
+                "запросов: " & N(YandexBotStats.MinuteCounts(m))
+        Next
+
+        Return YandexBotBarsSvg(YandexBotStats.MinuteCounts, labels, tooltips, 14.0, 5, "Заходы Яндекс-бота по минутам")
     End Function
 End Class

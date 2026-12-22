@@ -3,6 +3,7 @@
      содержать символы вроде «<». Всё, что приходит из формы, выводится только через H()
      (HTML-кодирование), а в SQL уходит параметрами, а не склейкой строки. --%>
 <%@ Import Namespace="HotelsApp" %>
+<%@ Import Namespace="System.Globalization" %>
 
 <!doctype html>
 <html lang="ru">
@@ -100,7 +101,7 @@
          сервера. Источники разные и вопросы разные, поэтому переключателем, а не вперемешку:
          заказы отвечают "сколько заработали", логи — "кто и как ходил по сайту". --%>
     <div class="quick" style="margin-bottom:1rem">
-        <a href="/stat" style="<%= If(IsLogsView() OrElse IsMembersView() OrElse IsWebmasterView() OrElse IsPositionView(), "", "background:#2563eb;color:#fff;border-color:#2563eb") %>">Заказы</a>
+        <a href="/stat" style="<%= If(IsLogsView() OrElse IsMembersView() OrElse IsWebmasterView() OrElse IsPositionView() OrElse IsYandexBotView(), "", "background:#2563eb;color:#fff;border-color:#2563eb") %>">Заказы</a>
         <a href="/stat?view=logs" style="<%= If(IsLogsView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Логи сервера</a>
         <%-- Третий раздел этой же страницы: учётные записи посетителей. Отдельной
              страницей не делал — список короткий, свой доступ ему не нужен, а права на
@@ -113,6 +114,8 @@
              Cloud Search API через процедуру usp_GetYandexPosition; запрос платный,
              поэтому проверка идёт только по кнопке. --%>
         <a href="/stat?view=position" style="<%= If(IsPositionView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Позиция</a>
+        <%-- Шестой раздел: заходы роботов Яндекса по дням, часам и минутам. --%>
+        <a href="/stat?view=yandexbot" style="<%= If(IsYandexBotView(), "background:#2563eb;color:#fff;border-color:#2563eb", "") %>">Яндекс-бот</a>
         <%-- Третий раздел живёт отдельной страницей, а не вкладкой здесь: у него своя
              таблица в базе, своя листалка и свой список допущенных адресов. --%>
         <a href="/clicks">Клики по карточкам</a>
@@ -1472,6 +1475,59 @@
         API (длину base64, начало XML, число групп), вызовите процедуру в SSMS с
         <code>@Debug = 1</code> — странице для этого ничего не нужно.
     </p>
+
+    <% End If %>
+
+    <% ElseIf IsYandexBotView() Then %>
+
+    <h1>Заходы Яндекс-бота</h1>
+    <p class="muted">
+        Роботы Яндекса (User-Agent с yandex.com/bots или YandexBot) в журнале IIS:
+        по дням, по часам выбранных суток и по минутам выбранного часа.
+        Время московское; считаются все запросы с таким агентом.
+    </p>
+
+    <% If YandexBotError <> "" Then %>
+    <div class="error"><%= H(YandexBotError) %></div>
+    <% End If %>
+
+    <% If YandexBotStats IsNot Nothing Then %>
+
+    <div class="quick">
+        <span class="muted">Дней:</span>
+        <% For Each d As Integer In New Integer() {7, 14, 30, 60} %>
+        <a href="<%= H(YandexBotLink(YandexBotDay, YandexBotHour, d)) %>"<%= If(YandexBotDays = d, " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>><%= N(d) %></a>
+        <% Next %>
+    </div>
+
+    <div class="quick">
+        <a href="<%= H(YandexBotLink(YandexBotDay.AddDays(-1), YandexBotHour, YandexBotDays)) %>">← день назад</a>
+        <a href="<%= H(YandexBotLink(DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Date, YandexBotHour, YandexBotDays)) %>">Сегодня</a>
+        <% If YandexBotDay < DateTime.UtcNow.AddHours(IisLogReader.MoscowOffsetHours).Date Then %>
+        <a href="<%= H(YandexBotLink(YandexBotDay.AddDays(1), YandexBotHour, YandexBotDays)) %>">день вперёд →</a>
+        <% End If %>
+        <span><b><%= YandexBotDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) %></b></span>
+    </div>
+
+    <h2>По дням</h2>
+    <div class="scroll conversion-chart"><%= YandexBotDaysSvg() %></div>
+    <p class="muted">
+        Заходов за период: <b><%= N(YandexBotStats.RangeTotal) %></b>,
+        из них за выбранные сутки: <b><%= N(YandexBotStats.DayTotal) %></b>.
+    </p>
+
+    <h2>По часам — <%= YandexBotDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) %></h2>
+    <div class="scroll conversion-chart"><%= YandexBotHoursSvg() %></div>
+
+    <div class="quick">
+        <span class="muted">Час:</span>
+        <% For hh As Integer = 0 To 23 %>
+        <a href="<%= H(YandexBotLink(YandexBotDay, hh, YandexBotDays)) %>"<%= If(YandexBotHour = hh, " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>><%= hh.ToString("00", CultureInfo.InvariantCulture) %></a>
+        <% Next %>
+    </div>
+
+    <h2>По минутам — <%= YandexBotDay.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) %> <%= YandexBotHour.ToString("00", CultureInfo.InvariantCulture) %>:00–<%= YandexBotHour.ToString("00", CultureInfo.InvariantCulture) %>:59</h2>
+    <div class="scroll conversion-chart"><%= YandexBotMinutesSvg() %></div>
 
     <% End If %>
 
