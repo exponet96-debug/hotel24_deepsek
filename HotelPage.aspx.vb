@@ -36,9 +36,10 @@ Imports HotelsApp
 ''' Landing.aspx.vb/OwnHotelPageCityIds (пока это один Сочи) — и только те, чей hotel_id есть
 ''' в bigdata. В остальных городах карточка по-прежнему ведёт сразу на Яндекс.Путешествия.
 '''
-''' Поиску страница открыта: Disallow в robots.txt снят давно, а мета-тег noindex — по
-''' решению владельца (сейчас там index, follow, см. HotelPage.aspx). Обхода это само по
-''' себе не создаёт: ссылок сюда мало, своей карты сайта у раздела нет.
+''' Решение владельца 23.12.2026: отдельной страницы гостиницы в поиске нет — любой
+''' заход на /hotel/{hotel_id} (и /HotelPage.aspx?hotel_id=…) отвечает 301 на городской
+''' лендинг гостиницы, см. Page_Load. Disallow: /hotel/* из robots.txt вместе с этим снят,
+''' чтобы поисковик видел редирект.
 ''' </summary>
 Public Class HotelPage
     Inherits System.Web.UI.Page
@@ -169,6 +170,24 @@ Public Class HotelPage
         End If
 
         LoadCityForBreadcrumbs()
+
+        ' Решение владельца 23.12.2026: страницы гостиниц /hotel/{hotel_id} — 301 на
+        ' родительский городской лендинг. Отдельной страницы гостиницы в поиске больше
+        ' нет: город — тот же, что у хлебных крошек (ResolvedCityPoint), адрес — как у
+        ' ссылки на город в них.
+        ' Редирект. Поисковики увидят его, только если снят Disallow: /hotel/* в
+        ' robots.txt (снят там же, 23.12.2026).
+        If ResolvedCityPoint IsNot Nothing AndAlso ResolvedCityPoint.CityId > 0 AndAlso _
+           Not String.IsNullOrEmpty(ResolvedCityPoint.CityUrlSlug) Then
+            Dim cityPath As String = "/" & HotelsFormat.UrlSlug(ResolvedCityPoint.CityUrlSlug) & "/" &
+                                     ResolvedCityPoint.CityId.ToString(CultureInfo.InvariantCulture)
+
+            Response.Cache.SetNoServerCaching()
+            Response.Clear()
+            Response.RedirectPermanent(cityPath, True)
+            Return
+        End If
+
         FillSearchForm()
     End Sub
 
