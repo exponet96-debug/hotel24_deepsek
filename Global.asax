@@ -286,6 +286,27 @@
     ' к DNS на обход, поэтому здесь её нет.
     Const GoogleAgents As String = "google"
 
+    ' ---- ИИ-обходчики: открыты по решению владельца 23.12.2026 ----
+    '
+    ' OpenAI (GPTBot, OAI-SearchBot, ChatGPT-User), Perplexity, Claude/Anthropic,
+    ' Common Crawl (CCBot), Meta (FacebookBot, meta-externalagent, Meta-ExternalFetcher),
+    ' You.com (YouBot), Amazonbot, Cohere, Webzio/omgili, Diffbot, ByteDance (Bytespider),
+    ' Gemini-Deep-Research, Applebot-Extended, DuckAssistBot, MistralAI-User, AI2Bot,
+    ' Kangaroo Bot, PanguBot, PetalBot, SemrushBot-OCOB.
+    '
+    ' До этого они получали 403: американские — по BlockedCountriesExceptCrawlers (там
+    ' пускали только Google/Bing), прочие — по страновым 403; Amazonbot, кроме того,
+    ' отдельно резался правилом IIS «Block unwanted bots» в web.config.
+    '
+    ' Маркеры — подстроки User-Agent в нижнем регистре (UserAgentContainsAny сам приводит
+    ' заголовок к нижнему регистру). Где у владельца несколько агентов, маркер широкий:
+    ' claude, perplexity, cohere, webzio, omgili. Google-Extended и Google-CloudVertexBot
+    ' уже проходили — их ловит слово google в GoogleAgents.
+    '
+    ' Список добавлен в ОБА места: CrawlerBypassAgents (страновые 403 и часть заслонок) и
+    ' RateLimitBypassAgents (лимит частоты, UA-ротатор, прыжки по городам, page-заслонки).
+    ' Подделка User-Agent, как и у Google/Bing, открывает этим доступ — цена решения.
+    Const AiCrawlerAgents As String = "gptbot,oai-searchbot,chatgpt-user,perplexity,claude,anthropic-ai,ccbot,facebookbot,meta-externalagent,meta-externalfetcher,youbot,amazonbot,cohere,webzio,omgili,diffbot,bytespider,gemini-deep-research,applebot,duckassistbot,mistralai,ai2bot,kangaroo bot,pangubot,petalbot,semrushbot-ocob"
     ' facebookexternalhit — не поисковик, а тот, кто готовит превью ссылки для Facebook,
     ' Instagram и Messenger. В этом списке он остаётся ради правил вида «страна закрыта
     ' всем, кроме роботов»: там он должен считаться роботом, а не живым посетителем.
@@ -293,7 +314,7 @@
     ' Отдельным правилом ниже он при этом отправляется на капчу (решение владельца
     ' 09.12.2026) — см. IsFacebookAgent. «Не робот» в этом списке значит лишь, что страна
     ' и язык его не закрывают; заслонку ставит своё правило.
-    Const CrawlerBypassAgents As String = GoogleAgents & ",bingbot,facebookexternalhit"
+    Const CrawlerBypassAgents As String = GoogleAgents & ",bingbot,facebookexternalhit," & AiCrawlerAgents
 
     ' Тот же список множеством, по тем же причинам, что и BlockedCountrySet.
     Shared ReadOnly BlockedCountryExceptCrawlersSet As HashSet(Of String) =
@@ -1047,7 +1068,7 @@
     ' Собирается из GoogleAgents выше — чтобы два списка не разошлись снова. Яндекс
     ' здесь свой: он к блокировке стран отношения не имеет (его адреса российские), а
     ' под лимит частоты попасть может.
-    Const RateLimitBypassAgents As String = GoogleAgents & ",bingbot,yandex.com/bots,yandexbot"
+    Const RateLimitBypassAgents As String = GoogleAgents & ",bingbot,yandex.com/bots,yandexbot," & AiCrawlerAgents
 
     ' --- Перебор с подменой User-Agent ---
     '
@@ -2073,7 +2094,8 @@
                    HasCatalogFilterParam() AndAlso _
                    Not russianNoReferer AndAlso _
                    Not RefererIsSearchEngine() AndAlso _
-                   Not IsVerifiedCrawler(clientIp) Then
+                   Not IsVerifiedCrawler(clientIp) AndAlso _
+                   Not IsCrawlerBypassAgent() Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.AddHeader("X-H24-Deny", "cold-catalog-filter")
@@ -2100,7 +2122,8 @@
                    HasCityFilterParam() AndAlso _
                    Not russianNoReferer AndAlso _
                    Not RefererIsSearchEngine() AndAlso _
-                   Not IsVerifiedCrawler(clientIp) Then
+                   Not IsVerifiedCrawler(clientIp) AndAlso _
+                   Not IsCrawlerBypassAgent() Then
                     Response.Clear()
                     Response.StatusCode = 403
                     Response.AddHeader("X-H24-Deny", "cold-city-filter")
@@ -5359,7 +5382,7 @@
                 ' Вторая половина исключения — для ПЕРВОГО запроса с незнакомого адреса:
                 ' обратный DNS идёт в фоне и ответить не успевает, а адресов у Googlebot
                 ' много. Та же пара условий работает на заслонке каталога.
-                If IsVerifiedCrawler(clientIp) OrElse _
+                If IsVerifiedCrawler(clientIp) OrElse IsCrawlerBypassAgent() OrElse _
                    (IsRateLimitBypassAgent() AndAlso IsCrawlerLookupPending(clientIp)) Then
                     Return False
                 End If
