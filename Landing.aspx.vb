@@ -6139,11 +6139,60 @@ Public Class Landing
     End Function
 
     ' ", {район}" — если он определён для города (см. ResolvedPartAreaName), иначе "".
+    ' Решение владельца 23.12.2026: если округ называется так же, как город
+    ' («городской округ Анапа» при городе Анапа), хвост не дописываем — это повтор
+    ' названия. Заголовок, h1, description и og/twitter-title берут хвост отсюда же
+    ' (и через PartAreaNameForTitle в usp_GetLandingPageTitle), поэтому убирается везде разом.
     Protected Function AreaSuffix() As String
+        Dim areaName As String = PartAreaNameForTitle()
+
+        If areaName.Length = 0 Then
+            Return ""
+        End If
+
+        Return ", " & H(areaName)
+    End Function
+
+    ''' <summary>
+    ''' Название района (part_area) для заголовков и h1; пусто, если округ назван так же,
+    ''' как город: «городской округ Анапа» при городе Анапа (решение владельца 23.12.2026).
+    ''' Тогда в заголовке остаётся только город («…в Анапе»), без повтора.
+    '''
+    ''' У округа отбрасываются служебные слова «городской округ» / «муниципальный округ»
+    ''' и необязательное «город» («городской округ город Волжский»), регистр и ё/е не важны.
+    ''' Не совпало (Адлер — «городской округ Сочи») — округ остаётся: это не повтор.
+    ''' </summary>
+    Private Function PartAreaNameForTitle() As String
         If String.IsNullOrEmpty(ResolvedPartAreaName) Then
             Return ""
         End If
-        Return ", " & H(ResolvedPartAreaName)
+
+        If String.IsNullOrEmpty(ResolvedCityName) Then
+            Return ResolvedPartAreaName
+        End If
+
+        Dim area As String = ResolvedPartAreaName.Trim()
+
+        For Each prefix As String In {"городской округ", "муниципальный округ"}
+            If area.StartsWith(prefix & " ", StringComparison.OrdinalIgnoreCase) Then
+                area = area.Substring(prefix.Length).Trim()
+                Exit For
+            End If
+        Next
+
+        ' Встречается «городской округ город Волжский» / «… Город Биробиджан».
+        If area.StartsWith("город ", StringComparison.OrdinalIgnoreCase) Then
+            area = area.Substring("город ".Length).Trim()
+        End If
+
+        Dim areaNorm As String = area.ToLowerInvariant().Replace("ё", "е")
+        Dim cityNorm As String = ResolvedCityName.Trim().ToLowerInvariant().Replace("ё", "е")
+
+        If String.Equals(areaNorm, cityNorm, StringComparison.Ordinal) Then
+            Return ""
+        End If
+
+        Return ResolvedPartAreaName
     End Function
 
     ''' <summary>
@@ -6415,7 +6464,7 @@ Public Class Landing
             baseTitle = BuildPageTitleFallback()
         Else
             Dim spTitle As String = HotelsDb.GetLandingPageTitle(
-                ResolvedStreetNamePred, ResolvedCityNamePred, ResolvedStreetName, ResolvedCityName, ResolvedPartAreaName)
+                ResolvedStreetNamePred, ResolvedCityNamePred, ResolvedStreetName, ResolvedCityName, PartAreaNameForTitle())
 
             If Not String.IsNullOrEmpty(spTitle) Then
                 ' Процедура собирает "сырую" строку из уже резолвленных в VB названий — HTML-кодируем
@@ -8584,7 +8633,7 @@ Public Class Landing
     ''' </summary>
     Private Function BuildCityTitleBase() As String
         Dim spTitle As String = HotelsDb.GetLandingPageTitle(
-            Nothing, ResolvedCityNamePred, Nothing, ResolvedCityName, ResolvedPartAreaName)
+            Nothing, ResolvedCityNamePred, Nothing, ResolvedCityName, PartAreaNameForTitle())
         If Not String.IsNullOrEmpty(spTitle) Then
             Return H(spTitle)
         End If
