@@ -1,4 +1,4 @@
-﻿imports System
+imports System
 imports System.Collections.Generic
 imports System.Configuration
 imports System.Diagnostics
@@ -457,11 +457,24 @@ namespace HotelsApp
         ''' Признаки бота в User-Agent, без учёта регистра. Список сознательно скромный:
         ''' сюда попадает только то, что называет себя ботом прямо. Всё остальное считается
         ''' людьми — это честнее, чем записывать в боты по догадке.
+        '''
+        ''' ИИ-обходчики, открытые 23.12.2026 (решение владельца) — тот же список, что
+        ''' AiCrawlerAgents в Global.asax. У части из них в User-Agent нет слова "bot"
+        ''' (ChatGPT-User, Perplexity-User, Claude-User, anthropic-ai, meta-externalagent,
+        ''' cohere, webzio, mistralai и т.д.), поэтому без этих маркеров график на /charts
+        ''' считал бы их живыми посетителями — и после открытия ботов час их прихода
+        ''' нарисовался бы огромным столбиком, сжав остальные. Править вместе с
+        ''' AiCrawlerAgents.
         ''' </summary>
         Private Shared ReadOnly BotMarkers As String() = {
             "bot", "crawler", "spider", "slurp", "mediapartners", "facebookexternalhit",
             "python-requests", "go-http-client", "curl/", "wget", "headlesschrome",
-            "apache-httpclient", "java/", "scrapy", "ahrefs", "semrush"}
+            "apache-httpclient", "java/", "scrapy", "ahrefs", "semrush",
+            "gptbot", "oai-searchbot", "chatgpt-user", "perplexity", "claude", "anthropic",
+            "ccbot", "facebookbot", "meta-externalagent", "meta-externalfetcher", "youbot",
+            "amazonbot", "cohere", "webzio", "omgili", "diffbot", "bytespider",
+            "gemini-deep-research", "applebot", "duckassistbot", "mistralai", "ai2bot",
+            "kangaroo", "pangubot", "petalbot", "semrushbot-ocob"}
 
         ''' <summary>
         ''' Откуда читать логи. По порядку: настройка, если задана; папка этого сайта, если
