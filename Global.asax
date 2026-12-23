@@ -4305,6 +4305,14 @@
     ''' русского языка из-за границы) должен её показывать.</param>
     Sub RespondChallenge(clientIp As String, Optional forced As Boolean = False,
                          Optional ignoreSwitch As Boolean = False)
+        ' ВРЕМЕННО ОТКЛЮЧЕНО по просьбе владельца 23.12.2026: капча не показывается
+        ' никому и ни по одному правилу — даже если правило зовёт с ignoreSwitch:=True
+        ' или в адресе стоит ?challenge=1. Остальные отказы (403/429) не тронуты.
+        ' Вернуть капчу — поставить BrowserChallenge.CaptchaTemporarilyDisabled = False.
+        If BrowserChallenge.CaptchaTemporarilyDisabled Then
+            Return
+        End If
+
         If Not BrowserChallenge.CaptchaEnabled AndAlso Not ignoreSwitch Then
             Return
         End If

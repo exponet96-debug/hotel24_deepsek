@@ -45,6 +45,14 @@ Namespace HotelsApp
         ''' </summary>
         Public Const CaptchaEnabled As Boolean = False
 
+        ''' <summary>
+        ''' Временный выключатель капчи — просьба владельца 23.12.2026: капча не показывается
+        ''' никому, в том числе правилам, которые зовут RespondChallenge(ignoreSwitch:=True),
+        ''' и по ?challenge=1. CaptchaEnabled не трогаем (он и так False — он не выключал
+        ''' правила с ignoreSwitch). Вернуть капчу — поставить False.
+        ''' </summary>
+        Public Const CaptchaTemporarilyDisabled As Boolean = True
+
         ''' <summary>Назначение подписи. Разное назначение — разные подписи, поэтому отметку
         ''' отсюда нельзя подставить вместо какой-нибудь другой подписанной строки.</summary>
         Private Const Purpose As String = "hotel24.catalog.challenge"
