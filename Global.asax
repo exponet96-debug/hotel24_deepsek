@@ -306,7 +306,7 @@
     ' Список добавлен в ОБА места: CrawlerBypassAgents (страновые 403 и часть заслонок) и
     ' RateLimitBypassAgents (лимит частоты, UA-ротатор, прыжки по городам, page-заслонки).
     ' Подделка User-Agent, как и у Google/Bing, открывает этим доступ — цена решения.
-    Const AiCrawlerAgents As String = "gptbot,oai-searchbot,chatgpt-user,perplexity,claude,anthropic-ai,ccbot,facebookbot,meta-externalagent,meta-externalfetcher,youbot,amazonbot,cohere,webzio,omgili,diffbot,bytespider,gemini-deep-research,applebot,duckassistbot,mistralai,ai2bot,kangaroo bot,pangubot,petalbot,semrushbot-ocob"
+    Const AiCrawlerAgents As String = "gptbot,oai-searchbot,chatgpt-user,perplexity,claude,anthropic,ccbot,facebookbot,meta-externalagent,meta-externalfetcher,youbot,amazonbot,cohere,webzio,omgili,diffbot,bytespider,gemini-deep-research,applebot,duckassistbot,mistralai,ai2bot,kangaroo,pangubot,petalbot,semrushbot-ocob"
     ' facebookexternalhit — не поисковик, а тот, кто готовит превью ссылки для Facebook,
     ' Instagram и Messenger. В этом списке он остаётся ради правил вида «страна закрыта
     ' всем, кроме роботов»: там он должен считаться роботом, а не живым посетителем.
@@ -1950,8 +1950,12 @@
                     ' исключениями»; без этой проверки оно отменилось бы молча.
                     ' Страны из ChallengedLatinAfricaAsiaCountries (регионы — только капча)
                     ' сюда не доходят: для них заслонка ниже и язык роли не играет.
+                    ' ИИ-обходчики из AiCrawlerAgents (решение владельца 23.12.2026) проходят и
+                    ' жёсткий список: их UA открыт на сайт, как и у остальных стран. Остальные
+                    ' роботы (Googlebot и т.п.) исключения здесь по-прежнему не получают.
                     If Not russianNoReferer AndAlso IsBlockedCountry(country) AndAlso _
                        Not IsChallengedCountry(country) AndAlso _
+                       Not UserAgentContainsAny(AiCrawlerAgents) AndAlso _
                        (IsBlockedCountryNoExceptions(country) OrElse _
                         Not IsRussianSpeakingVisitor()) Then
                         Response.Clear()
