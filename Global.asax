@@ -686,8 +686,34 @@
     ' общими проверками isFriendlyBot и IsVerifiedCrawler.
     Const ChallengedCountries As String = "KZ,UZ"
 
+    ' ---- Латинская Америка, Африка, Азия: капча независимо от Accept-Language ----
+    '
+    ' Решение владельца 23.12.2026: IP из Латинской Америки, Африки и Азии — заслонка
+    ' с капчей вне зависимости от Accept-Language (раньше эти страны в основном были
+    ' в BlockedCountries и получали 403, а русскоязычных пропускало языковое
+    ' исключение). Теперь и язык, и cookie не открывают эти регионы даром: капча на
+    ' любой странице, один раз, дальше cookie на сутки — тем же путём, что KZ и UZ
+    ' (ChallengedCountries выше).
+    '
+    ' Список собран из уже существующих региональных групп, плюс коды, которых в
+    ' прежних списках не было вовсе: AM, GE, KG, TJ, TM (Кавказ и Средняя Азия),
+    ' KP, BT, MV (Северная Корея, Бутан, Мальдивы). Добавлены и TR, IL, AE, CY, DO —
+    ' они лежали в BlockedCountriesExceptRussianSpeakers («Европа, кроме
+    ' русскоязычных»), но географически это Азия / Латинская Америка (DO — Доминикана).
+    ' AZ уже входит в BlockedCountriesCaucasus. KZ и UZ уже в ChallengedCountries.
+    '
+    ' США (BlockedCountriesExceptCrawlers), Канада, Европа, Океания и Украина
+    ' (BlockedCountriesEurope / BlockedCountriesNoExceptions) сюда НЕ входят — их
+    ' правила не меняются.
+    Const ChallengedLatinAfricaAsiaCountries As String = _
+        BlockedCountriesAsia & "," & BlockedCountriesSouthEastAsia & "," & BlockedCountriesMiddleEast & "," & _
+        BlockedCountriesAfrica & "," & BlockedCountriesSouthAmerica & "," & BlockedCountriesCentralAmerica & "," & _
+        BlockedCountriesCaribbean & "," & BlockedCountriesCaucasus & _
+        ",AM,GE,KG,TJ,TM,KP,BT,MV,TR,IL,AE,CY,DO"
+
+    ' Полный набор стран под заслонкой: прежние точечные (KZ, UZ) + новые регионы.
     Shared ReadOnly ChallengedCountrySet As HashSet(Of String) =
-        BuildCountrySet(ChallengedCountries)
+        BuildCountrySet(ChallengedCountries & "," & ChallengedLatinAfricaAsiaCountries)
 
     ' Какие пути закрыты для этих стран. Сравнение ТОЧНОЕ, не по началу: иначе "/" закрыл
     ' бы весь сайт.
@@ -1901,7 +1927,10 @@
                     ' (сейчас это UA). По ним решение принималось отдельно и прямо
                     ' противоположное, с пометкой «не переносите её в группу с
                     ' исключениями»; без этой проверки оно отменилось бы молча.
+                    ' Страны из ChallengedLatinAfricaAsiaCountries (регионы — только капча)
+                    ' сюда не доходят: для них заслонка ниже и язык роли не играет.
                     If Not russianNoReferer AndAlso IsBlockedCountry(country) AndAlso _
+                       Not IsChallengedCountry(country) AndAlso _
                        (IsBlockedCountryNoExceptions(country) OrElse _
                         Not IsRussianSpeakingVisitor()) Then
                         Response.Clear()
@@ -1957,7 +1986,10 @@
 
                         ' Набор признаков «свой» — общий с жёстким списком выше, см.
                         ' IsRussianSpeakingVisitor.
-                        If Not russianNoReferer AndAlso Not IsRussianSpeakingVisitor() AndAlso Not IsCrawlerBypassAgent() Then
+                        ' Регионы из ChallengedLatinAfricaAsiaCountries (в т.ч. TR, IL, AE, CY,
+                        ' DO из этого списка) — не 403, а капча ниже, независимо от языка.
+                        If Not russianNoReferer AndAlso Not IsRussianSpeakingVisitor() AndAlso Not IsCrawlerBypassAgent() AndAlso _
+                           Not IsChallengedCountry(country) Then
                             Response.Clear()
                             Response.StatusCode = 403
                             Response.AddHeader("X-H24-Deny", "country-except-russian-speakers")
