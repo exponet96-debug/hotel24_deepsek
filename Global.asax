@@ -1950,12 +1950,15 @@
                     ' исключениями»; без этой проверки оно отменилось бы молча.
                     ' Страны из ChallengedLatinAfricaAsiaCountries (регионы — только капча)
                     ' сюда не доходят: для них заслонка ниже и язык роли не играет.
-                    ' ИИ-обходчики из AiCrawlerAgents (решение владельца 23.12.2026) проходят и
-                    ' жёсткий список: их UA открыт на сайт, как и у остальных стран. Остальные
-                    ' роботы (Googlebot и т.п.) исключения здесь по-прежнему не получают.
+                    ' Роботы из CrawlerBypassAgents (Googlebot и все Google, Bing, ИИ-обходчики
+                    ' из AiCrawlerAgents) проходят и жёсткий список — решение владельца
+                    ' 23.12.2026: Googlebot с любого адреса должен получить 200. Раньше
+                    ' исключение для роботов в жёстком списке не действовало вовсе (тут стояло
+                    ' «Роботов это не касается»): Googlebot с канадского/австралийского адреса
+                    ' получал 403.
                     If Not russianNoReferer AndAlso IsBlockedCountry(country) AndAlso _
                        Not IsChallengedCountry(country) AndAlso _
-                       Not UserAgentContainsAny(AiCrawlerAgents) AndAlso _
+                       Not IsCrawlerBypassAgent() AndAlso _
                        (IsBlockedCountryNoExceptions(country) OrElse _
                         Not IsRussianSpeakingVisitor()) Then
                         Response.Clear()
