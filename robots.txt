@@ -53,8 +53,6 @@ Disallow: /theaters
 Disallow: /*/theaters
 Disallow: /vetki
 Disallow: /*/vetki
-Disallow: /vokzal
-Disallow: /*/vokzal
 Disallow: /zags
 Disallow: /*/zags
 Disallow: /zoo
