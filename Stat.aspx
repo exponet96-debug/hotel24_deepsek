@@ -1574,6 +1574,14 @@
                 <% Next %>
             </select>
         </label>
+        <label>Метка
+            <input type="search" name="label" value="<%= H(LabelFilter) %>" list="order-label-list" placeholder="поиск по метке" />
+        </label>
+        <datalist id="order-label-list">
+            <% For Each labelItem As String In LabelChoices %>
+            <option value="<%= H(labelItem) %>"></option>
+            <% Next %>
+        </datalist>
         <button type="submit">Показать</button>
     </form>
 
@@ -1585,6 +1593,15 @@
         <a href="<%= H(PeriodUrl(90)) %>">90 дней</a>
         <a href="<%= H(PeriodUrl(365)) %>">Год</a>
     </div>
+    <% If LabelChoices.Count > 0 Then %>
+    <div class="quick">
+        <span class="muted">Метка за период:</span>
+        <a href="<%= H(LabelLink("")) %>"<%= If(LabelFilter = "", " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>>Все</a>
+        <% For Each labelItem As String In LabelChoices %>
+        <a href="<%= H(LabelLink(labelItem)) %>"<%= If(String.Equals(LabelFilter, labelItem, StringComparison.OrdinalIgnoreCase), " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>><%= H(labelItem) %></a>
+        <% Next %>
+    </div>
+    <% End If %>
 
     <% If DateToShifted Then %>
     <div class="note">
@@ -1598,7 +1615,7 @@
         <% End If %>
         <% If FetchedBeforeDayFilter > 0 Then %>
         От API пришло <%= N(FetchedBeforeDayFilter) %>, на выбранный день приходится
-        <%= N(OrdersBeforePlatformFilter) %><% If PlatformFilter <> "" Then %>, после фильтра платформы осталось <%= N(TotalOrders()) %><% End If %>.
+        <%= N(OrdersBeforePlatformFilter) %><% If PlatformFilter <> "" Then %>, после фильтра платформы осталось <%= N(OrdersBeforeLabelFilter) %><% End If %><% If LabelFilter <> "" Then %>, по метке «<%= H(LabelFilter) %>» осталось <%= N(TotalOrders()) %><% End If %>.
         <% End If %>
     </div>
     <% End If %>
@@ -1617,7 +1634,7 @@
     <% If Not String.IsNullOrEmpty(ErrorMessage) Then %>
     <div class="error"><%= H(ErrorMessage) %></div>
     <% ElseIf TotalOrders() = 0 AndAlso Not IsTable("summary") Then %>
-    <div class="empty">За период с <%= H(DateFromIso) %> по <%= H(DateToIso) %> заказов нет.</div>
+    <div class="empty">За период с <%= H(DateFromIso) %> по <%= H(DateToIso) %> заказов нет<% If LabelFilter <> "" Then %> по метке «<%= H(LabelFilter) %>»<% End If %>.</div>
     <% Else %>
 
     <% If HitPageLimit Then %>
@@ -1670,6 +1687,9 @@
         Выбрана платформа <b><%= H(PlatformTitle(PlatformFilter)) %></b>: заказы и числитель
         конверсии отфильтрованы. Знаменатель остаётся общим для всех платформ, потому что
         платформу будущего заказа по переходу к партнёру определить нельзя.
+        <% End If %>        <% If LabelFilter <> "" Then %>
+        Выбрана метка <b><%= H(LabelFilter) %></b> (поиск по вхождению, без учёта регистра):
+        заказы и числитель конверсии отфильтрованы.
         <% End If %>
     </p>
     <p class="muted">
@@ -1921,6 +1941,7 @@
             <input type="hidden" name="from" value="<%= H(DateFromIso) %>" />
             <input type="hidden" name="to" value="<%= H(DateToIso) %>" />
             <% If PlatformFilter <> "" Then %><input type="hidden" name="platform" value="<%= H(PlatformFilter) %>" /><% End If %>
+            <% If LabelFilter <> "" Then %><input type="hidden" name="label" value="<%= H(LabelFilter) %>" /><% End If %>
             <label class="muted" for="po">Страница</label>
             <input type="number" id="po" name="p" min="1" max="<%= PlainNumber(TotalPages) %>" value="<%= PlainNumber(PageNumber) %>" />
             <button type="submit">Открыть</button>

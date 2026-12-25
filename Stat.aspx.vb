@@ -107,6 +107,13 @@ Public Class StatPage
     Protected PlatformChoices As New List(Of String)
     Protected OrdersBeforePlatformFilter As Integer = 0
 
+    ''' <summary>Отбор заказов по «метке» (YandexOrder.AffiliateVid, колонка «Метка» в
+    ''' таблице заказов). Решение владельца 25.12.2026: поиск по подстроке и выборка
+    ''' из списка меток за выбранный период. См. ApplyLabelFilter.</summary>
+    Protected LabelFilter As String = ""
+    Protected LabelChoices As New List(Of String)
+    Protected OrdersBeforeLabelFilter As Integer = 0
+
     Protected Class ConversionDayRow
         Public Property DayUtc As DateTime
         Public Property Orders As Integer = 0
@@ -224,6 +231,7 @@ Public Class StatPage
         WidenSingleDayIfEmpty()
         KeepSelectedDayOnly()
         ApplyPlatformFilter()
+        ApplyLabelFilter()
         LoadUniquePartnerTransitions()
 
         ' Открытия карточки по часам — та же таблица, что и у переходов, но другой place.
@@ -1400,6 +1408,7 @@ Public Class StatPage
             url = "/stat?from=" & HttpUtility.UrlEncode(DateFromIso) &
                   "&to=" & HttpUtility.UrlEncode(DateToIso)
             url &= PlatformQuery()
+            url &= LabelQuery()
         End If
 
         url &= "&t=" & HttpUtility.UrlEncode(table)
@@ -1970,6 +1979,39 @@ Public Class StatPage
         End If
     End Sub
 
+    ''' <summary>
+    ''' Отбор заказов по метке — YandexOrder.AffiliateVid (колонка «Метка» в таблице
+    ''' заказов). Решение владельца 25.12.2026: в заказах нужны поиск по метке и выборка
+    ''' из списка меток за выбранный период.
+    '''
+    ''' ?label= — подстрока без учёта регистра (пусто — без отбора). Список меток
+    ''' (LabelChoices) строится из заказов ПОСЛЕ отбора по платформе, но ДО отбора по
+    ''' метке: иначе после выбора одной метки список сузился бы до неё одной и
+    ''' переключиться на другую было бы нельзя. Он же идёт в подсказки поля поиска и в
+    ''' быстрые ссылки под формой.
+    ''' </summary>
+    Private Sub ApplyLabelFilter()
+        OrdersBeforeLabelFilter = ResolvedOrders.Count
+
+        LabelChoices = ResolvedOrders.
+            Select(Function(item) If(item.AffiliateVid, "").Trim()).
+            Where(Function(value) value.Length > 0).
+            Distinct(StringComparer.OrdinalIgnoreCase).
+            OrderBy(Function(value) value, StringComparer.OrdinalIgnoreCase).
+            ToList()
+
+        LabelFilter = Q("label").Trim()
+
+        If LabelFilter.Length > 200 Then
+            LabelFilter = LabelFilter.Substring(0, 200)
+        End If
+
+        If LabelFilter.Length > 0 Then
+            ResolvedOrders = ResolvedOrders.Where(
+                Function(item) If(item.AffiliateVid, "").IndexOf(LabelFilter, StringComparison.OrdinalIgnoreCase) >= 0).ToList()
+        End If
+    End Sub
+
     Protected Function PlatformTitle(platform As String) As String
         Select Case platform.ToUpperInvariant()
             Case "WEB"
@@ -1986,6 +2028,30 @@ Public Class StatPage
             Return ""
         End If
         Return "&platform=" & HttpUtility.UrlEncode(PlatformFilter)
+    End Function
+
+    ''' <summary>Сохранение отбора по метке во всех ссылках раздела заказов.</summary>
+    Private Function LabelQuery() As String
+        If String.IsNullOrEmpty(LabelFilter) Then
+            Return ""
+        End If
+        Return "&label=" & HttpUtility.UrlEncode(LabelFilter)
+    End Function
+
+    ''' <summary>
+    ''' Ссылка на раздел заказов с выбранной меткой ("" — все метки): быстрые ссылки
+    ''' «Метки за период» под формой. Период, платформа и таблица сохраняются.
+    ''' </summary>
+    Protected Function LabelLink(label As String) As String
+        Dim url As String = "/stat?from=" & HttpUtility.UrlEncode(DateFromIso) &
+                            "&to=" & HttpUtility.UrlEncode(DateToIso) &
+                            PlatformQuery()
+
+        If Not String.IsNullOrEmpty(label) Then
+            url &= "&label=" & HttpUtility.UrlEncode(label)
+        End If
+
+        Return url & "&t=" & HttpUtility.UrlEncode(TableKey)
     End Function
 
     ''' <summary>
@@ -2430,7 +2496,7 @@ Public Class StatPage
         Dim dateFrom As DateTime = dateTo.AddDays(-days)
         Return "/stat?from=" & dateFrom.ToString("yyyy-MM-dd", inv) &
                "&to=" & dateTo.ToString("yyyy-MM-dd", inv) &
-               PlatformQuery() &
+               PlatformQuery() & LabelQuery() &
                "&t=" & HttpUtility.UrlEncode(TableKey)
     End Function
 
@@ -2440,7 +2506,7 @@ Public Class StatPage
     ''' </summary>
     Protected Function DayUrl(daysAgo As Integer) As String
         Dim day As String = DateTime.Today.AddDays(-daysAgo).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-        Return "/stat?from=" & day & "&to=" & day & PlatformQuery() & "&t=" & HttpUtility.UrlEncode(TableKey)
+        Return "/stat?from=" & day & "&to=" & day & PlatformQuery() & LabelQuery() & "&t=" & HttpUtility.UrlEncode(TableKey)
     End Function
     ' =====================================================================
     '  Раздел «Яндекс-бот» (?view=yandexbot): заходы роботов Яндекса по времени
