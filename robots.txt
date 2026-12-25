@@ -23,6 +23,19 @@ Disallow: /online
 Disallow: /hotel/*
 Disallow: /*/hotel/*/
 
+# Рестораны и заводы (лендинги и каталоги) — решение владельца 25.12.2026: закрыть
+# от обхода. В адресе перед ними стоит город: /{city2}/{city_id}/restaurants/… и
+# /{city2}/{city_id}/factories/…; у каталога косой черты в конце нет (…/restaurants).
+# Поэтому без завершающей «/» — тогда правило ловит и каталог, и лендинг, и параметры.
+Disallow: /factories
+Disallow: /*/factories
+Disallow: /restaurants
+Disallow: /*/restaurants
+
+# /hotel/{id} закрыт выше (/hotel/*), а вложенные старые адреса
+# /{city2}/{city_id}/hotel/… — этим (прежнее /*/hotel/*/ требовало «/» в конце и
+# вложенные без неё не ловило).
+Disallow: /*/hotel/
 Disallow: /*css-test*
 Disallow: /css_item.aspx*
 
