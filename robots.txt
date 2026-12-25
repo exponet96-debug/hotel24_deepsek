@@ -23,14 +23,42 @@ Disallow: /online
 Disallow: /hotel/*
 Disallow: /*/hotel/*/
 
-# Рестораны и заводы (лендинги и каталоги) — решение владельца 25.12.2026: закрыть
-# от обхода. В адресе перед ними стоит город: /{city2}/{city_id}/restaurants/… и
-# /{city2}/{city_id}/factories/…; у каталога косой черты в конце нет (…/restaurants).
-# Поэтому без завершающей «/» — тогда правило ловит и каталог, и лендинг, и параметры.
+# Категории лендингов — решение владельца 25.12.2026: закрыть от обхода.
+# В адресе перед категорией стоит город: /{city2}/{city_id}/{ключ}. У каталога
+# косой черты в конце нет (…/restaurants), поэтому Disallow — без завершающей «/»:
+# правило ловит и каталог, и лендинг (…/restaurants/slug/id), и параметры.
+Disallow: /bathhouses
+Disallow: /*/bathhouses
+Disallow: /churches
+Disallow: /*/churches
 Disallow: /factories
 Disallow: /*/factories
+Disallow: /fsin
+Disallow: /*/fsin
+Disallow: /mfc
+Disallow: /*/mfc
+Disallow: /mil
+Disallow: /*/mil
+Disallow: /mosques
+Disallow: /*/mosques
+Disallow: /museums
+Disallow: /*/museums
+Disallow: /parks
+Disallow: /*/parks
+Disallow: /residential-complex
+Disallow: /*/residential-complex
 Disallow: /restaurants
 Disallow: /*/restaurants
+Disallow: /theaters
+Disallow: /*/theaters
+Disallow: /vetki
+Disallow: /*/vetki
+Disallow: /vokzal
+Disallow: /*/vokzal
+Disallow: /zags
+Disallow: /*/zags
+Disallow: /zoo
+Disallow: /*/zoo
 
 # /hotel/{id} закрыт выше (/hotel/*), а вложенные старые адреса
 # /{city2}/{city_id}/hotel/… — этим (прежнее /*/hotel/*/ требовало «/» в конце и
