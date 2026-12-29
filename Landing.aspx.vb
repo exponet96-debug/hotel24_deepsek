@@ -5544,6 +5544,12 @@ Public Class Landing
     ''' а на нашей стороне он молча испортил бы выдачу.
     ''' </summary>
     Private Function SelectedCheckInDate() As Date?
+        ' ?action=online — всегда сегодня-завтра, 1 взрослый, 0 детей, один номер
+        ' (решение владельца 29.12.2026): даты из адреса игнорируем.
+        If IsOnlineActionRequest() Then
+            Return DateTime.Today
+        End If
+
         Dim parsed As Date
         If Not Date.TryParseExact(Q("checkin"), "yyyy-MM-dd", CultureInfo.InvariantCulture,
                                   DateTimeStyles.None, parsed) Then
@@ -5556,6 +5562,10 @@ Public Class Landing
     End Function
 
     Private Function SelectedCheckOutDate() As Date?
+        If IsOnlineActionRequest() Then
+            Return DateTime.Today.AddDays(1)
+        End If
+
         Dim checkIn As Date? = SelectedCheckInDate()
         If Not checkIn.HasValue Then
             Return Nothing
@@ -5583,6 +5593,10 @@ Public Class Landing
     ''' поиска. Нет или вне диапазона — StayAdults, то есть прежнее поведение.
     ''' </summary>
     Private Function SelectedAdults() As Integer
+        If IsOnlineActionRequest() Then
+            Return 1
+        End If
+
         Dim parsed As Integer
         If Not Integer.TryParse(Q("adults"), parsed) Then
             Return StayAdults
