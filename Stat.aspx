@@ -1593,15 +1593,6 @@
         <a href="<%= H(PeriodUrl(90)) %>">90 дней</a>
         <a href="<%= H(PeriodUrl(365)) %>">Год</a>
     </div>
-    <% If LabelChoices.Count > 0 Then %>
-    <div class="quick">
-        <span class="muted">Метка за период:</span>
-        <a href="<%= H(LabelLink("")) %>"<%= If(LabelFilter = "", " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>>Все</a>
-        <% For Each labelItem As String In LabelChoices %>
-        <a href="<%= H(LabelLink(labelItem)) %>"<%= If(String.Equals(LabelFilter, labelItem, StringComparison.OrdinalIgnoreCase), " style=""background:#2563eb;color:#fff;border-color:#2563eb""", "") %>><%= H(labelItem) %></a>
-        <% Next %>
-    </div>
-    <% End If %>
 
     <% If DateToShifted Then %>
     <div class="note">

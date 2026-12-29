@@ -1987,8 +1987,8 @@ Public Class StatPage
     ''' ?label= — подстрока без учёта регистра (пусто — без отбора). Список меток
     ''' (LabelChoices) строится из заказов ПОСЛЕ отбора по платформе, но ДО отбора по
     ''' метке: иначе после выбора одной метки список сузился бы до неё одной и
-    ''' переключиться на другую было бы нельзя. Он же идёт в подсказки поля поиска и в
-    ''' быстрые ссылки под формой.
+    ''' переключиться на другую было бы нельзя. Он идёт в подсказки поля поиска
+    ''' (datalist) в форме.
     ''' </summary>
     Private Sub ApplyLabelFilter()
         OrdersBeforeLabelFilter = ResolvedOrders.Count
@@ -2038,21 +2038,6 @@ Public Class StatPage
         Return "&label=" & HttpUtility.UrlEncode(LabelFilter)
     End Function
 
-    ''' <summary>
-    ''' Ссылка на раздел заказов с выбранной меткой ("" — все метки): быстрые ссылки
-    ''' «Метки за период» под формой. Период, платформа и таблица сохраняются.
-    ''' </summary>
-    Protected Function LabelLink(label As String) As String
-        Dim url As String = "/stat?from=" & HttpUtility.UrlEncode(DateFromIso) &
-                            "&to=" & HttpUtility.UrlEncode(DateToIso) &
-                            PlatformQuery()
-
-        If Not String.IsNullOrEmpty(label) Then
-            url &= "&label=" & HttpUtility.UrlEncode(label)
-        End If
-
-        Return url & "&t=" & HttpUtility.UrlEncode(TableKey)
-    End Function
 
     ''' <summary>
     ''' Пускать ли этого посетителя. Решает учётная запись, а не адрес: почта сверяется
