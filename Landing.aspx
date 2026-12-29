@@ -546,7 +546,7 @@
                                          Тип сразу под названием: это то, что человек читает
                                          вторым, решая, его это вариант или нет. --%>
                                     <div class="hotel-type-row">
-                                        <asp:panel id="pnlYaType" runat="server" cssclass="hotel-type" visible='<%# not String.IsNullOrEmpty(Eval("AccommType").ToString()) %>'>
+                                        <asp:panel id="pnlYaType" runat="server" cssclass='<%# "hotel-type " & HotelsFormat.AccommTypeCssClass(Eval("AccommType")) %>' visible='<%# not String.IsNullOrEmpty(Eval("AccommType").ToString()) %>'>
                                             <%# GetAccommTypeLabel(Eval("AccommType").ToString()) %>
                                         </asp:panel>
                                         <asp:panel id="pnlYaStars" runat="server" cssclass="stars">
@@ -650,7 +650,7 @@
                                          название → тип и звёзды → город → расстояние с кнопкой
                                          карты → цена. --%>
                                     <div class="hotel-type-row">
-                                        <asp:panel id="pnlType" runat="server" cssclass="hotel-type" visible='<%# not String.IsNullOrEmpty(Eval("TypeHotel").ToString()) %>'>
+                                        <asp:panel id="pnlType" runat="server" cssclass='<%# "hotel-type " & HotelsFormat.AccommTypeCssClass(Eval("TypeHotel")) %>' visible='<%# not String.IsNullOrEmpty(Eval("TypeHotel").ToString()) %>'>
                                             <%# H(Eval("TypeHotel")) %>
                                         </asp:panel>
                                         <asp:panel id="pnlStars" runat="server" cssclass="stars">

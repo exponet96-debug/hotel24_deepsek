@@ -18992,6 +18992,60 @@ namespace HotelsApp
             End If
             Return H(key)
         End Function
+        ''' <summary>
+        ''' CSS-класс категории гостиницы для карточек (тип размещения): у каждой категории
+        ''' свой цвет, см. правила .hotel-type--* в footer.css. Принимает ключ API
+        ''' (accomm_type) или уже русскую подпись — база одна, AccommTypeLabelFor. Незнакомое
+        ''' значение получает общий серый, как было раньше. Решение владельца 29.12.2026.
+        ''' </summary>
+        Public Shared Function AccommTypeCssClass(value As Object) As String
+            Dim raw As String = If(value Is Nothing, "", value.ToString()).Trim()
+
+            If raw.Length = 0 Then
+                Return ""
+            End If
+
+            Dim label As String = HotelsDb.AccommTypeLabelFor(raw).Trim().ToLowerInvariant()
+
+            Select Case label
+                Case "гостиница", "отель", "гостиничный комплекс"
+                    Return "hotel-type--hotel"
+                Case "хостел"
+                    Return "hotel-type--hostel"
+                Case "гостевой дом"
+                    Return "hotel-type--guest"
+                Case "дом в аренду", "коттеджи и дома", "коттедж"
+                    Return "hotel-type--house"
+                Case "апартаменты", "апарт-отель"
+                    Return "hotel-type--apartment"
+                Case "квартира"
+                    Return "hotel-type--flat"
+                Case "мини-отель", "мини-гостиница (bnb)", "мини-гостиница"
+                    Return "hotel-type--mini"
+                Case "бутик-отель дизайн-отель"
+                    Return "hotel-type--boutique"
+                Case "санаторий"
+                    Return "hotel-type--sanatorium"
+                Case "горнолыжный курорт"
+                    Return "hotel-type--ski"
+                Case "туристический курорт", "курорт"
+                    Return "hotel-type--resort"
+                Case "кемпинг", "глэмпинг"
+                    Return "hotel-type--camping"
+                Case "отдых на ферме", "ферма"
+                    Return "hotel-type--farm"
+                Case "замок"
+                    Return "hotel-type--castle"
+                Case "виллы и бунгало"
+                    Return "hotel-type--villa"
+                Case "дом отдыха"
+                    Return "hotel-type--holiday"
+                Case "жилой комплекс"
+                    Return "hotel-type--complex"
+                Case Else
+                    Return "hotel-type--other"
+            End Select
+        End Function
 
         ''' <summary>
         ''' {"ключ":"подпись на русском", ...} — словарь типов размещения (HotelsDb.AccommTypeLabels)

@@ -7134,3 +7134,50 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-row .center-d
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-line { background: transparent; color: #b9c6d4; }
 html[data-theme='dark'] #landingLayout .hotel-card .rating-pill { background: #1f4f86; color: #dbeafe; }
 html[data-theme='dark'] #landingLayout .hotel-card .price { color: #e6eaef; }
+
+/* ============================================================================
+   Категории гостиниц в карточках лендинга: жирные и разного цвета (решение владельца
+   29.12.2026). Класс hotel-type--* ставит HotelsFormat.AccommTypeCssClass; здесь только
+   цвета. Селекторы с #landingLayout и дополнительным классом сильнее базового серого
+   правила .hotel-type и его тёмного варианта, поэтому их и перекрывают.
+   ============================================================================ */
+
+#landingLayout .hotel-card .hotel-type { font-weight: 700; }
+
+#landingLayout .hotel-card .hotel-type.hotel-type--hotel { color: #1d4ed8; }
+#landingLayout .hotel-card .hotel-type.hotel-type--hostel { color: #7c3aed; }
+#landingLayout .hotel-card .hotel-type.hotel-type--guest { color: #15803d; }
+#landingLayout .hotel-card .hotel-type.hotel-type--house { color: #b45309; }
+#landingLayout .hotel-card .hotel-type.hotel-type--apartment { color: #0f766e; }
+#landingLayout .hotel-card .hotel-type.hotel-type--flat { color: #0369a1; }
+#landingLayout .hotel-card .hotel-type.hotel-type--mini { color: #be185d; }
+#landingLayout .hotel-card .hotel-type.hotel-type--boutique { color: #a21caf; }
+#landingLayout .hotel-card .hotel-type.hotel-type--sanatorium { color: #0e7490; }
+#landingLayout .hotel-card .hotel-type.hotel-type--ski { color: #4338ca; }
+#landingLayout .hotel-card .hotel-type.hotel-type--resort { color: #c2410c; }
+#landingLayout .hotel-card .hotel-type.hotel-type--camping { color: #3f6212; }
+#landingLayout .hotel-card .hotel-type.hotel-type--farm { color: #4d7c0f; }
+#landingLayout .hotel-card .hotel-type.hotel-type--castle { color: #78350f; }
+#landingLayout .hotel-card .hotel-type.hotel-type--villa { color: #0891b2; }
+#landingLayout .hotel-card .hotel-type.hotel-type--holiday { color: #0d9488; }
+#landingLayout .hotel-card .hotel-type.hotel-type--complex { color: #334155; }
+#landingLayout .hotel-card .hotel-type.hotel-type--other { color: #475569; }
+
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--hotel { color: #93c5fd; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--hostel { color: #c4b5fd; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--guest { color: #86efac; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--house { color: #fcd34d; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--apartment { color: #5eead4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--flat { color: #7dd3fc; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--mini { color: #f9a8d4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--boutique { color: #f0abfc; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--sanatorium { color: #67e8f9; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--ski { color: #a5b4fc; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--resort { color: #fdba74; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--camping { color: #bef264; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--farm { color: #a3e635; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--castle { color: #d6b48c; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--villa { color: #a5f3fc; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--holiday { color: #99f6e4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--complex { color: #cbd5e1; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--other { color: #cbd5e1; }
