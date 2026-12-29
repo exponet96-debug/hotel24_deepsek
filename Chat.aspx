@@ -1,4 +1,4 @@
-<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Chat.aspx.vb" Inherits="ChatPage" %>
+﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Chat.aspx.vb" Inherits="ChatPage" %>
 <%@ Import Namespace="HotelsApp" %>
 
 <!doctype html>
