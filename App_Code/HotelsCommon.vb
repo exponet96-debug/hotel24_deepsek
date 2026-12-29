@@ -1888,7 +1888,8 @@ namespace HotelsApp
                                       Optional orderBy As String = Nothing, Optional accommTypes As List(Of String) = Nothing,
                                       Optional flags As List(Of String) = Nothing, Optional starsList As List(Of String) = Nothing,
                                       Optional minPrice As Double? = Nothing, Optional maxPrice As Double? = Nothing,
-                                      Optional minRating As Double? = Nothing, Optional childrenAges As List(Of Integer) = Nothing) as List(Of YandexHotel)
+                                      Optional minRating As Double? = Nothing, Optional childrenAges As List(Of Integer) = Nothing,
+                                      Optional imagesLimit As Integer? = Nothing) as List(Of YandexHotel)
             dim inv as CultureInfo = CultureInfo.InvariantCulture
 
             dim baseUrl as string = ApiHost & "/hotels/search/?geo_id=" & geoId &
@@ -1896,6 +1897,13 @@ namespace HotelsApp
                 "&checkout_date=" & HttpUtility.UrlEncode(checkOut) &
                 "&adults=" & adults &
                 "&page_limit=50" ' максимум, разрешённый API — меньше обращений нужно, чтобы набрать maxHotels
+
+            ' Сколько фото просить на каждый отель. Документированный параметр API
+            ' images_limit (по умолчанию 10, максимум 20). Лендинг в мобильной версии
+            ' передаёт 1 — см. BindYandexFilteredResults и IsMobileLandingClient.
+            if imagesLimit.HasValue andalso imagesLimit.Value > 0 then
+                baseUrl &= "&images_limit=" & Math.Min(20, imagesLimit.Value).ToString(inv)
+            end if
 
             ' children_ages — список возрастов детей через запятую (документированный параметр API).
             if childrenAges isnot nothing andalso childrenAges.Count > 0 then

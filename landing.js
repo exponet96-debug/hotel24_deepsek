@@ -1982,6 +1982,17 @@ function ensureLandingLoading(region) {
         '</div>' +
         '<div class="ya-preloader-bar" aria-hidden="true"><span></span></div>';
 
+    /* Мобильная версия: прелоадер должен стоять по центру ПОВЕРХ скелетонов.
+       Для этого оба кладём в один relative-контейнер. После AJAX-подмены
+       region.innerHTML ответ приходит без обёртки — создаём её здесь; на первом,
+       серверном deferred-ответе обёртка .landing-live-wrap уже есть в разметке. */
+    if (!list.parentNode.classList.contains('landing-live-wrap')) {
+        var wrap = document.createElement('div');
+        wrap.className = 'landing-live-wrap';
+        list.parentNode.insertBefore(wrap, list);
+        wrap.appendChild(list);
+    }
+
     list.parentNode.insertBefore(block, list);
     return block;
 }

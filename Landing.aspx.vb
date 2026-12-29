@@ -2141,6 +2141,30 @@ Public Class Landing
     End Function
 
     ''' <summary>
+    ''' Мобильная версия лендинга (телефон/планшет): Request.Browser.IsMobileDevice
+    ''' либо мобильный User-Agent. Нужно только для живого запроса — на мобильном
+    ''' просим у API одно фото отеля (images_limit=1), чтобы не тянуть галереи.
+    ''' </summary>
+    Private Function IsMobileLandingClient() As Boolean
+        Try
+            If Request.Browser IsNot Nothing AndAlso Request.Browser.IsMobileDevice Then
+                Return True
+            End If
+        Catch
+        End Try
+
+        Dim ua As String = Request.UserAgent
+        If String.IsNullOrEmpty(ua) Then
+            Return False
+        End If
+
+        Dim lower As String = ua.ToLowerInvariant()
+        Return lower.Contains("mobile") OrElse lower.Contains("android") OrElse
+               lower.Contains("iphone") OrElse lower.Contains("ipad") OrElse
+               lower.Contains("ipod") OrElse lower.Contains("windows phone")
+    End Function
+
+    ''' <summary>
     ''' Живой запрос к hotels/search Партнёрского API Яндекс Путешествий по уже резолвленному
     ''' geo_id (см. ResolveLandingGeoId), с фильтрами по звёздам/цене. Даты/гости — фиксированные
     ''' (сегодня-завтра, 2 гостя, как и у карты в MapTempJson): у лендинга нет своей формы
@@ -2179,6 +2203,13 @@ Public Class Landing
         Dim checkIn As String = checkInDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim checkOut As String = checkOutDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         Dim adults As Integer = If(isVladikavkaz, 1, SelectedAdults())
+
+        ' В мобильной версии просим у Яндекса одно фото на отель (images_limit=1):
+        ' меньше трафика в выдаче. Десктоп не меняется — там images_limit не передаём.
+        Dim mobileImagesLimit As Integer? = Nothing
+        If IsMobileLandingClient() Then
+            mobileImagesLimit = 1
+        End If
 
         Dim starsList As List(Of String) = ReadSelectedStars()
 
@@ -2275,7 +2306,7 @@ Public Class Landing
             Dim attempt As List(Of YandexHotel) = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
                 lat - stepLatDelta, lng - stepLngDelta,
                 lat + stepLatDelta, lng + stepLngDelta,
-                orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
+                orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax, imagesLimit:=mobileImagesLimit)
 
             If attempt.Count = 0 Then
                 ' Первая попытка иногда возвращает пустую выдачу даже для валидного запроса
@@ -2283,7 +2314,7 @@ Public Class Landing
                 attempt = client.SearchHotels(LandingGeoId, checkIn, checkOut, adults,
                     lat - stepLatDelta, lng - stepLngDelta,
                     lat + stepLatDelta, lng + stepLngDelta,
-                    orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax)
+                    orderBy:=orderBy, starsList:=starsList, minPrice:=priceMin, maxPrice:=priceMax, imagesLimit:=mobileImagesLimit)
             End If
 
             For Each hotel As YandexHotel In attempt

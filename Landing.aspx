@@ -455,6 +455,7 @@
                      .ya-preloader-*, что у полноэкранного прелоадера поиска, только в
                      области выдачи) и скелетон карточек. Запрос делает landing.js
                      (ajaxNavigate с X-Requested-With). --%>
+                <div class="landing-live-wrap">
                 <div class="landing-loading" id="landingLiveLoading" aria-live="polite">
                     <div class="ya-preloader-icon">
                         <span class="ya-preloader-emoji-box" id="landingLiveLoadingEmojiBox"><span class="ya-preloader-emoji" id="landingLiveLoadingEmoji">🔍</span></span>
@@ -476,6 +477,7 @@
                         </div>
                     </div>
                     <% Next %>
+                </div>
                 </div>
                 <script>
                     (function () {

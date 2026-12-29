@@ -7026,6 +7026,34 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
     text-align: center;
 }
 .landing-loading[hidden] { display: none; }
+/* Мобильная версия: прелоадер — по центру ПОВЕРХ скелетонов. Обёртка
+   .landing-live-wrap окружает .landing-loading и .hotel-list (см. Landing.aspx и
+   ensureLandingLoading в landing.js); поэтому absolute считается от списка, а не
+   от всей страницы. На десктопе блок по-прежнему в потоке над списком. */
+@media (max-width: 760px) {
+    .landing-live-wrap { position: relative; }
+    .landing-live-wrap > .landing-loading {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 5;
+        transform: translate(-50%, -50%);
+        width: max-content;
+        max-width: calc(100% - 2rem);
+        margin: 0;
+        padding: .875rem 1.25rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        background: rgba(255, 255, 255, .95);
+        box-shadow: 0 10px 30px rgba(15, 23, 42, .14);
+        pointer-events: none;
+    }
+    html[data-theme='dark'] .landing-live-wrap > .landing-loading {
+        border-color: #2c3947;
+        background: rgba(21, 27, 35, .95);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    }
+}
 /* ============================================================================
    Карточки гостиниц на лендинге — стиль по образцу, присланному владельцем
    22.12.2026: белая карточка с мягким скруглением, фото слева, синий квадрат
