@@ -135,16 +135,16 @@ Namespace HotelsApp
     Public Class ChatHotelSearch
 
         ''' <summary>
-        ''' Сколько гостиниц отдаём в браузер карточками. Было 8, стало 30 — решение
-        ''' владельца: на одной странице чат показывает десять, а остальные листаются
-        ''' кнопками, без нового запроса к поиску (см. addCards в Chat.aspx). Три страницы
-        ''' по десять — это и есть «как минимум 10» с запасом на листание.
+        ''' Сколько гостиниц отдаём в браузер карточками. Было 8, стало 30, с 29.12.2026 —
+        ''' 50, как на /online: там поиск по названию города берёт весь регион по geo_id и
+        ''' отдаёт 50 лучших. У одного партнёра столько и просим (SearchHotels по умолчанию
+        ''' maxHotels=50, maxPages=6), затем ближайшие 50 и уходят в карточки.
         '''
-        ''' Запрос к партнёру от этого не дорожает в три раза: страницы выдачи он отдаёт
-        ''' пачками, и за тридцать гостиниц платим лишь парой лишних страниц (maxPages
-        ''' ниже), а не тридцатью запросами.
+        ''' На одной странице чат показывает десять, остальные листаются кнопками, без
+        ''' нового запроса к поиску (см. addCards в Chat.aspx). Запрос к партнёру от этого
+        ''' не дорожает: страницы выдачи он отдаёт пачками, а не по одному отелю.
         ''' </summary>
-        Public Const HotelsPerAnswer As Integer = 30
+        Public Const HotelsPerAnswer As Integer = 50
 
         ''' <summary>
         ''' Сколько описаний гостиниц разрешено запросить у Островка за один поиск
@@ -167,11 +167,12 @@ Namespace HotelsApp
 
         ''' <summary>
         ''' Сколько страниц выдачи партнёра пролистать, набирая HotelsPerAnswer гостиниц.
-        ''' Было две на восемь штук; на тридцать двух не хватает — выдача приходит
-        ''' пачками, и после фильтра по типу жилья и радиусу от неё остаётся меньше
-        ''' половины.
+        ''' Было две на восемь штук; на пятьдесят двух не хватает — выдача приходит
+        ''' пачками, а после фильтра по типу жилья и радиусу от неё остаётся меньше
+        ''' половины. Шесть — столько же по умолчанию у SearchHotels и столько же берёт
+        ''' текстовый поиск /online.
         ''' </summary>
-        Private Const HotelsSearchPages As Integer = 4
+        Private Const HotelsSearchPages As Integer = 6
 
         ''' <summary>
         ''' Радиусы поиска, км. Район и пляж шире станции метро не случайно: у метро человек
@@ -459,7 +460,7 @@ Namespace HotelsApp
                 outcome.Source = "Яндекс Путешествия"
 
                 dim yandexHotels as List(Of YandexHotel) =
-                    SearchYandex(city.CityName, lat, lng, radiusKm, guests, starsCsv, priceMax, outcome)
+                    SearchYandex(city.CityName, lat, lng, radiusKm, guests, starsCsv, priceMax, Not placeMatched, outcome)
 
                 dim yandexError as string = outcome.ErrorMessage
                 outcome.ErrorMessage = ""
@@ -474,8 +475,13 @@ Namespace HotelsApp
                     outcome.ErrorMessage = ""
                 end if
 
-                yandexHotels = Nearby(yandexHotels, outcome, lat, lng, radiusKm)
-                ostrovokHotels = Nearby(ostrovokHotels, outcome, lat, lng, radiusKm)
+                ' Для города без места — как /online: выдача по всему региону, поэтому
+                ' расстояние не отсекает: иначе из 50 отелей Адлера один за 10-км кругом
+                ' пропадал бы (в пробе вышло 49 вместо 50). Для названного района/метро/
+                ' пляжа ограничение радиуса остаётся.
+                dim nearbyRadiusKm as double = If(placeMatched, radiusKm, Double.MaxValue)
+                yandexHotels = Nearby(yandexHotels, outcome, lat, lng, nearbyRadiusKm)
+                ostrovokHotels = Nearby(ostrovokHotels, outcome, lat, lng, nearbyRadiusKm)
 
                 outcome.Hotels = yandexHotels
                 outcome.HotelsAlt = ostrovokHotels
@@ -600,6 +606,7 @@ Namespace HotelsApp
         Private Shared Function SearchYandex(cityName as string, lat as double, lng as double,
                                              radiusKm as double, guests as integer,
                                              starsCsv as string, priceMax as double?,
+                                             wholeRegion as boolean,
                                              outcome as ChatHotelSearchResult) as List(Of YandexHotel)
             dim token as string = OauthToken()
 
@@ -630,21 +637,40 @@ Namespace HotelsApp
 
             ' Даты уже лежат в outcome: либо названные человеком, либо ближайшие — см.
             ' ApplyDates. Здесь их только используют.
-            dim hotels as List(Of YandexHotel) = client.SearchHotels(
-                geoId.Value, outcome.CheckIn, outcome.CheckOut, guests,
-                lat - latDelta, lng - lngDelta, lat + latDelta, lng + lngDelta,
-                maxHotels:=HotelsPerAnswer, maxPages:=HotelsSearchPages,
-                starsList:=starsList, maxPrice:=priceMax)
+            dim hotels as List(Of YandexHotel)
+
+            ' Как на /online: поиск по городу (место не названо или его нет в справочнике)
+            ' идёт по всему региону geo_id, без bbox. /online для «Адлер» так находит 50
+            ' гостиниц; наш прежний bbox в 10 км вокруг центра давал только 30, а для
+            ' района — 3 км и вовсе 0. Для района/метро/пляжа bbox остаётся: там человек
+            ' просит конкретное место.
+            if wholeRegion then
+                hotels = client.SearchHotels(
+                    geoId.Value, outcome.CheckIn, outcome.CheckOut, guests,
+                    starsList:=starsList, maxPrice:=priceMax)
+            else
+                hotels = client.SearchHotels(
+                    geoId.Value, outcome.CheckIn, outcome.CheckOut, guests,
+                    lat - latDelta, lng - lngDelta, lat + latDelta, lng + lngDelta,
+                    maxHotels:=HotelsPerAnswer, maxPages:=HotelsSearchPages,
+                    starsList:=starsList, maxPrice:=priceMax)
+            end if
 
             ' Пусто — пробуем от завтра. ТОЛЬКО когда даты не называли: человек, спросивший
             ' про 5 ноября, на молчаливый сдвиг не подписывался, и выдача на другие даты
             ' была бы хуже честного "на эти даты ничего нет".
             if (hotels is nothing orelse hotels.Count = 0) andalso not outcome.DatesAsked then
-                hotels = client.SearchHotels(
-                    geoId.Value, PlusDaysIso(1), PlusDaysIso(2), guests,
-                    lat - latDelta, lng - lngDelta, lat + latDelta, lng + lngDelta,
-                    maxHotels:=HotelsPerAnswer, maxPages:=HotelsSearchPages,
-                    starsList:=starsList, maxPrice:=priceMax)
+                if wholeRegion then
+                    hotels = client.SearchHotels(
+                        geoId.Value, PlusDaysIso(1), PlusDaysIso(2), guests,
+                        starsList:=starsList, maxPrice:=priceMax)
+                else
+                    hotels = client.SearchHotels(
+                        geoId.Value, PlusDaysIso(1), PlusDaysIso(2), guests,
+                        lat - latDelta, lng - lngDelta, lat + latDelta, lng + lngDelta,
+                        maxHotels:=HotelsPerAnswer, maxPages:=HotelsSearchPages,
+                        starsList:=starsList, maxPrice:=priceMax)
+                end if
 
                 if hotels isnot nothing andalso hotels.Count > 0 then
                     outcome.CheckIn = PlusDaysIso(1)
