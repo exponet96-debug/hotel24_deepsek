@@ -40,7 +40,7 @@ Public Class Landing
     ' сегодня-завтра.
     Private Shared ReadOnly StateKeys As String() = {
         "radius", "pricemin", "pricemax", "sort", "page", "metro", "district", "beach", "cur",
-        "checkin", "checkout", "adults"
+        "checkin", "checkout", "adults", "action"
     }
 
     Protected HasSearched As Boolean = False
@@ -2041,6 +2041,15 @@ Public Class Landing
     ''' (ResolveLandingGeoId) — без него hotels/search не запросить.
     ''' </summary>
     Private Function ShouldUseLiveYandexSearch() As Boolean
+        ' ?action=online — решение владельца 29.12.2026: принудительно включить живую
+        ' подгрузку гостиниц из API Яндекса на ЛЮБОМ лендинге (город, район, улица, …).
+        ' Без параметра всё по-прежнему: российские города — статика, остальные — как
+        ' решали прежние проверки. Проверка стоит до всех исключений, в том числе до
+        ' стран Островка: параметр — для проверки/показа именно яндексовской выдачи.
+        If IsOnlineActionRequest() Then
+            Return LandingGeoId > 0
+        End If
+
         ' Страны Островка — никогда. Яндекс их не продаёт: на минской странице поиск у него
         ' отвечал пустотой, и лендинг показывал «Отели не найдены. Измените звёзды или цену»,
         ' хотя в заголовке той же страницы стояло «найдено 101 гостиниц, цены от 185 BYN» —
@@ -2078,6 +2087,15 @@ Public Class Landing
             ReadSelectedAmenities().Count > 0
 
         Return LandingGeoId > 0 AndAlso Not hasTypeOrAmenities
+    End Function
+
+    ''' <summary>
+    ''' ?action=online — владелец просит включить живую яндексовскую подгрузку на
+    ''' конкретном открытом лендинге. Сравнение без учёта регистра и пробелов по краям;
+    ''' без параметра или с другим значением всё работает как обычно.
+    ''' </summary>
+    Private Function IsOnlineActionRequest() As Boolean
+        Return String.Equals(Q("action").Trim(), "online", StringComparison.OrdinalIgnoreCase)
     End Function
 
     ''' <summary>
@@ -2153,7 +2171,9 @@ Public Class Landing
         ' Островок тогда несёт те же даты: раньше она собиралась из SelectedCheckInDate,
         ' который без дат в адресе давал «завтра-послезавтра», и карточка вела не на те
         ' сутки, за которые показана цена.
-        Dim isOstrovokCity As Boolean = IsOstrovokApiCity()
+        ' ?action=online — принудительно Яндекса, поэтому город не считается островковым:
+        ' ни выбор партнёра, ни фиксированные сегодня-завтра от этого не зависят.
+        Dim isOstrovokCity As Boolean = IsOstrovokApiCity() AndAlso Not IsOnlineActionRequest()
         Dim checkInDate As Date = If(isVladikavkaz OrElse isOstrovokCity, DateTime.Today, If(SelectedCheckInDate(), DateTime.Today))
         Dim checkOutDate As Date = If(isVladikavkaz OrElse isOstrovokCity, DateTime.Today.AddDays(1), If(SelectedCheckOutDate(), DateTime.Today.AddDays(StayNights)))
         Dim checkIn As String = checkInDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
@@ -2207,7 +2227,8 @@ Public Class Landing
         ' (PartnerFeed) российских гостиниц нет, поэтому не фид, а живые запросы к их API.
         ' Список тот же List(Of YandexHotel), поэтому карточки, фильтры, сортировка и
         ' пагинация ниже работают без изменений.
-        Dim useOstrovokApi As Boolean = IsOstrovokApiCity() AndAlso OstrovokApiClient.IsConfigured()
+        ' ?action=online — именно Яндекс (владелец 29.12.2026), даже если город числится за Островком.
+        Dim useOstrovokApi As Boolean = IsOstrovokApiCity() AndAlso OstrovokApiClient.IsConfigured() AndAlso Not IsOnlineActionRequest()
         Dim bboxLatDelta As Double = radiusKm / 111.0
         Dim bboxLngDelta As Double = radiusKm / (111.0 * Math.Max(0.1, Math.Cos(HotelsDb.ToRadians(lat))))
 
