@@ -724,6 +724,16 @@
     function aiClick() {
         if (typeof ym === 'function') { ym(9288445, 'reachGoal', 'ai_click'); }
     }
+    /* Клик по карточке гостиницы, которая ведёт на Яндекс Путешествия: кроме цели
+       помощника ai_click шлём общую цель ухода к партнёру travel_yandex — так же,
+       как это делает карточка на лендинге (reachPartnerOutboundGoal в footer.js).
+       Только для ссылок travel.yandex.ru: карточки Островка эту цель не шлют — у
+       Островка своя метка. Решение владельца 29.12.2026. */
+    function travelYandexCardGoal(url) {
+        if (typeof ym !== 'function') { return; }
+        if (!url || url.indexOf('travel.yandex.ru') < 0) { return; }
+        ym(9288445, 'reachGoal', 'travel_yandex');
+    }
 
     function add(text, kind, hotels) {
         /* Приветствие живёт до первой реплики и дальше не нужно: оно объясняет пустую
@@ -1262,7 +1272,10 @@
                 card.href = h.url;
                 card.target = '_blank';
                 card.rel = 'nofollow noindex noopener noreferrer';
-                card.addEventListener('click', aiClick);
+                card.addEventListener('click', function () {
+                    aiClick();
+                    travelYandexCardGoal(h.url);
+                });
             }
 
             card.appendChild(buildGallery(h));
