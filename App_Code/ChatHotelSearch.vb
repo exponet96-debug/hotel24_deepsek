@@ -539,6 +539,14 @@ Namespace HotelsApp
                     outcome.SourceAlt = ""
                 end if
 
+                ' Метка места клика для партнёра: все ссылки из чата — affiliate_vid=ai, как
+                ' у выдачи /online стоит affiliate_vid=online (см. WithOnlineAffiliateVid в
+                ' Search_yandex.aspx.vb). Ставим на сами гостиницы до return: отсюда же
+                ' ссылки уходят в карточки, в подсветку названий в тексте ответа, в
+                ' сохранённые поездки и в письмо с подборкой — один источник, не пять.
+                MarkChatPartnerLinks(outcome.Hotels)
+                MarkChatPartnerLinks(outcome.HotelsAlt)
+
                 return outcome
             Catch ex as Exception
                 outcome.ErrorMessage = "Поиск временно недоступен."
@@ -546,6 +554,46 @@ Namespace HotelsApp
             End Try
         End Function
 
+        ''' <summary>
+        ''' Метка места клика для партнёра на ссылках из чата: affiliate_vid=ai.
+        ''' Как на /online — affiliate_vid=online (см. WithOnlineAffiliateVid в
+        ''' Search_yandex.aspx.vb), только ai: решение владельца 29.12.2026.
+        '''
+        ''' Партнёр по affiliate_vid различает, откуда пришёл человек (город, выдача,
+        ''' форма поиска). Уже стоящее значение меняем, а не дописываем второй параметр:
+        ''' два affiliate_vid часть систем считает битой меткой. Ссылки не на Яндекс не
+        ''' трогаем: у Островка свои метки, он остаётся как есть.
+        ''' </summary>
+        Private Shared Function WithChatAffiliateVid(url As String) As String
+            If String.IsNullOrEmpty(url) Then
+                Return url
+            End If
+
+            If url.IndexOf("travel.yandex.ru", StringComparison.OrdinalIgnoreCase) < 0 Then
+                Return url
+            End If
+
+            Dim pattern As String = "([?&])affiliate_vid=[^&]*"
+            Dim withVid As String
+
+            If System.Text.RegularExpressions.Regex.IsMatch(url, pattern) Then
+                withVid = System.Text.RegularExpressions.Regex.Replace(url, pattern, "$1affiliate_vid=ai")
+            Else
+                withVid = url & (If(url.Contains("?"), "&", "?")) & "affiliate_vid=ai"
+            End If
+
+            Return HotelsFormat.WithYandexErid(withVid)
+        End Function
+
+        Private Shared Sub MarkChatPartnerLinks(hotels As List(Of YandexHotel))
+            If hotels Is Nothing Then
+                Return
+            End If
+
+            For Each item As YandexHotel In hotels
+                item.LandingUrl = WithChatAffiliateVid(item.LandingUrl)
+            Next
+        End Sub
         ''' <summary>
         ''' Общая доводка выдачи одного партнёра: выбросить лишнее по типу жилья,
         ''' посчитать расстояние от точки поиска, отсечь всё, что в круг не попало, и
