@@ -7033,6 +7033,8 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
 @media (max-width: 760px) {
     body.action-online .landing-hero .landing-seo-text,
     body.action-online .landing-hero .hero-snippet { display: none; }
+    /* Так же — рассказ о месте (street-guide), включая его заглушку/скелетон. */
+    body.action-online .street-guide { display: none; }
 }
 /* Мобильная версия: прелоадер — по центру ЭКРАНА (по высоте тоже), ПОВЕРХ скелетонов.
    position: fixed считает top: 50% от высоты экрана, а не от длинного списка
