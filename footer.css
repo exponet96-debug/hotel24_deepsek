@@ -7026,6 +7026,14 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
     text-align: center;
 }
 .landing-loading[hidden] { display: none; }
+/* ?action=online на мобильном: сниппет/SEO-абзацы под h1 скрываем (решение владельца
+   29.12.2026). Класс action-online ставится на body в Landing.aspx по тому же
+   признаку IsOnlineActionRequest, что включает живой поиск. На десктопе текст
+   остаётся, без action=online — тоже. */
+@media (max-width: 760px) {
+    body.action-online .landing-hero .landing-seo-text,
+    body.action-online .landing-hero .hero-snippet { display: none; }
+}
 /* Мобильная версия: прелоадер — по центру ЭКРАНА (по высоте тоже), ПОВЕРХ скелетонов.
    position: fixed считает top: 50% от высоты экрана, а не от длинного списка
    скелетонов: center по списку оказался ниже первого экрана. Пока идёт запрос,

@@ -2094,7 +2094,7 @@ Public Class Landing
     ''' конкретном открытом лендинге. Сравнение без учёта регистра и пробелов по краям;
     ''' без параметра или с другим значением всё работает как обычно.
     ''' </summary>
-    Private Function IsOnlineActionRequest() As Boolean
+    Protected Function IsOnlineActionRequest() As Boolean
         Return String.Equals(Q("action").Trim(), "online", StringComparison.OrdinalIgnoreCase)
     End Function
 
