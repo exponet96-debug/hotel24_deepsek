@@ -2070,7 +2070,12 @@ Public Class Landing
         ' Решение владельца 19.12.2026: российские города возвращены на статику —
         ' bigdata.dbo.Hotels (процедура usp_LandingHotelSearch). Островок (и живой поиск
         ' вообще) у них отключён: список из Hotels отдаётся сразу, без AJAX-скелетона.
-        If IsRussianCity() Then
+        '
+        ' Исключение — Сочи (city_id 19): решение владельца 29.12.2026 — его лендинг
+        ' снова берёт гостиницы напрямую из API (как до 19.12), остальные российские
+        ' города остаются на статике. Отбор ниже — тот же, что был у живых лендингов:
+        ' тип/удобства живьём не умеем, с ними уходим в статику.
+        If IsRussianCity() AndAlso ResolvedCityId <> 19 Then
             Return False
         End If
 
@@ -2465,19 +2470,18 @@ Public Class Landing
 
     ''' <summary>
     ''' Города, чьи лендинги ведём через API Островка, а не через Яндекс. По решению
-    ''' владельца 17.12.2026 это были Казань (3), Москва (1) и Санкт-Петербург (2), а
-    ''' 18.12.2026 — все города России: страна определяется по ISO-коду справочника
-    ''' ("RU"), поэтому добавление города в список больше не нужно. Страны Островка
-    ''' (Беларусь и другие) сюда не попадают — у них свой путь через фид, UsesOstrovokFeed.
+    ''' владельца 17.12.2026 это Казань (3), Москва (1) и Санкт-Петербург (2).
+    '''
+    ''' 18.12.2026 сюда хотели отдать все города России (по ISO "RU"), но 19.12.2026
+    ''' все российские города вернули на статику, и эта примета больше ни на что не
+    ''' влияет. 29.12.2026 на живой API переведён Сочи (19): он не в списке, значит
+    ''' идёт ветка Яндекса — она и была у российских лендингов до 18.12. Остальные
+    ''' российские города на статике, и IsOstrovokApiCity для них не вызывается.
     ''' </summary>
     Private Shared ReadOnly OstrovokApiCityIds As New HashSet(Of Integer) From {1, 2, 3}
 
     Private Function IsOstrovokApiCity() As Boolean
-        If OstrovokApiCityIds.Contains(ResolvedCityId) Then
-            Return True
-        End If
-
-        Return String.Equals(HotelsDb.GetCountryIsoCode(ResolvedCountryId), "RU", StringComparison.OrdinalIgnoreCase)
+        Return OstrovokApiCityIds.Contains(ResolvedCityId)
     End Function
 
     ''' <summary>
