@@ -357,6 +357,7 @@ Namespace HotelsApp
                 dim lat as double = center.Latitude
                 dim lng as double = center.Longitude
                 dim radiusKm as double = CityRadiusKm
+                dim placeMatched as boolean = False
 
                 ' Место внутри города ищем только когда оно названо.
                 if not string.IsNullOrEmpty(placeName) andalso placeName.Trim().Length >= 2 then
@@ -408,6 +409,7 @@ Namespace HotelsApp
                         radiusKm = place.RadiusKm
                         outcome.PlaceName = place.Name
                         outcome.PlaceKind = place.Kind
+                        placeMatched = True
                     end if
                 end if
 
@@ -477,6 +479,31 @@ Namespace HotelsApp
 
                 outcome.Hotels = yandexHotels
                 outcome.HotelsAlt = ostrovokHotels
+
+                ' Если нашли место внутри города (например, район), но по нему выдач нет, а
+                ' название совпадает с отдельным городом справочника — пробуем этот город.
+                ' Живой случай: «гостиницы Адлера». Адлер — и район Сочи (в таблице area
+                ' «Адлерский», центр 43.631,40.215 — это горы), и отдельный город (city_id 186,
+                ' центр 43.433,39.917). По районному центру выходило 0 гостиниц, по городу — 30.
+                ' Раньше до этой ветки дело не доходило: место находилось, и повторная попытка
+                ' «а может, это город» не запускалась.
+                If placeMatched AndAlso yandexHotels.Count = 0 AndAlso ostrovokHotels.Count = 0 Then
+                    dim exactCity = HotelsDb.FindCitiesByNamePrefix(placeName.Trim(), 1)
+
+                    If exactCity IsNot Nothing AndAlso exactCity.Count > 0 AndAlso
+                       exactCity(0).CityId <> city.CityId AndAlso
+                       string.Equals(if(exactCity(0).CityName, "").Trim(), placeName.Trim(),
+                                     StringComparison.OrdinalIgnoreCase) Then
+                        dim asCityOutcome = Find(placeName.Trim(), "", adults, priceMax, starsCsv,
+                                                 checkInAsked, checkOutAsked, accommWanted)
+
+                        If asCityOutcome.ErrorMessage.Length = 0 AndAlso
+                           (asCityOutcome.Hotels.Count + asCityOutcome.HotelsAlt.Count) > 0 Then
+                            asCityOutcome.PlaceWasCity = True
+                            Return asCityOutcome
+                        End If
+                    End If
+                End If
 
                 ' Ошибку показываем только когда показывать больше нечего. Если хоть один
                 ' партнёр ответил, человеку нужна выдача, а не рассказ про второго.
