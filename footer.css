@@ -7026,17 +7026,18 @@ html[data-theme='dark'] .h24d-rates-back:hover { background: #232e3a; }
     text-align: center;
 }
 .landing-loading[hidden] { display: none; }
-/* Мобильная версия: прелоадер — по центру ПОВЕРХ скелетонов. Обёртка
-   .landing-live-wrap окружает .landing-loading и .hotel-list (см. Landing.aspx и
-   ensureLandingLoading в landing.js); поэтому absolute считается от списка, а не
-   от всей страницы. На десктопе блок по-прежнему в потоке над списком. */
+/* Мобильная версия: прелоадер — по центру ЭКРАНА (по высоте тоже), ПОВЕРХ скелетонов.
+   position: fixed считает top: 50% от высоты экрана, а не от длинного списка
+   скелетонов: center по списку оказался ниже первого экрана. Пока идёт запрос,
+   можно скроллить — блок остаётся посередине видимой области. На десктопе
+   прелоадер по-прежнему в потоке над списком. */
 @media (max-width: 760px) {
     .landing-live-wrap { position: relative; }
     .landing-live-wrap > .landing-loading {
-        position: absolute;
+        position: fixed;
         left: 50%;
         top: 50%;
-        z-index: 5;
+        z-index: 40;
         transform: translate(-50%, -50%);
         width: max-content;
         max-width: calc(100% - 2rem);
