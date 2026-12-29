@@ -2369,8 +2369,16 @@ Public Class Landing
         Select Case sortKey
             Case "distance_desc"
                 YandexResults = YandexResults.OrderByDescending(Function(h) h.DistanceKm).ToList()
-            Case "price_asc", "price_desc"
-                ' Уже отсортировано самим API (order_by выше) — трогать порядок не нужно.
+            Case "price_asc"
+                ' Сортировать здесь, а не доверять порядку API: выдача собрана объединением
+                ' НЕСКОЛЬКИХ ступеней радиуса (см. выше liveHotels), и каждый запрос sorted
+                ' по цене только внутри своего bbox. При склейке шагов дешёвый отель из
+                ' второго шага вставал после дорогих из первого. Живой случай 29.12.2026:
+                ' в /sochi/19?action=online цены шли … 4329, затем 900. Та же ошибка была
+                ' и у Островка, если его список не отсортирован.
+                YandexResults = YandexResults.OrderBy(Function(h) h.Price.Value).ToList()
+            Case "price_desc"
+                YandexResults = YandexResults.OrderByDescending(Function(h) h.Price.Value).ToList()
             Case Else
                 YandexResults = YandexResults.OrderBy(Function(h) h.DistanceKm).ToList()
         End Select
