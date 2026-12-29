@@ -6559,6 +6559,13 @@ Public Class Landing
     ''' читателя). Для street/metro-лендингов отдельного h1 нет — как и раньше, совпадает с title.
     ''' </summary>
     Protected Function GetPageH1() As String
+        ' ?action=online — свой h1: «Гостиницы в Сочи сегодня 29 декабря — найдены
+        ' варианты цены от 665 ₽» (решение владельца 29.12.2026). Остальные лендинги —
+        ' как раньше.
+        If IsOnlineActionRequest() Then
+            Return BuildOnlineActionH1()
+        End If
+
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
             Return AppendFilterSummary(H(VokPageH1))
         End If
@@ -6566,6 +6573,43 @@ Public Class Landing
             Return AppendFilterSummary(BuildPlainCityH1Base())
         End If
         Return GetPageTitle()
+    End Function
+
+    ''' <summary>
+    ''' h1 лендинга при ?action=online: «{обычный заголовок h1 без цифр} сегодня 29
+    ''' декабря — найдены варианты цены от 665 ₽». Дату и цену берём из той же текущей
+    ''' живой выдачи (DateTime.Today и ResolvedMinPriceFound), что и цифры страницы.
+    '''
+    ''' Основа — то же начало, что у обычного h1: у городского «Гостиницы в Сочи»
+    ''' (BuildPlainCityH1Base без хвоста фактов), у точечного — его собственный заголовок
+    ''' (GetPageTitle), у вокзала — VokPageH1. Фильтры в хвост не добавляем: шаблон
+    ''' владельца — дата и цена; в title фильтры по-прежнему есть.
+    ''' </summary>
+    Private Function BuildOnlineActionH1() As String
+        Dim baseText As String
+
+        If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
+            baseText = H(VokPageH1)
+        ElseIf IsPlainCityLanding() Then
+            baseText = BuildPlainCityH1Base()
+            Dim dashAt As Integer = baseText.IndexOf(" — ", StringComparison.Ordinal)
+            If dashAt >= 0 Then
+                baseText = baseText.Substring(0, dashAt)
+            End If
+        Else
+            baseText = GetPageTitle()
+        End If
+
+        baseText &= " сегодня " & RaspFormat.DayAndMonth(DateTime.Today)
+
+        If ResolvedMinPriceFound.HasValue Then
+            baseText &= " — найдены варианты цены от " &
+                        FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
+        ElseIf ResolvedHotelsFoundCount > 0 Then
+            baseText &= " — найдены варианты"
+        End If
+
+        Return baseText
     End Function
 
     ''' <summary>
