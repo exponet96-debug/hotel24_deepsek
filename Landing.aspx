@@ -868,6 +868,10 @@
                     </form>
                 </section>
 
+                <% If Not IsEmptyUnfilteredResult() Then %>
+                <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
+                <% End If %>
+
                 <%-- Рассказ о месте (улица, станция метро) — последним блоком страницы и
                      отдельным запросом.
                      Пишет его модель (см. App_Code/StreetGuide.vb), ответ идёт секунды, а
@@ -926,9 +930,6 @@
                 <% End If %>
                 <% End If %>
 
-                <% If Not IsEmptyUnfilteredResult() Then %>
-                <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
-                <% End If %>
 
             </main>
         </div>

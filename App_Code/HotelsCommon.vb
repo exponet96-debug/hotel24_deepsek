@@ -17462,10 +17462,15 @@ namespace HotelsApp
                             result.AvailableTypeCounts(typeHotel) = ReadInt(reader, "hotel_count")
                         end while
 
-                        ' Result set 3: total_count.
+                        ' Result set 3: total_count и минимум цены по всей выборке.
                         reader.NextResult()
                         if reader.Read() then
                             result.TotalCount = ReadInt(reader, "total_count")
+                            Try
+                                result.MinPrice = ReadNullableDecimal(reader, "min_price")
+                            Catch ex As IndexOutOfRangeException
+                                ' старая версия процедуры без min_price
+                            End Try
                         end if
 
                         ' Result set 4: сама страница — имя/адрес/фото-галерея разбираются из JSON
@@ -18244,10 +18249,15 @@ namespace HotelsApp
                             result.AvailableTypeCounts(typeHotel) = ReadInt(reader, "hotel_count")
                         end while
 
-                        ' Result set 3: total_count.
+                        ' Result set 3: total_count и минимум цены по всей выборке.
                         reader.NextResult()
                         if reader.Read() then
                             result.TotalCount = ReadInt(reader, "total_count")
+                            Try
+                                result.MinPrice = ReadNullableDecimal(reader, "min_price")
+                            Catch ex As IndexOutOfRangeException
+                                ' старая версия процедуры без min_price
+                            End Try
                         end if
 
                         ' Result set 4: страница выдачи.
@@ -19032,6 +19042,9 @@ namespace HotelsApp
         Public Property AvailableStarCounts As New Dictionary(Of Integer, Integer)
         Public Property AvailableTypeCounts As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
         Public Property TotalCount As Integer
+        ' Минимальная цена по всей отфильтрованной выборке (result set 3: total_count, min_price),
+        ' не только по текущей странице — для «цены от» в title/meta.
+        Public Property MinPrice As Decimal?
         Public Property PageItems As New List(Of BigDataHotel)
         ' Ключи удобств (как в AmenityLabels), реально встречающиеся хотя бы у одного отеля
         ' в текущем радиусе поиска — до применения самого фильтра удобств.

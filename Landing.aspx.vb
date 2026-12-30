@@ -2038,6 +2038,12 @@ Public Class Landing
             End If
         End If
 
+        ' 30.12.2026: форма показывает тот радиус, который реально использован для выдачи.
+        ' Иначе на метро-лендинге description обещал 3 км, а input в форме стоял 10 км.
+        If ResolvedEffectiveRadiusKm > 0 Then
+            SearchFormControl.DefaultRadius = ResolvedEffectiveRadiusKm.ToString(CultureInfo.InvariantCulture)
+        End If
+
         ' Письмо — последним делом: к этому мигу показанный список уже собран, и в письмо
         ' уйдёт ровно он.
         ' Блок «Гостиницы на этой улице» — общий Repeater для обеих веток выдачи.
@@ -3282,7 +3288,7 @@ Public Class Landing
 
     Protected Function ResetFiltersUrl() As String
         Dim overrideValues As New Dictionary(Of String, String) From {
-            {"pricemin", ""}, {"pricemax", ""}, {"page", "1"},
+            {"pricemin", ""}, {"pricemax", ""}, {"sort", CurrentSortKey()}, {"page", ""},
             {"stars", ""}, {"ytype", ""}, {"amenities", ""}, {"metro", ""}, {"district", ""}, {"beach", ""}
         }
         Return BuildUrl(overrideValues)
@@ -3691,12 +3697,18 @@ Public Class Landing
         ' Пересчёта валют здесь нет и внешних курсов мы не спрашиваем: выдача отобрана по
         ' родной валюте страны (см. RunLandingSearch), и все цены на странице уже в ней.
 
+        ' Минимум для title/meta — по ВСЕЙ отфильтрованной выборке (min_price в result set 3).
+        ' Раньше он брался из pageItems, то есть с текущей страницы: на сортировке «Ближе»
+        ' дешёвый отель со второй страницы не попадал в «цены от», и описание врало.
+        If searchResult.MinPrice.HasValue Then
+            ResolvedMinPriceFound = searchResult.MinPrice
+        End If
+
         Dim pagePrices As List(Of Decimal) = pageItems.Where(Function(h) h.Price.HasValue).Select(Function(h) h.Price.Value).ToList()
         If pagePrices.Count > 0 Then
-            ResolvedMinPriceFound = pagePrices.Min()
+            If Not ResolvedMinPriceFound.HasValue Then ResolvedMinPriceFound = pagePrices.Min()
 
-            ' Медиана — для блока фактов (см. GeoFacts). Берётся по тем же ценам страницы,
-            ' что и минимум: два числа из разных наборов спорили бы друг с другом.
+            ' Медиана — для блока фактов (см. GeoFacts). Она по-прежнему по ценам страницы.
             Dim sortedPrices As List(Of Decimal) = pagePrices.OrderBy(Function(v) v).ToList()
             ResolvedMedianPriceFound = sortedPrices(sortedPrices.Count \ 2)
         End If
@@ -4427,24 +4439,11 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Показывать ли внизу рассказ о месте (см. App_Code/StreetGuide.vb).
-    '''
-    ''' Пока это лендинги улицы и станции метро — те, про которые есть что рассказать
-    ''' словами. И только когда есть чем писать: ключа площадки нет — блок не ставится
-    ''' вовсе, иначе страница обещала бы рассказ, за которым придёт 204.
-    '''
-    ''' Сам текст страница не ждёт: он подгружается отдельным запросом, когда человек
-    ''' долистает до блока.
+    ''' SEO-гайд «Что рядом…» убран со всех лендингов (решение владельца 30.12.2026):
+    ''' генератор и ручка остаются в коде, но блок на страницах больше не выводим.
     ''' </summary>
     Protected Function ShowStreetGuide() As Boolean
-        ' 30.12.2026: блок «Рассказ о месте» со всех улично-лендингов убран.
-        If ResolvedStreetId > 0 Then Return False
-
-        Return (ResolvedMetroId > 0 OrElse ResolvedVokId > 0 OrElse
-                ResolvedDistrictId > 0 OrElse ResolvedStationId > 0 OrElse ResolvedHallId > 0 OrElse
-                ResolvedBeachId > 0 OrElse
-                IsPlainCityLanding()) AndAlso
-               StreetGuide.IsEnabled()
+        Return False
     End Function
 
     ''' <summary>Готовый рассказ о месте и отметка, что за ним уже сходили. Разметка
