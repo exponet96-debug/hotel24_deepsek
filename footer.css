@@ -7241,3 +7241,11 @@ html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-di
     overflow-wrap: normal;
     line-height: 1.35;
 }
+
+/* Мобильный сниппет лендинга: из .landing-seo-text показываем только первый абзац,
+   второй и третий <p> скрыты (решение владельца 30.12.2026). На десктопе все абзацы
+   остаются. В action=online весь блок скрыт выше правилом body.action-online —
+   это правило ему не мешает. */
+@media (max-width: 760px) {
+    #landingLayout .landing-hero .landing-seo-text > p:nth-child(n+2) { display: none; }
+}
