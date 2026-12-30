@@ -6205,8 +6205,11 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Удобства отеля (bigdata) в виде готовой строки бейджей через запятую — например
-    ''' "Wi-Fi, Парковка, Ресторан". Показывает не больше 5, чтобы не раздувать карточку.
+    ''' Удобства отеля (bigdata) в виде готовой строки бейджей через запятую — в
+    ''' предложном регистре: «Кафе, рядом парк, ресторан». Заглавная — только у первого
+    ''' элемента (решение владельца 30.12.2026); у последующих первая буква строчная.
+    ''' Латинские названия вроде Wi-Fi не трогаем: «wi-Fi» выглядело бы поломкой.
+    ''' Показывает не больше 5, чтобы не раздувать карточку.
     ''' </summary>
     Protected Function FormatAmenitiesLine(amenitiesValue As Object) As String
         Dim amenities As List(Of String) = TryCast(amenitiesValue, List(Of String))
@@ -6218,6 +6221,16 @@ Public Class Landing
         For Each key As String In amenities
             Dim label As String = Nothing
             If HotelsDb.AmenityLabels.TryGetValue(key, label) Then
+                If labels.Count = 0 Then
+                    ' Первый — с заглавной (в справочнике так и записано, но гарантируем).
+                    If label.Length > 0 Then
+                        label = Char.ToUpperInvariant(label(0)) & label.Substring(1)
+                    End If
+                ElseIf label.Length > 0 AndAlso IsCyrillicUpper(label(0)) Then
+                    ' Последующие — со строчной первой буквой, остальные не трогаем.
+                    label = Char.ToLowerInvariant(label(0)) & label.Substring(1)
+                End If
+
                 labels.Add(label)
             End If
             If labels.Count >= 5 Then
@@ -6226,6 +6239,12 @@ Public Class Landing
         Next
 
         Return String.Join(", ", labels)
+    End Function
+
+    ''' <summary>Заглавная кириллическая буква (для перевода удобств в предложный регистр,
+    ''' не задевая латинские Wi-Fi/SPA и прочие смешанные написания).</summary>
+    Private Shared Function IsCyrillicUpper(c As Char) As Boolean
+        Return Char.IsUpper(c) AndAlso ((c >= "А"c AndAlso c <= "Я"c) OrElse c = "Ё"c)
     End Function
 
     ' ", {район}" — если он определён для города (см. ResolvedPartAreaName), иначе "".
