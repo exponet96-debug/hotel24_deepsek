@@ -3560,6 +3560,10 @@
         ' пускаем по IP независимо от User-Agent: у prefetch/прокси он обычный браузерный.
         If IsIpv4InCidrRanges(requestIp, VerifiedBotIpv4Ranges) Then Return True
 
+        ' Решение владельца 30.12.2026: приход из Google/Яндекса с русским языком
+        ' пускаем независимо от страны IP (обычные пользователи из-за рубежа).
+        If LanguageHeaderHasRussian() AndAlso RefererContainsGoogleOrYandex() Then Return True
+
         Return IsAllowlistedBotRequest(requestIp)
     End Function
 
@@ -3588,6 +3592,7 @@
     ''' </summary>
     Private Function IsAllowlistLanguageChallengeNeeded(requestIp As String) As Boolean
         If String.IsNullOrEmpty(requestIp) Then Return False
+        If LanguageHeaderHasRussian() AndAlso RefererContainsGoogleOrYandex() Then Return False
         If Not IsAllowlistedTrafficCountry(GetCountryCached(requestIp)) Then Return False
         If IsIpv4InCidrRanges(requestIp, VerifiedBotIpv4Ranges) Then Return False
         If OwnerAccess.IsOwnerRequest(Request) AndAlso Request.QueryString("challenge") <> "1" Then Return False
@@ -3595,6 +3600,24 @@
         If IsAllowlistedBotRequest(requestIp) Then Return False
         If BrowserChallenge.HasValidCookie(Request, GetClientIp()) Then Return False
         Return Not LanguageHeaderHasRussian()
+    End Function
+
+    ''' <summary>
+    ''' Referer содержит google или yandex (условие владельца 30.12.2026) — проверяется
+    ''' сам заголовок, а не только домен: подходит и google.com/url, и www.google.*,
+    ''' и yandex.ru. Работает ТОЛЬКО вместе с LanguageHeaderHasRussian() в IsAllowlistedRequest.
+    ''' </summary>
+    Private Function RefererContainsGoogleOrYandex() As Boolean
+        Dim referer As String = ""
+        Try
+            referer = Request.ServerVariables("HTTP_REFERER")
+        Catch ex As Exception
+            referer = ""
+        End Try
+        If String.IsNullOrEmpty(referer) Then Return False
+        Dim lower As String = referer.ToLowerInvariant()
+        Return lower.IndexOf("google", StringComparison.Ordinal) >= 0 OrElse _
+               lower.IndexOf("yandex", StringComparison.Ordinal) >= 0
     End Function
     Const CrawlerHostSuffixes As String = ".googlebot.com,.google.com,.googlezip.net,.fbsv.net,.facebook.com,.tfbnw.net,.search.msn.com,.yandex.ru,.yandex.net,.yandex.com,.applebot.apple.com,.mail.ru"
 
