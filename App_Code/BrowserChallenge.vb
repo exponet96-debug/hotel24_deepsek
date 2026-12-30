@@ -30,7 +30,7 @@ Namespace HotelsApp
         Public Const CookieName As String = "h24_ck"
 
         ''' <summary>Сколько часов отметка годна.</summary>
-        Public Const HoursValid As Integer = 24
+        Public Const HoursValid As Integer = 2
 
         ''' <summary>
         ''' Единый выключатель заслонки и капчи.
