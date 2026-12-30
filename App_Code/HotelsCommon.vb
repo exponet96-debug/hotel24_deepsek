@@ -21519,9 +21519,9 @@ namespace HotelsApp
         ''' который ставится внутрь элемента с itemprop="item". Тот же приём, что и на старых
         ''' страницах объектов (csstest4.aspx): ItemList → ListItem → item=Hotel.
         '''
-        ''' Отдаём только те свойства, которые реально есть. 30.12.2026: aggregateRating теперь
-        ''' выводится по реальной оценке; reviewCount добавляется только при ненулевом счётчике
-        ''' (в bigdata total_review_count везде 0 — выдумывать число отзывов нельзя).
+        ''' Отдаём только те свойства, которые реально есть. aggregateRating — только вместе с реальным
+        ''' положительным reviewCount: без числа отзывов Google/Яндекс считают разметку неполной
+        ''' (в bigdata total_review_count везде 0 — выдумывать счётчик нельзя).
         '''
         ''' Название здесь не дублируется: itemprop="name" висит на видимом заголовке
         ''' карточки (см. Landing.aspx) — поисковики предпочитают видимый текст.
@@ -21622,15 +21622,13 @@ namespace HotelsApp
                 sb.Append("</span>")
             end if
 
-            ' 30.12.2026: aggregateRating отдаём уже при наличии оценки; reviewCount — только когда
-            ' он реально ненулевой (в bigdata total_review_count сейчас везде 0 — выдумывать счётчик нельзя).
-            if rating.HasValue andalso rating.Value > 0 then
+            ' aggregateRating — только с реальным положительным reviewCount: без счётчика разметка
+            ' неполная (Google/Яндекс требуют reviewCount либо ratingCount), поэтому не выводим её вовсе.
+            if rating.HasValue andalso rating.Value > 0 andalso reviewCount.HasValue andalso reviewCount.Value > 0 then
                 sb.Append("<span itemprop=""aggregateRating"" itemscope itemtype=""https://schema.org/AggregateRating"">")
                 sb.Append("<meta itemprop=""ratingValue"" content=""").Append(rating.Value.ToString("0.0", inv)).Append(""" />")
                 sb.Append("<meta itemprop=""bestRating"" content=""5"" />")
-                if reviewCount.HasValue andalso reviewCount.Value > 0 then
-                    sb.Append("<meta itemprop=""reviewCount"" content=""").Append(reviewCount.Value.ToString(inv)).Append(""" />")
-                end if
+                sb.Append("<meta itemprop=""reviewCount"" content=""").Append(reviewCount.Value.ToString(inv)).Append(""" />")
                 sb.Append("</span>")
             end if
 

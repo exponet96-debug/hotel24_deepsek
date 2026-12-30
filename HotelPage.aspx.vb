@@ -278,6 +278,15 @@ Public Class HotelPage
             Return
         End If
 
+        ' 30.12.2026: вошедшим страницу не кладём в общий серверный кэш. Footer выводит
+        ' window.hotel24Account.fk — это разовый CSRF-ключ, парный к HttpOnly-cookie h24_fk.
+        ' Закэшированный ответ от одного пользователя другому отдал бы чужой ключ (и
+        ' сломал бы избранное этому другому); анонимная копия без fk безопасна и кэшируется.
+        If Accounts.Current() IsNot Nothing Then
+            Response.Cache.SetNoServerCaching()
+            Return
+        End If
+
         If String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then
             Return
         End If

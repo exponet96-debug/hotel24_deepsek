@@ -3195,7 +3195,7 @@ Public Class Landing
     End Function
 
     Protected Function PageUrl(pageNumber As Integer) As String
-        Dim overrideValues As New Dictionary(Of String, String) From {{"page", pageNumber.ToString()}}
+        Dim overrideValues As New Dictionary(Of String, String) From {{"page", pageNumber.ToString()}, {"sort", CurrentSortKey()}}
         Return BuildUrl(overrideValues)
     End Function
 
