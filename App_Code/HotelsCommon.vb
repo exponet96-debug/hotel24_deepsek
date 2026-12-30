@@ -17050,6 +17050,22 @@ namespace HotelsApp
                 paramNames.Add("@id" & i)
             next
 
+            ' hotel_id — BIGINT. Раньше параметр был NVarChar: SQL делал неявное преобразование
+            ' столбца и не мог использовать индекс по hotel_id — один запрос за деталями
+            ' гостиницы занимал ~200 ms. Все id числовые — передаём их как BigInt; на всякий
+            ' случай нечисловой список (если такой появится) обрабатывается старым путём.
+            dim numericIds as new List(Of Long)()
+            dim useBigInt as boolean = True
+            for each id as string in distinctIds
+                dim parsedId as Long
+                if Long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, parsedId) then
+                    numericIds.Add(parsedId)
+                else
+                    useBigInt = False
+                    exit for
+                end if
+            next
+
             dim sql as string =
                 "SELECT [hotel_id], [hotel_url], [lat], [lon], [stars], [rating], [names_json], " &
                 "[addresses_json], [types_json], [images_json], [price], [currency], " &
@@ -17061,7 +17077,11 @@ namespace HotelsApp
                 using conn as new SqlConnection(connStringSettings.ConnectionString)
                     using cmd as new SqlCommand(sql, conn)
                         for i as integer = 0 to distinctIds.Count - 1
-                            cmd.Parameters.Add(paramNames(i), SqlDbType.NVarChar, 200).Value = distinctIds(i)
+                            if useBigInt then
+                                cmd.Parameters.Add(paramNames(i), SqlDbType.BigInt).Value = numericIds(i)
+                            else
+                                cmd.Parameters.Add(paramNames(i), SqlDbType.NVarChar, 200).Value = distinctIds(i)
+                            end if
                         next
 
                         conn.Open()
@@ -17111,65 +17131,61 @@ namespace HotelsApp
         End Function
 
         ''' <summary>
-        ''' street_id для набора hotel_id из bigdata.dbo.Hotels (новая колонка, см.
-        ''' link_hotels_street_id.sql). Возвращает только строки, где street_id IS NOT NULL;
-        ''' отсутствующие в словаре id — без улицы. Лёгкий запрос: без JSON и без остальных
-        ''' полей — нужен блоку «Гостиницы на этой улице» на лендинге (сравнение с
-        ''' z217499.dbo.street.street_id страницы).
+        ''' Гостиницы блока «Гостиницы на этой улице» по bigdata.dbo.Hotels.street_id.
+        ''' Один точечный запрос по индексу IX_Hotels_street_id. НЕ читаем images_json
+        ''' целиком: у гостиницы он бывает 250 КБ, и JavaScriptSerializer разбирал его
+        ''' ~150 ms. Берём SQL-функцией только первый url_template (как выдача лендинга),
+        ''' а из маленьких names_json/addresses_json/types_json достаём подписи.
         ''' </summary>
-        Public Shared Function FetchHotelStreetIds(hotelIds as IEnumerable(Of String)) as Dictionary(Of String, Integer)
-            dim result as new Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
-            if hotelIds is nothing then return result
-
-            dim ids = hotelIds.
-                Where(function(id) not String.IsNullOrWhiteSpace(id)).
-                Select(function(id) id.Trim()).
-                Distinct(StringComparer.OrdinalIgnoreCase).
-                ToList()
-            if ids.Count = 0 then return result
+        Public Shared Function FetchStreetMatchedHotels(streetId as integer) as List(Of BigDataHotel)
+            dim result as new List(Of BigDataHotel)()
+            if streetId <= 0 then return result
 
             dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
             if connStringSettings is nothing then return result
 
+            dim sql as string =
+                "SELECT h.[hotel_id], h.[hotel_url], h.[lat], h.[lon], h.[stars], h.[rating], " &
+                "h.[names_json], h.[addresses_json], h.[types_json], " &
+                "JSON_VALUE(h.[images_json], '$[0].url_template') AS image_urls_top8, " &
+                "h.[price], h.[currency], h.[total_review_count], h.[check_in], h.[check_out], h.[country_code] " &
+                "FROM [" & BigDataDatabaseName & "].[dbo].[" & BigDataTableName & "] h " &
+                "WHERE h.[street_id] = @streetId ORDER BY h.[hotel_id]"
+
             Try
                 using conn as new SqlConnection(connStringSettings.ConnectionString)
-                    conn.Open()
-                    ' SQL Server принимает не больше 2100 параметров в одном IN — идём порциями.
-                    dim offset as integer = 0
-                    while offset < ids.Count
-                        dim take as integer = Math.Min(1000, ids.Count - offset)
-                        dim paramNames as new List(Of String)()
-                        for i as integer = 0 to take - 1
-                            paramNames.Add("@id" & i)
-                        next
-
-                        dim sql as string =
-                            "SELECT [hotel_id], [street_id] FROM [" & BigDataDatabaseName & "].[dbo].[" & BigDataTableName & "] " &
-                            "WHERE [street_id] IS NOT NULL AND [hotel_id] IN (" & String.Join(",", paramNames) & ")"
-
-                        using cmd as new SqlCommand(sql, conn)
-                            for i as integer = 0 to take - 1
-                                cmd.Parameters.Add(paramNames(i), SqlDbType.NVarChar, 200).Value = ids(offset + i)
-                            next
-
-                            using reader as SqlDataReader = cmd.ExecuteReader()
-                                while reader.Read()
-                                    dim sid as Integer = ReadInt(reader, "street_id")
-                                    dim hid as String = ReadString(reader, "hotel_id")
-                                    if sid > 0 AndAlso not String.IsNullOrEmpty(hid) then
-                                        result(hid) = sid
-                                    end if
-                                end while
-                            end using
+                    using cmd as new SqlCommand(sql, conn)
+                        cmd.Parameters.Add("@streetId", SqlDbType.Int).Value = streetId
+                        conn.Open()
+                        dim serializer as new JavaScriptSerializer()
+                        using reader as SqlDataReader = cmd.ExecuteReader()
+                            while reader.Read()
+                                dim hotel as new BigDataHotel()
+                                hotel.HotelId = ReadString(reader, "hotel_id")
+                                hotel.HotelUrl = ReadString(reader, "hotel_url")
+                                hotel.Latitude = ReadCoordinate(reader, "lat")
+                                hotel.Longitude = ReadCoordinate(reader, "lon")
+                                hotel.Stars = ReadInt(reader, "stars")
+                                hotel.Rating = ReadNullableDouble(reader, "rating")
+                                hotel.TypeHotel = ExtractFirstStringFromJsonArray(serializer, ReadString(reader, "types_json"))
+                                hotel.Price = ReadNullableDecimal(reader, "price")
+                                hotel.Currency = ReadString(reader, "currency")
+                                hotel.TotalReviewCount = ReadNullableInt(reader, "total_review_count")
+                                hotel.CheckIn = ReadString(reader, "check_in")
+                                hotel.CheckOut = ReadString(reader, "check_out")
+                                hotel.CountryCode = ReadString(reader, "country_code")
+                                hotel.Name = ExtractLocalizedValue(serializer, ReadString(reader, "names_json"), "value")
+                                hotel.Address = ExtractLocalizedValue(serializer, ReadString(reader, "addresses_json"), "formatted")
+                                hotel.ImageUrls = ExtractImageUrlsTop8(ReadString(reader, "image_urls_top8"))
+                                hotel.ImageUrl = If(hotel.ImageUrls.Count > 0, hotel.ImageUrls(0), "")
+                                result.Add(hotel)
+                            end while
                         end using
-
-                        offset += take
-                    end while
+                    end using
                 end using
             Catch
-                ' Как и FetchBigDataHotelsByIds: не роняем страницу из-за необязательного
-                ' усиления блока — вернём то, что успели.
-                return result
+                ' Необязательный блок: при сбое возвращаем то, что успели прочитать.
+                Return result
             End Try
 
             return result

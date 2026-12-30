@@ -2429,23 +2429,10 @@ Public Class Landing
                 YandexResults = YandexResults.OrderBy(Function(h) h.DistanceKm).ToList()
         End Select
 
-        ' Блок «Гостиницы на этой улице»: улица гостиницы задаётся полем
-        ' bigdata.dbo.Hotels.street_id (проставляется link_hotels_street_id.sql), а не
-        ' разбором адреса. Фильтруем ПОЛНЫЙ YandexResults до нарезки страницы.
-        Dim matchedStreetHotelIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        If ResolvedStreetId > 0 Then
-            Dim yandexStreetIds As Dictionary(Of String, Integer) =
-                HotelsDb.FetchHotelStreetIds(YandexResults.Select(Function(h) h.HotelId).ToList())
-            For Each h As YandexHotel In YandexResults
-                Dim sid As Integer
-                If yandexStreetIds.TryGetValue(h.HotelId, sid) AndAlso sid = ResolvedStreetId Then
-                    matchedStreetHotelIds.Add(h.HotelId)
-                End If
-            Next
-            StreetMatchedHotels = YandexResults.Where(Function(h) matchedStreetHotelIds.Contains(h.HotelId)).ToList()
-        Else
-            StreetMatchedHotels = New List(Of YandexHotel)()
-        End If
+        ' Блок «Гостиницы на этой улице»: берём отели напрямую из bigdata.dbo.Hotels
+        ' по street_id = ResolvedStreetId (индекс IX_Hotels_street_id). Без повторного
+        ' вызова usp_LandingHotelSearch на всю выдачу — иначе страница становилась ~400 ms.
+        Dim matchedStreetHotelIds As HashSet(Of String) = LoadStreetMatchedHotels(lat, lng)
 
         ' Эти отели уже показаны в блоке над списком — из основного списка их убираем.
         ' Основной список листаем из оставшихся (mainResults), а totalCount оставляем
@@ -2454,7 +2441,6 @@ Public Class Landing
         If matchedStreetHotelIds.Count > 0 Then
             mainResults = YandexResults.Where(Function(h) Not matchedStreetHotelIds.Contains(h.HotelId)).ToList()
         End If
-
         ' Пагинация — API отдаёт весь список одним ответом (без токена следующей страницы для
         ' этого набора параметров), поэтому листаем в памяти уже загруженный YandexResults, тем
         ' же способом, что и живой поиск на Search_yandex.aspx.vb (см. HandleYandexSearch —
@@ -3636,7 +3622,7 @@ Public Class Landing
         ' к БД вместо street-lookup + N запросов по радиусу + отдельного запроса фото).
         ' У стран, которые ведём через Островок, вместо процедуры вызывается фид — см.
         ' RunLandingSearch, дальше по коду разницы нет.
-        Dim searchResult As LandingSearchResult = RunLandingSearch(
+        Dim searchResult As LandingSearchResult = RunLandingSearchCached(
             lat, lng, radius, starsCsv, typesCsv, amenitiesCsv, priceMin, priceMax, sortBy, pageNumber)
 
         AvailableStars = searchResult.AvailableStars
@@ -3667,7 +3653,7 @@ Public Class Landing
         ' изменение ?page= в адресе) — SQL уже отдал для неё пустую страницу, перезапрашиваем
         ' с исправленным номером. Редкий случай, не бьёт по обычному пути в один round-trip.
         If clampedPageNumber <> pageNumber Then
-            searchResult = RunLandingSearch(
+            searchResult = RunLandingSearchCached(
                 lat, lng, radius, starsCsv, typesCsv, amenitiesCsv, priceMin, priceMax, sortBy, clampedPageNumber)
             pageItems = searchResult.PageItems
             SqlElapsedMs += searchResult.ElapsedMs
@@ -3677,54 +3663,17 @@ Public Class Landing
         ' Всё, что ниже (минимальная цена для текста страницы, разметка), считается уже по ним.
         ApplyOstrovokLivePrices(pageItems, lat, lng)
 
-        ' Блок «Гостиницы на этой улице» — только на улично лендинге. Берём отели с
-        ' bigdata.dbo.Hotels.street_id = ResolvedStreetId (поле заполнено
-        ' link_hotels_street_id.sql). В статике SQL отдаёт лишь текущую страницу,
-        ' поэтому для поиска таких отелей добираем всю выдачу тем же поиском.
-        ' В живой ветке список перезапишет BindYandexFilteredResults из полного YandexResults.
-        StreetMatchedHotels = New List(Of YandexHotel)()
-        If ResolvedStreetId > 0 AndAlso Not ShouldUseLiveYandexSearch() AndAlso totalCount > 0 Then
-            Dim candidates As List(Of BigDataHotel) = pageItems
-            If totalCount > pageItems.Count Then
-                Dim allCount As Integer = totalCount
-                Dim allResult As LandingSearchResult = RunLandingSearch(
-                    lat, lng, radius, starsCsv, typesCsv, amenitiesCsv, priceMin, priceMax,
-                    sortBy, 1, allCount)
-                If allResult IsNot Nothing AndAlso allResult.PageItems IsNot Nothing AndAlso
-                   allResult.PageItems.Count > 0 Then
-                    candidates = allResult.PageItems
-                    If UsesOstrovokFeed() Then
-                        ApplyOstrovokLivePrices(candidates, lat, lng)
-                    End If
-                End If
-            End If
+        ' Блок «Гостиницы на этой улице» — только на улично лендинге. Берём отели
+        ' напрямую из bigdata.dbo.Hotels по street_id = ResolvedStreetId (индекс
+        ' IX_Hotels_street_id): лёгкий точечный запрос вместо повторного вызова
+        ' тяжёлого usp_LandingHotelSearch на всю выдачу. Блок одинаков на всех страницах.
+        ' В живой ветке список перезапишет BindYandexFilteredResults тем же способом.
+        If ResolvedStreetId > 0 AndAlso Not ShouldUseLiveYandexSearch() Then
+            Dim matchedStreetIdSet As HashSet(Of String) = LoadStreetMatchedHotels(lat, lng)
 
-            Dim candidateStreetIds As Dictionary(Of String, Integer) =
-                HotelsDb.FetchHotelStreetIds(candidates.Select(Function(h) h.HotelId).ToList())
-            Dim matchedCandidateIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-            For Each candidate As BigDataHotel In candidates
-                Dim sid As Integer
-                If candidateStreetIds.TryGetValue(candidate.HotelId, sid) AndAlso sid = ResolvedStreetId Then
-                    matchedCandidateIds.Add(candidate.HotelId)
-                    StreetMatchedHotels.Add(ToStreetMatchedHotel(candidate))
-                End If
-            Next
-
-            ' Эти отели уже в блоке над списком — из основного списка их убираем и
-            ' заново нарезаем страницы из оставшихся (пагинация снова по PageSize).
-            ' totalCount остаётся исходным: «Всего найдено» и H1 считают и блок тоже.
-            If StreetMatchedHotels.Count > 0 Then
-                Dim mainCandidates As List(Of BigDataHotel) = candidates.
-                    Where(Function(h) Not matchedCandidateIds.Contains(h.HotelId)).
-                    ToList()
-                totalPages = Math.Max(1, CInt(Math.Ceiling(mainCandidates.Count / CDbl(PageSize))))
-                If clampedPageNumber > totalPages Then clampedPageNumber = totalPages
-                If clampedPageNumber < 1 Then clampedPageNumber = 1
-                pageItems = mainCandidates.
-                    Skip((clampedPageNumber - 1) * PageSize).
-                    Take(PageSize).
-                    ToList()
-                pageNumber = clampedPageNumber
+            ' Эти отели уже в блоке над списком — из основного списка их убираем.
+            If matchedStreetIdSet.Count > 0 Then
+                pageItems = pageItems.Where(Function(h) Not matchedStreetIdSet.Contains(h.HotelId)).ToList()
             End If
         End If
         ' Пересчёта валют здесь нет и внешних курсов мы не спрашиваем: выдача отобрана по
@@ -3788,6 +3737,36 @@ Public Class Landing
     ''' LocalMatch сохраняет ссылку на исходную запись — HotelMicrodata берёт из неё
     ''' число отзывов. Поля номера тарифа пустые: в статике их нет.
     ''' </summary>
+    ''' <summary>
+    ''' Загружает блок «Гостиницы на этой улице» одним точечным запросом по индексу
+    ''' bigdata.dbo.Hotels.street_id = ResolvedStreetId (FetchStreetMatchedHotels: один
+    ''' точечный запрос, без тяжёлого повтора поиска всей выдачи).
+    ''' Возвращает множество hotel_id для исключения этих отелей из основного списка.
+    ''' </summary>
+    Private Function LoadStreetMatchedHotels(lat As Double, lng As Double) As HashSet(Of String)
+        Dim matchedIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        StreetMatchedHotels = New List(Of YandexHotel)()
+
+        If ResolvedStreetId <= 0 Then
+            Return matchedIds
+        End If
+
+        ' Один точечный запрос по индексу street_id. Внутри — только первый URL фото
+        ' через JSON_VALUE, без чтения многокилобайтного images_json целиком.
+        Dim matchedHotels As List(Of BigDataHotel) = HotelsDb.FetchStreetMatchedHotels(ResolvedStreetId)
+        For Each matched As BigDataHotel In matchedHotels
+            matched.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, matched.Latitude, matched.Longitude)
+            StreetMatchedHotels.Add(ToStreetMatchedHotel(matched))
+            matchedIds.Add(matched.HotelId)
+        Next
+
+        StreetMatchedHotels = StreetMatchedHotels.
+            OrderBy(Function(h) If(h.DistanceKm, Double.MaxValue)).
+            ThenBy(Function(h) h.Name).
+            ToList()
+
+        Return matchedIds
+    End Function
     Private Shared Function ToStreetMatchedHotel(h As BigDataHotel) As YandexHotel
         Dim item As New YandexHotel()
         item.HotelId = h.HotelId
@@ -4277,6 +4256,41 @@ Public Class Landing
         Return If(UsesOstrovokFeed(), "usp_OstrovokLandingHotelSearch", "usp_LandingHotelSearch")
     End Function
 
+    ''' <summary>
+    ''' Короткий кэш результата тяжёлого usp_LandingHotelSearch для статических улично
+    ''' лендингов (5 минут). Цель владельца — уложить ответ страницы в 100 мс: сам
+    ''' usp занимает ~80–150 мс, поэтому на повторных просмотрах тот же результат
+    ''' берётся из HttpRuntime.Cache. Ключ — адрес страницы (PathAndQuery содержит
+    ''' page/сортировку/фильтры/даты) + street_id + PageSize. Только nocache=1 кэш обходит.
+    ''' Для живого поиска и остальных лендингов поведение не меняется.
+    ''' </summary>
+    Private Function RunLandingSearchCached(lat As Double, lng As Double, radius As Double,
+                                            starsCsv As String, typesCsv As String, amenitiesCsv As String,
+                                            priceMin As Double?, priceMax As Double?,
+                                            sortBy As String, pageNumber As Integer) As LandingSearchResult
+        If ResolvedStreetId <= 0 OrElse ShouldUseLiveYandexSearch() OrElse Q("nocache") = "1" Then
+            Return RunLandingSearch(lat, lng, radius, starsCsv, typesCsv, amenitiesCsv,
+                                    priceMin, priceMax, sortBy, pageNumber)
+        End If
+
+        Dim key As String = "landing_street_search|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture) &
+                            "|" & PageSize.ToString(CultureInfo.InvariantCulture) & "|" & Request.Url.PathAndQuery
+        Dim cached As LandingSearchResult = TryCast(HttpRuntime.Cache(key), LandingSearchResult)
+        If cached IsNot Nothing Then
+            ' В комментарии страницы этот показатель значит время именно SQL-поиска;
+            ' на попадании в кэш SQL не выполнялся — показываем 0, а не старое время.
+            cached.ElapsedMs = 0
+            Return cached
+        End If
+
+        Dim fresh As LandingSearchResult = RunLandingSearch(lat, lng, radius, starsCsv, typesCsv, amenitiesCsv,
+                                                            priceMin, priceMax, sortBy, pageNumber)
+        If fresh IsNot Nothing AndAlso fresh.TotalCount > 0 Then
+            HttpRuntime.Cache.Insert(key, fresh, Nothing, DateTime.UtcNow.AddMinutes(5),
+                                     System.Web.Caching.Cache.NoSlidingExpiration)
+        End If
+        Return fresh
+    End Function
     Private Function RunLandingSearch(lat As Double, lng As Double, radius As Double,
                                       starsCsv As String, typesCsv As String, amenitiesCsv As String,
                                       priceMin As Double?, priceMax As Double?,
