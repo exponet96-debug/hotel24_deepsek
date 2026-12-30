@@ -3782,7 +3782,8 @@
     ' Собственные IP сервера проверяются отдельно (Dns.GetHostAddresses), владелец/админ — через
     ' OwnerAccess.Ips. Сюда вписываются IP сервисов мониторинга аптайма и платёжных шлюзов/
     ' вебхуков: в репозитории их значений нет, формат — через запятую.
-    Const InfrastructureWhitelistIps As String = ""
+    ' 188.124.37.55 — внешний мониторинг (IPv4 egress, подтверждён владельцем 30.12.2026).
+    Const InfrastructureWhitelistIps As String = "188.124.37.55"
     Shared ReadOnly InfrastructureWhitelistIpSet As HashSet(Of String) = BuildCountrySet(InfrastructureWhitelistIps)
 
     ' Поисковые/ИИ-боты допускаются только после проверки принадлежности IP (FCrDNS или
