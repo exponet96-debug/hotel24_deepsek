@@ -9371,7 +9371,7 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Хлебные крошки (schema.org BreadcrumbList). Полная цепочка — Каталог стран → страна →
+    ''' Хлебные крошки (schema.org BreadcrumbList). Полная цепочка — Гостиницы → страна →
     ''' регион → город(/улица) — те же уровни, что и на Countries.aspx/Parts.aspx/PartCities.aspx
     ''' (см. HotelsFormat.RenderBreadcrumbs); страна/регион берутся из city.country/city.part
     ''' (см. GetCityCenter/GetStreetCoordinatesWithCity) и пропускаются, если город в БД не
@@ -9391,7 +9391,7 @@ Public Class Landing
 
         If ResolvedCountryId > 0 Then
             Dim countryPath As String = "/catalog/" & HotelsFormat.UrlSlug(ResolvedCountryUrl) & "/" & ResolvedCountryId
-            items.Add(New HotelsFormat.BreadcrumbItem("Каталог стран", "/catalog"))
+            items.Add(New HotelsFormat.BreadcrumbItem("Гостиницы", "/catalog"))
             items.Add(New HotelsFormat.BreadcrumbItem(ResolvedCountryName, countryPath))
 
             If ResolvedPartId > 0 Then

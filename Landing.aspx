@@ -817,13 +817,13 @@
                 <% If TotalPagesCount > 1 Then %>
                 <nav class="pager" aria-label="Страницы выдачи">
                     <% If HasPrevPage Then %>
-                    <a class="page-btn page-nav" href="<%= PrevPageUrl %>">‹ Назад</a>
+                    <a class="page-btn page-nav" href="<%= H(PrevPageUrl) %>">‹ Назад</a>
                     <% Else %>
                     <span class="page-btn page-nav disabled">‹ Назад</span>
                     <% End If %>
                     <%= RenderPageNumbers() %>
                     <% If HasNextPage Then %>
-                    <a class="page-btn page-nav" href="<%= NextPageUrl %>">Вперёд ›</a>
+                    <a class="page-btn page-nav" href="<%= H(NextPageUrl) %>">Вперёд ›</a>
                     <% Else %>
                     <span class="page-btn page-nav disabled">Вперёд ›</span>
                     <% End If %>
