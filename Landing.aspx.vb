@@ -5078,6 +5078,9 @@ Public Class Landing
         End If
 
         If ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
+            If StreetMatchedHotels.Count = 0 Then
+                Return "рядом с " & StreetNameForNearTitle() & CityInPrepositional(True)
+            End If
             Return H(ResolvedStreetNamePred) & CityInPrepositional(True)
         End If
 
@@ -6934,7 +6937,13 @@ Public Class Landing
         Dim placeHasCity As Boolean = False
 
         If ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
-            place = H(ResolvedStreetNamePred)
+            ' Если на самой улице гостиниц нет — и видимый сниппет под h1 пишет
+            ' «рядом с … улицей» (как title/description), а не «на … улице».
+            If StreetMatchedHotels.Count = 0 Then
+                place = "рядом с " & StreetNameForNearTitle()
+            Else
+                place = H(ResolvedStreetNamePred)
+            End If
             nearPlace = "рядом с этой улицей"
         ElseIf ResolvedMetroId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedMetroName) Then
             place = "рядом с метро " & H(ResolvedMetroName)
