@@ -30,34 +30,6 @@
 
     <div id="yaSearchBackdrop" class="modal-backdrop" onclick="yaToggleSearchForm()"></div>
 
-    <%-- Разделы над формой поиска: гостиницы (мы здесь) и два партнёрских перехода в
-         Яндекс Путешествия — поезда и самолёты. Раньше на телефоне те же переходы стояли
-         панелью внизу экрана; панель убрана владельцем, а цель Метрики train_avia
-         осталась за этой полосой.
-
-         Только компьютер: в search-form.css полоса показывается от 761 px, на телефоне
-         её нет — там форма и так сжата до одной кнопки, и вторая полоса отняла бы у неё
-         место.
-
-         «Гостиницы» — не ссылка: это раздел, в котором человек уже находится. Ссылка на
-         саму себя сбивала бы с толку, а выдумывать для неё отдельный адрес незачем.
-
-         Партнёрские ссылки закрыты от индексации так же, как в панели: <!--noindex-->
-         для Яндекса плюс rel="nofollow noindex noopener". Сам раздел «Гостиницы» внутрь
-         не попадает — это наш текст, и прятать его не за чем. --%>
-    <div class="ya-tabs">
-        <span class="ya-tab ya-tab--active" aria-current="page">
-            <span class="ya-tab-icon" aria-hidden="true">🏨</span>Гостиницы</span>
-        <!--noindex-->
-        <a class="ya-tab ya-tab--train" href="https://travel.yandex.ru/--/f2Yc3xfM7F9MWg?erid=5jtCeReNx12oajjGdv7hBCK&amp;utm_source=distribution&amp;utm_medium=cpa"
-           target="_blank" rel="nofollow noindex noopener" data-goal="train_avia">
-            <span class="ya-tab-icon" aria-hidden="true">🚆</span>Ж/д билеты</a>
-        <a class="ya-tab ya-tab--avia" href="https://travel.yandex.ru/--/YDWCNjsy7F9Hck?erid=5jtCeReNx12oajjGdv7hBCK&amp;utm_source=distribution&amp;utm_medium=cpa"
-           target="_blank" rel="nofollow noindex noopener" data-goal="train_avia">
-            <span class="ya-tab-icon" aria-hidden="true">✈️</span>Авиабилеты</a>
-        <!--/noindex-->
-    </div>
-
     <%-- POST, а не GET: страница выдачи принимает параметры поиска только со своей
          подписью, а выдаёт её сервер в ответ на эту отправку — и тут же уводит редиректом
          на подписанный адрес (см. BuildSignedSearchUrl в Search_yandex.aspx.vb). При GET
