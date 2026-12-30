@@ -4425,7 +4425,10 @@ Public Class Landing
     ''' долистает до блока.
     ''' </summary>
     Protected Function ShowStreetGuide() As Boolean
-        Return (ResolvedStreetId > 0 OrElse ResolvedMetroId > 0 OrElse ResolvedVokId > 0 OrElse
+        ' 30.12.2026: блок «Рассказ о месте» со всех улично-лендингов убран.
+        If ResolvedStreetId > 0 Then Return False
+
+        Return (ResolvedMetroId > 0 OrElse ResolvedVokId > 0 OrElse
                 ResolvedDistrictId > 0 OrElse ResolvedStationId > 0 OrElse ResolvedHallId > 0 OrElse
                 ResolvedBeachId > 0 OrElse
                 IsPlainCityLanding()) AndAlso
