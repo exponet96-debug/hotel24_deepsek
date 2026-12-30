@@ -2439,6 +2439,16 @@ Public Class Landing
             StreetMatchedHotels = New List(Of YandexHotel)()
         End If
 
+        ' Эти отели уже показаны в блоке над списком — из основного списка их убираем.
+        ' Основной список листаем из оставшихся (mainResults), а totalCount оставляем
+        ' общим: «Всего найдено» и H1 считают и блок тоже.
+        Dim mainResults As List(Of YandexHotel) = YandexResults
+        If StreetMatchedHotels.Count > 0 Then
+            mainResults = YandexResults.
+                Where(Function(h) Not IsHotelAddressOnLandingStreet(h.Address)).
+                ToList()
+        End If
+
         ' Пагинация — API отдаёт весь список одним ответом (без токена следующей страницы для
         ' этого набора параметров), поэтому листаем в памяти уже загруженный YandexResults, тем
         ' же способом, что и живой поиск на Search_yandex.aspx.vb (см. HandleYandexSearch —
@@ -2446,7 +2456,7 @@ Public Class Landing
         ' и т.п.) общие с bigdata-веткой (см. BindResults) — здесь просто перезаписываем их под
         ' фактически показанный список, т.к. в разметке пейджер один на обе ветки.
         Dim totalCount As Integer = YandexResults.Count
-        Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(totalCount / CDbl(PageSize))))
+        Dim totalPages As Integer = Math.Max(1, CInt(Math.Ceiling(mainResults.Count / CDbl(PageSize))))
 
         If ShowYandexDebug AndAlso (Not useOstrovokApi OrElse ostrovokNoHotels) Then
             Dim dbg As New System.Text.StringBuilder()
@@ -2503,7 +2513,7 @@ Public Class Landing
             clampedPageNumber = 1
         End If
 
-        Dim pageItems As List(Of YandexHotel) = YandexResults.
+        Dim pageItems As List(Of YandexHotel) = mainResults.
             Skip((clampedPageNumber - 1) * PageSize).
             Take(PageSize).
             ToList()
@@ -3669,7 +3679,7 @@ Public Class Landing
         If ResolvedStreetId > 0 AndAlso Not ShouldUseLiveYandexSearch() AndAlso totalCount > 0 Then
             Dim candidates As List(Of BigDataHotel) = pageItems
             If totalCount > pageItems.Count Then
-                Dim allCount As Integer = Math.Min(totalCount, 1000)
+                Dim allCount As Integer = totalCount
                 Dim allResult As LandingSearchResult = RunLandingSearch(
                     lat, lng, radius, starsCsv, typesCsv, amenitiesCsv, priceMin, priceMax,
                     sortBy, 1, allCount)
@@ -3687,6 +3697,23 @@ Public Class Landing
                     StreetMatchedHotels.Add(ToStreetMatchedHotel(candidate))
                 End If
             Next
+
+            ' Эти отели уже в блоке над списком — из основного списка их убираем и
+            ' заново нарезаем страницы из оставшихся (пагинация снова по PageSize).
+            ' totalCount остаётся исходным: «Всего найдено» и H1 считают и блок тоже.
+            If StreetMatchedHotels.Count > 0 Then
+                Dim mainCandidates As List(Of BigDataHotel) = candidates.
+                    Where(Function(h) Not IsHotelAddressOnLandingStreet(h.Address)).
+                    ToList()
+                totalPages = Math.Max(1, CInt(Math.Ceiling(mainCandidates.Count / CDbl(PageSize))))
+                If clampedPageNumber > totalPages Then clampedPageNumber = totalPages
+                If clampedPageNumber < 1 Then clampedPageNumber = 1
+                pageItems = mainCandidates.
+                    Skip((clampedPageNumber - 1) * PageSize).
+                    Take(PageSize).
+                    ToList()
+                pageNumber = clampedPageNumber
+            End If
         End If
         ' Пересчёта валют здесь нет и внешних курсов мы не спрашиваем: выдача отобрана по
         ' родной валюте страны (см. RunLandingSearch), и все цены на странице уже в ней.

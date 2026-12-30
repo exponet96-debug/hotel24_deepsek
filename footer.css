@@ -7302,3 +7302,19 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-
 }
 html[data-theme='dark'] #landingLayout .street-matched { background: #1a2433; border-color: #2c3947; }
 html[data-theme='dark'] #landingLayout .street-matched-title { color: #e6eaef; }
+
+/* В блоке «Гостиницы на этой улице» адрес гостиницы ПОКАЗЫВАЕМ (в основном списке
+   он скрыт общим правилом выше). Восстанавливаем ту же двухстрочную обрезку,
+   что была у .hotel-city до скрытия. */
+#landingLayout .street-matched .hotel-card .hotel-city {
+    display: -webkit-box;
+    white-space: normal;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: #6b7280;
+    font-size: .75rem;
+    margin-top: .375rem;
+}
+html[data-theme='dark'] #landingLayout .street-matched .hotel-card .hotel-city { color: #b9c6d4; }
