@@ -6430,6 +6430,14 @@ Public Class Landing
     ''' Не совпало (Адлер — «городской округ Сочи») — округ остаётся: это не повтор.
     ''' </summary>
     Private Function PartAreaNameForTitle() As String
+        ' 30.12.2026: на улично-лендингах район города (part_area) не упоминаем —
+        ' ни в title/h1/description, ни в og/twitter-title. Часть запросов передаёт
+        ' результат этой функции в usp_GetLandingPageTitle, часть склеивает AreaSuffix,
+        ' поэтому пустого значения здесь достаточно для всех мест разом.
+        If ResolvedStreetId > 0 Then
+            Return ""
+        End If
+
         If String.IsNullOrEmpty(ResolvedPartAreaName) Then
             Return ""
         End If
