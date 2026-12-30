@@ -730,6 +730,8 @@
     ' 30.12.2026: для Латинской Америки, Центральной Америки, Ближнего Востока и Азии
     ' (без Африки) запрос без Referer теперь получает 403 до этой заслонки — см.
     ' NoRefererForbiddenCountries ниже. С Referer — по-прежнему заслонка.
+    ' Африка и Южная Америка теперь получают 403 ВСЕГДА ещё раньше — см.
+    ' AlwaysForbiddenRegionCountries и проверку в начале блока стран.
     Const ChallengedLatinAfricaAsiaCountries As String = _
         BlockedCountriesAsia & "," & BlockedCountriesSouthEastAsia & "," & BlockedCountriesMiddleEast & "," & _
         BlockedCountriesAfrica & "," & BlockedCountriesSouthAmerica & "," & BlockedCountriesCentralAmerica & "," & _
@@ -758,6 +760,20 @@
 
     Shared ReadOnly NoRefererForbiddenCountrySet As HashSet(Of String) =
         BuildCountrySet(NoRefererForbiddenCountries)
+    ' ---- Африка и Южная Америка: 403 ВСЕГДА ----
+    '
+    ' Решение владельца 30.12.2026: все страны Африки и Южной Америки получают 403
+    ' независимо от Referer, Accept-Language и cookie. Это не заслонка с капчей:
+    ' проверка стоит отдельно от ChallengedLatinAfricaAsiaCountries и до всех языковых
+    ' заслонок (см. Application_BeginRequest, начало блока проверок стран).
+    '
+    ' Роботы (IsCrawlerBypassAgent / IsRateLimitBypassAgent / подтверждённый по DNS
+    ' IsVerifiedCrawler) и владелец проходят, как и в остальных страновых правилах.
+    Const AlwaysForbiddenRegionCountries As String = _
+        BlockedCountriesAfrica & "," & BlockedCountriesSouthAmerica
+
+    Shared ReadOnly AlwaysForbiddenRegionCountrySet As HashSet(Of String) =
+        BuildCountrySet(AlwaysForbiddenRegionCountries)
 
     ' Какие пути закрыты для этих стран. Сравнение ТОЧНОЕ, не по началу: иначе "/" закрыл
     ' бы весь сайт.
@@ -1542,6 +1558,7 @@
             ' не отличить (у заслонки тот же код 200).
             Response.Write("Страна под заслонкой (ChallengedCountries): " & IsChallengedCountry(dbgCountry).ToString() & vbCrLf)
             Response.Write("Страна с 403 без Referer (NoRefererForbiddenCountries): " & IsNoRefererForbiddenCountry(dbgCountry).ToString() & vbCrLf)
+            Response.Write("Страна с 403 всегда (Африка/Южная Америка): " & IsAlwaysForbiddenRegionCountry(dbgCountry).ToString() & vbCrLf)
             ' Адрес под заслонкой (ChallengedIpPrefixes) — так же показываем на этой странице:
             ' правило по одиночному адресу не видно ни в одном списке стран, и проверять его
             ' иначе приходилось бы запросами с чужого адреса.
@@ -1715,6 +1732,28 @@
                 Exit Sub
             End If
 
+            ' ---- Африка и Южная Америка: 403 ВСЕГДА ----
+            '
+            ' Правило владельца 30.12.2026. Стоит до языковых заслонок, чтобы никакой
+            ' язык браузера и никакой Referer не превращали отказ в капчу с кодом 200.
+            ' Не зависит от метода и расширения (кроме статики, которая отсечена выше).
+            ' Роботы и владелец проходят, как и в остальных страновых правилах.
+            If Not ownerBypass Then
+                Dim hardBlockedCountry As String = GetCountryCached(clientIp)
+                If IsAlwaysForbiddenRegionCountry(hardBlockedCountry) AndAlso _
+                   Not IsCrawlerBypassAgent() AndAlso _
+                   Not IsRateLimitBypassAgent() AndAlso _
+                   Not IsVerifiedCrawler(clientIp) Then
+                    Response.Clear()
+                    Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "region-always-closed")
+                    Response.ContentType = "text/plain; charset=utf-8"
+                    Response.TrySkipIisCustomErrors = True
+                    Response.Write("Access denied.")
+                    HttpContext.Current.ApplicationInstance.CompleteRequest()
+                    Exit Sub
+                End If
+            End If
             ' ---- Латинская Америка, Центральная Америка, Ближний Восток, Азия без Referer: 403 ----
             '
             ' Правило владельца 30.12.2026. Стоит ДО языковых заслонок и заслонки
@@ -3537,6 +3576,17 @@
         End If
 
         Return NoRefererForbiddenCountrySet.Contains(country.Trim())
+    End Function
+    ''' <summary>
+    ''' Страны Африки и Южной Америки, закрытые кодом 403 всегда (см.
+    ''' AlwaysForbiddenRegionCountries). Не зависят ни от Referer, ни от языка.
+    ''' </summary>
+    Shared Function IsAlwaysForbiddenRegionCountry(country As String) As Boolean
+        If String.IsNullOrEmpty(country) Then
+            Return False
+        End If
+
+        Return AlwaysForbiddenRegionCountrySet.Contains(country.Trim())
     End Function
 
     ''' Закрыта ли эта страна на главной — см. HomeBlockedCountries. Пустое значение не
