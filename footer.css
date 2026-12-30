@@ -7311,10 +7311,17 @@ html[data-theme='dark'] #landingLayout .street-matched-title { color: #e6eaef; }
     white-space: normal;
     line-height: 1.35;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     overflow: hidden;
-    color: #6b7280;
+    color: #1d4ed8;
+    background: #e8efff;
+    font-weight: 700;
     font-size: .75rem;
+    padding: .125rem .5rem;
+    border-radius: .375rem;
+    width: -moz-fit-content;
+    width: fit-content;
+    max-width: 100%;
     margin-top: .375rem;
 }
-html[data-theme='dark'] #landingLayout .street-matched .hotel-card .hotel-city { color: #b9c6d4; }
+html[data-theme='dark'] #landingLayout .street-matched .hotel-card .hotel-city { color: #bfdbfe; background: #1e3a5f; }
