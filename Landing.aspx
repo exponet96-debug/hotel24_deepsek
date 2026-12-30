@@ -479,16 +479,6 @@
                                     <div class="hotel-main">
                                         <div class="hotel-name-row">
                                             <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
-                                                                            <div class="hotel-distance-row">
-                                            <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
-                                            <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
-                                                <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
-                                            </asp:panel>
-
-                                            <span class="badge-way" style="display:none">
-                                                <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
-                                            </span>
-                                        </div>
                                                                         </div>
                                         <%-- Порядок строк карточки: название (справа от него — расстояние/время)
                                              → тип и звёзды → город → цена (в .hotel-stats ниже).
