@@ -7254,3 +7254,23 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-row .center-d
 
 /* Геообъект («рядом с …») в первом абзаце сниппета — жирным. */
 #landingLayout .landing-seo-text strong { font-weight: 700; }
+
+/* Оценка словами (Превосходно/Потрясающе/…/Приемлемо) в карточке — жирная и
+   разного цвета по ступени, как звёзды/оценка (решение владельца 30.12.2026).
+   Класс rating-word--* ставит RatingCaptionClass в Landing.aspx.vb. */
+#landingLayout .hotel-card .hotel-rating-caption { font-weight: 700; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--best { color: #15803d; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--great { color: #0f766e; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--excellent { color: #1d4ed8; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--verygood { color: #0369a1; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--good { color: #b45309; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--fair { color: #c2410c; }
+#landingLayout .hotel-card .hotel-rating-caption.rating-word--ok { color: #64748b; }
+
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--best { color: #86efac; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--great { color: #5eead4; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--excellent { color: #93c5fd; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--verygood { color: #7dd3fc; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--good { color: #fcd34d; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--fair { color: #fdba74; }
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--ok { color: #cbd5e1; }

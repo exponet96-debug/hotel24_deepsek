@@ -5532,6 +5532,26 @@ Public Class Landing
         Return word & " · " & reviews
     End Function
 
+    ''' <summary>
+    ''' CSS-класс тона подписи к оценке (Превосходно/Приемлемо и т.д.) — цвет по
+    ''' ступени как у звёзд в карточке. Границы те же, что у RatingWord. Нужен, чтобы
+    ''' выделить словесную оценку в карточке (решение владельца 30.12.2026).
+    ''' </summary>
+    Protected Function RatingCaptionClass(value As Object) As String
+        Dim rating As Double
+        If value IsNot Nothing AndAlso Not Convert.IsDBNull(value) AndAlso
+           Double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture),
+                           NumberStyles.Float, CultureInfo.InvariantCulture, rating) Then
+            If rating >= 4.8 Then Return "rating-word--best"
+            If rating >= 4.5 Then Return "rating-word--great"
+            If rating >= 4.0 Then Return "rating-word--excellent"
+            If rating >= 3.5 Then Return "rating-word--verygood"
+            If rating >= 3.0 Then Return "rating-word--good"
+            If rating >= 2.0 Then Return "rating-word--fair"
+        End If
+
+        Return "rating-word--ok"
+    End Function
     ''' <summary>Слово к оценке по пятибалльной шкале — как в образце владельца.</summary>
     Private Function RatingWord(rating As Double) As String
         If rating >= 4.8 Then Return "Превосходно"

@@ -565,6 +565,7 @@
                                     </div>
                                     <div class="hotel-rating-row">
                                         <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                        <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Nothing)) %></span>
                                     </div>
                                     <asp:panel id="pnlYaAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
                                         📍 <%# H(FormatAddress(Eval("Address"))) %>
@@ -669,7 +670,7 @@
                                     </div>
                                     <div class="hotel-rating-row">
                                         <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
-                                        <span class="hotel-rating-caption"><%# H(RatingCaption(Eval("Rating"), Eval("TotalReviewCount"))) %></span>
+                                        <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Eval("TotalReviewCount"))) %></span>
                                     </div>
                                     <%-- Адрес отеля, а не только город (решение владельца 22.12.2026):
                                          полная строка «улица, дом» — как в карточке живого поиска
