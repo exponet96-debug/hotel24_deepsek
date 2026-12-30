@@ -60,14 +60,6 @@
 
     <link rel="stylesheet" href="/flaticon/flaticon.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="/flaticon/flaticon.css" /></noscript>
-    <%-- Кнопка «На карте» в карточках отелей убрана по решению владельца (08.12.2026).
-         Её вставляет скрипт карты в строку с расстоянием (enhanceCard в
-         map-fullscreen-yandex.js: .map-pin-row > .map-pin-btn), поэтому гасим её здесь,
-         а не в самом скрипте: кнопка «Показать на карте» над выдачей — отдельная
-         (.show-map-btn) и остаётся на месте. --%>
-    <style>
-        .hotel-card .map-pin-row .map-pin-btn { display: none; }
-    </style>
 </head>
 <body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %>">
     <header class="site-header">
@@ -94,12 +86,7 @@
                  крышей дома внутри — чтобы человек узнавал одно и то же место. --%>
             <%-- Просто /chat, без готового вопроса: человек пишет сам, см. ChatHref. --%>
             <a href="<%= H(ChatHref()) %>" class="site-header-ai" aria-label="ИИ-помощник по подбору жилья">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 20.5l1.6-4.3a8 8 0 0 1-1.1-4.1A8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
-                    <path d="M8.4 12.2 12 9.3l3.6 2.9" />
-                    <path d="M9.6 11.8v3.1h4.8v-3.1" />
-                </svg>
+                <svg aria-hidden="true" focusable="false"><use href="#ai-assistant-icon"></use></svg>
                 <span class="site-header-ai-text">ИИ-помощник</span>
             </a>
 
@@ -957,10 +944,6 @@
 
     </div>
 
-    <%-- Временная диагностика скорости: сколько заняла процедура поиска и сколько — вся
-         страница на сервере (см. SqlElapsedMs/PageElapsedMs в Landing.aspx.vb). Холодный
-         замер, без кэша приложения: добавьте к адресу nocache=1. Убрать после диагностики. --%>
-    <!-- кэш: <%= If(HotelsDb.IsCacheBypassed(), "ОБОЙДЁН, холодный замер", "используется, прогретый замер") %>; <%= SqlSourceName() %>: <%= SqlElapsedMs %> ms; цены: <%= If(OstrovokLivePricesApplied, "Островок — живых " & OstrovokLivePricesCount & " из " & OstrovokLivePageCount & ", " & OstrovokLiveMs & " ms" & If(OstrovokLiveFromCache, " (из кэша)", ""), If(OstrovokLiveWarmQueued, "из фида, живые обновляются в фоне", "из фида")) %><%= If(UsesOstrovokFeed(), "; валюта страницы: " & H(SelectedOstrovokCurrency()), "") %><%= If(UsesOstrovokFeed() AndAlso Not String.IsNullOrEmpty(FeedCurrencyFilter()), "; отбор по валюте фида: " & H(FeedCurrencyFilter()) & If(FeedCurrencyFilterDropped, " (снят, с ним выдача пуста)", ""), "") %><%= If(OstrovokLiveHidsCount > 0, "; выдача ограничена живыми ценами: " & OstrovokLiveHidsCount & " гостиниц", "") %><%= If(UsesOstrovokFeed(), "; фильтр цены: " & If(OstrovokLivePriceFilterApplied, "по живым ценам", "по фидовым"), "") %>; страница целиком: <%= PageElapsedMs %> ms -->
 
     <div id="mapTempData" data-temp="<%= H(MapTempJson()) %>" style="display: none" aria-hidden="true"></div>
 
@@ -1173,12 +1156,7 @@
         <span class="chat-fab-circle">
             <%-- Значок свой, а не чужой талисман: это облачко разговора с крышей дома
                  внутри — ровно то, чем занят помощник. --%>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 20.5l1.6-4.3a8 8 0 0 1-1.1-4.1A8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
-                <path d="M8.4 12.2 12 9.3l3.6 2.9" />
-                <path d="M9.6 11.8v3.1h4.8v-3.1" />
-            </svg>
+            <svg aria-hidden="true" focusable="false"><use href="#ai-assistant-icon"></use></svg>
             <span class="chat-fab-label">ИИ</span>
         </span>
     </a>

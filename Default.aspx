@@ -119,10 +119,6 @@
         function closeFiltersModal() { }
 </script>
 
-    <%-- Временная диагностика скорости: сколько занял каждый шаг и сколько — вся
-         страница на сервере (см. замеры в Default.aspx.vb). Холодный замер, без кэша
-         приложения: добавьте к адресу ?nocache=1. Убрать после диагностики. --%>
-    <!-- кэш: <%= If(HotelsDb.IsCacheBypassed(), "ОБОЙДЁН, холодный замер", "используется, прогретый замер") %>; статистика: <%= StatsMs %> ms; страница целиком: <%= PageElapsedMs %> ms -->
 
     <uc:Footer runat="server" id="SiteFooterControl" />
     <script src="/wishlist.js?v=<%= HotelsFormat.AssetVersion("~/wishlist.js") %>"></script>

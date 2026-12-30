@@ -1,6 +1,16 @@
 <%@ Control Language="VB" AutoEventWireup="true" CodeFile="Footer.ascx.vb" Inherits="SiteFooter" %>
 <%@ Import Namespace="HotelsApp" %>
 
+<%-- Общий значок ИИ-помощника: одна <symbol>, её переиспользуют шапка, плавающая
+     кнопка и мобильная панель через <use href="#ai-assistant-icon">. --%>
+<svg xmlns="http://www.w3.org/2000/svg" class="ai-icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="ai-assistant-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 20.5l1.6-4.3a8 8 0 0 1-1.1-4.1A8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
+        <path d="M8.4 12.2 12 9.3l3.6 2.9" />
+        <path d="M9.6 11.8v3.1h4.8v-3.1" />
+    </symbol>
+</svg>
+
 <div class="mobile-nav-bar" id="mobileNavBar">
     <a href="/" class="mobile-nav-logo">
         <img src="https://www.hotel24.ru/logo-mid.png" alt="Hotel24" />
@@ -20,12 +30,7 @@
              site.css), и эта панель — единственное место, откуда к нему можно попасть
              с любой страницы. Только значок: рядом сердечко и бургер, подпись не влезет. --%>
         <a href="/chat" class="site-header-ai" aria-label="ИИ-помощник по подбору жилья">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3 9 9 0 0 1-3.8-.8L3 20.5l1.6-4.3a8 8 0 0 1-1.1-4.1A8.4 8.4 0 0 1 12 3.2a8.4 8.4 0 0 1 9 8.3z" />
-                <path d="M8.4 12.2 12 9.3l3.6 2.9" />
-                <path d="M9.6 11.8v3.1h4.8v-3.1" />
-            </svg>
+            <svg aria-hidden="true" focusable="false"><use href="#ai-assistant-icon"></use></svg>
         </a>
 
         <a href="/wishlist" class="site-header-wishlist" aria-label="Избранное">

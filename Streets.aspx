@@ -1,4 +1,4 @@
-﻿<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Streets.aspx.vb" Inherits="StreetsCatalog" %>
+<%@ Page Title="" Language="VB" AutoEventWireup="true" EnableViewState="false" EnableEventValidation="false" CodeFile="Streets.aspx.vb" Inherits="StreetsCatalog" %>
 <%@ Import Namespace="HotelsApp" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
@@ -367,10 +367,6 @@
         <%= RenderBreadcrumbs() %>
     </div>
 
-    <%-- Временная диагностика скорости: сколько заняло каждое обращение к базе и сколько —
-         вся страница на сервере (см. замеры в Streets.aspx.vb). Холодный замер, без кэша
-         приложения: добавьте к адресу nocache=1. Убрать после диагностики. --%>
-    <!-- кэш: <%= If(HotelsDb.IsCacheBypassed(), "ОБОЙДЁН, холодный замер", "используется, прогретый замер") %>; город: <%= CityMs %> ms; буквы: <%= LettersMs %> ms; районы: <%= DistrictsMs %> ms (<%= If(HotelsDb.UsesStreetDistrictColumn(ResolvedCityId), "колонка district_name", "разбор json_response") %>); список улиц: <%= ListMs %> ms; страница целиком: <%= PageElapsedMs %> ms -->
 
     <uc:Footer runat="server" id="SiteFooterControl" />
     <% If ResolvedCityId > 0 Then %>
