@@ -1430,6 +1430,14 @@
         ' Для geoip-debug оставляем старую ветку ниже — она печатает диагностику.
         Dim allowlistPath As String = Request.Path.ToLowerInvariant()
         If Not IsAllowlistedRequest(allowlistPath) Then
+            ' Мягкий вход для стран вне allowlist и ошибок GeoIP: вместо глухого 403
+            ' показываем уже существующую капчу. После неё cookie даёт доступ на 2 часа.
+            ' Только GET HTML-страницы; API/обработчики/статика по-прежнему получают 403.
+            If IsHtmlPageGetPath(allowlistPath) Then
+                RespondChallenge(GetClientIp(), True, True)
+                If Response.SubStatusCode = 9 Then Exit Sub
+            End If
+
             Response.Clear()
             Response.StatusCode = 403
             Response.AddHeader("X-H24-Deny", "not-allowlisted")
@@ -3828,6 +3836,16 @@
             Return True
         End If
 
+        ' Обработчик проверки капчи должен быть доступен и с адреса вне allowlist:
+        ' иначе страница с капчей не сможет получить ответ после её решения.
+        If path = "/captchacheck.ashx" AndAlso String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) Then
+            Return True
+        End If
+
+        ' Подписанная отметка о пройденной капче — самостоятельный вход для страны
+        ' вне allowlist (мягкая капча), действует 2 часа и привязана к IP.
+        If BrowserChallenge.HasValidCookie(Request, GetClientIp()) Then Return True
+
         ' Владелец и его админ-IP из OwnerAccess. challenge=1 оставлен для ручной проверки
         ' правил с самой машины (так же, как старое правило ownerBypass).
         If OwnerAccess.IsOwnerRequest(Request) AndAlso Request.QueryString("challenge") <> "1" Then
@@ -3850,7 +3868,13 @@
 
         ' Решение владельца 30.12.2026: приход из Google/Яндекса с русским языком
         ' пускаем независимо от страны IP (обычные пользователи из-за рубежа).
-        If IsSearchRefererFallbackPath(path) AndAlso LanguageHeaderHasRussian() AndAlso RefererIsAllowedSearchSource() Then Return True
+        If IsHtmlPageGetPath(path) AndAlso LanguageHeaderHasRussian() AndAlso RefererIsAllowedSearchSource() Then
+            ' Скрейпер с поддельным Referer не должен выкачивать сайт без ограничения:
+            ' 30 HTML-страниц в минуту на адрес соединения (тот же requestIp, без XFF).
+            ' Превысившим лимит не отказываем сразу — пусть решает следующий
+            ' allowlisted путь (например, подтверждённый официальный бот).
+            If Not IsOverRate("searchreferer", requestIp, 60, 30) Then Return True
+        End If
 
         Return IsAllowlistedBotRequest(requestIp)
     End Function
@@ -3930,7 +3954,7 @@
         "google.com.uy,google.co.uz,google.com.vc,google.co.ve,google.co.vi,google.com.vn" & _
         "google.vu,google.ws,google.rs,google.co.za,google.co.zm,google.co.zw" & _
         "google.cat,yandex.ru,yandex.com,yandex.by,yandex.kz,yandex.uz" & _
-        "yandex.com.tr,yandex.com.ru,yandex.com.ge,yandex.eu,yandex.net,ya.ru"
+        "yandex.az,yandex.by,yandex.co.il,yandex.com,yandex.com.am,yandex.com.ge,yandex.com.ru,yandex.com.tr,yandex.ee,yandex.eu,yandex.fr,yandex.kz,yandex.lt,yandex.lv,yandex.md,yandex.net,yandex.ru,yandex.tj,yandex.tm,yandex.uz,ya.ru"
 
     ''' <summary>
     ''' Пришёл ли запрос с сайта Google или Яндекса. Проверяется РАЗОБРАННЫЙ узел
@@ -3945,7 +3969,7 @@
     ''' Можно ли применить запасной вход «ru + поисковый Referer» к этому пути.
     ''' Только GET и только HTML-страница: обработчики, статика и API не открываются.
     ''' </summary>
-    Private Function IsSearchRefererFallbackPath(path As String) As Boolean
+    Private Function IsHtmlPageGetPath(path As String) As Boolean
         If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return False
         If HasRefererTrapSkipExtension(path) Then Return False
         Dim slashAt As Integer = path.LastIndexOf("/"c)
@@ -3965,6 +3989,11 @@
 
     ''' Настоящий ли это поисковый робот. Дорогая проверка (до двух обращений к DNS),
     ''' поэтому вызывать её нужно последней, когда дешёвые условия уже сошлись.
+    Private Class ForwardDnsLookupState
+        Public ClientIp As String
+        Public HostName As String
+    End Class
+
     Function IsVerifiedCrawler(clientIp As String) As Boolean
         If String.IsNullOrEmpty(clientIp) Then
             Return False
@@ -3977,57 +4006,90 @@
             Return CStr(cached) = "1"
         End If
 
+        ' Холодный PTR-промах: обратный DNS только запускается в фоне, запрос не ждёт.
         Dim hostName As String = GetHostNameCached(clientIp)
 
-        ' Пусто — обратный DNS ещё не ответил (он идёт в фоне, см. GetHostNameCached).
-        ' Ответ не кэшируем: к следующему запросу имя, скорее всего, уже будет.
         If String.IsNullOrEmpty(hostName) Then
             Return False
         End If
 
-        Dim verified As Boolean = False
-        Dim settled As Boolean = True
-
-        If HasCrawlerHostSuffix(hostName) Then
-            verified = ForwardDnsMatches(hostName, clientIp, settled)
-        End If
-
-        ' Прямой DNS не ответил вовремя — отрицательный вердикт не запоминаем вовсе.
-        ' Иначе одна задержка в 300 мс закрывала бы настоящего робота на час
-        ' (CrawlerVerifyFailMinutes): имя узла у него правильное (.yandex.net,
-        ' .googlebot.com), а сверить его не успели. Следующий запрос попробует снова.
-        '
-        ' И отдельно помечаем, что проверка НЕ ЗАВЕРШИЛАСЬ, а не провалилась. Без этой
-        ' метки оставался бы второй путь к той же беде: имя узла по обратному DNS уже в
-        ' кэше (то есть IsCrawlerLookupPending отвечает «ждать нечего»), а подтвердить
-        ' его прямым запросом не успели — и заслонка каталога доставалась бы настоящему
-        ' роботу, хотя вердикта о нём ещё нет.
-        If Not verified AndAlso Not settled Then
+        If Not HasCrawlerHostSuffix(hostName) Then
             Try
-                HttpRuntime.Cache.Insert(CrawlerPendingCacheKey(clientIp), "1", Nothing, _
-                    DateTime.Now.AddMinutes(HostNameUnsettledMinutes), Cache.NoSlidingExpiration)
+                HttpRuntime.Cache.Insert(cacheKey, "0", Nothing, _
+                    DateTime.Now.AddMinutes(CrawlerVerifyFailMinutes), Cache.NoSlidingExpiration)
             Catch ex As Exception
-                System.Diagnostics.Trace.WriteLine("Crawler pending cache error: " & ex.Message)
+                System.Diagnostics.Trace.WriteLine("Crawler verify cache error: " & ex.Message)
             End Try
-
             Return False
         End If
 
-        Dim minutes As Integer = CrawlerVerifyFailMinutes
-
-        If verified Then
-            minutes = CrawlerVerifyCacheMinutes
+        ' Прямой DNS тоже не ждём на потоке запроса: ставим pending-метку, запускаем
+        ' BeginGetHostAddresses и сразу отвечаем «пока не подтверждён». Результат
+        ' положит в fcrdns|ip обработчик ForwardDnsLookupCompleted; робот повторит запрос.
+        Dim pendingKey As String = CrawlerPendingCacheKey(clientIp)
+        If HttpRuntime.Cache(pendingKey) IsNot Nothing Then
+            Return False
         End If
 
         Try
-            HttpRuntime.Cache.Insert(cacheKey, If(verified, "1", "0"), Nothing, _
-                DateTime.Now.AddMinutes(minutes), Cache.NoSlidingExpiration)
+            Dim existing As Object = HttpRuntime.Cache.Add(pendingKey, "1", Nothing, _
+                DateTime.Now.AddMinutes(HostNameUnsettledMinutes), Cache.NoSlidingExpiration, _
+                CacheItemPriority.Normal, Nothing)
+            If existing IsNot Nothing Then
+                Return False
+            End If
+
+            Dns.BeginGetHostAddresses(hostName, AddressOf ForwardDnsLookupCompleted, _
+                New ForwardDnsLookupState With {.ClientIp = clientIp, .HostName = hostName})
         Catch ex As Exception
-            System.Diagnostics.Trace.WriteLine("Crawler verify cache error: " & ex.Message)
+            HttpRuntime.Cache.Remove(pendingKey)
+            System.Diagnostics.Trace.WriteLine("Forward DNS start error: " & ex.Message)
         End Try
 
-        Return verified
+        Return False
     End Function
+
+    ''' Ответ прямой DNS-проверки. Выполняется на потоке пула: Request/Response
+    ''' здесь недоступны, только HttpRuntime.Cache. Исключение не должно уронить процесс.
+    Shared Sub ForwardDnsLookupCompleted(ByVal lookup As IAsyncResult)
+        Dim state As ForwardDnsLookupState = TryCast(lookup.AsyncState, ForwardDnsLookupState)
+        If state Is Nothing Then Return
+
+        Dim pendingKey As String = CrawlerPendingCacheKey(state.ClientIp)
+
+        Try
+            Dim addresses As IPAddress() = Dns.EndGetHostAddresses(lookup)
+            Dim verified As Boolean = False
+
+            If addresses IsNot Nothing Then
+                For Each address As IPAddress In addresses
+                    If String.Equals(address.ToString(), state.ClientIp, StringComparison.OrdinalIgnoreCase) Then
+                        verified = True
+                        Exit For
+                    End If
+                Next
+            End If
+
+            HttpRuntime.Cache.Insert("fcrdns|" & state.ClientIp, If(verified, "1", "0"), Nothing, _
+                DateTime.Now.AddMinutes(If(verified, CrawlerVerifyCacheMinutes, CrawlerVerifyFailMinutes)), _
+                Cache.NoSlidingExpiration)
+        Catch ex As Exception
+            ' DNS не ответил — отрицательный вердикт не кэшируем, следующий запрос попробует снова.
+            ' HostNotFound — окончательный ответ DNS, его запоминаем на CrawlerVerifyFailMinutes.
+            If IsSettledDnsFailure(ex) Then
+                Try
+                    HttpRuntime.Cache.Insert("fcrdns|" & state.ClientIp, "0", Nothing, _
+                        DateTime.Now.AddMinutes(CrawlerVerifyFailMinutes), Cache.NoSlidingExpiration)
+                Catch innerEx As Exception
+                    System.Diagnostics.Trace.WriteLine("Crawler verify cache error: " & innerEx.Message)
+                End Try
+            Else
+                System.Diagnostics.Trace.WriteLine("Forward DNS error: " & ex.Message)
+            End If
+        Finally
+            HttpRuntime.Cache.Remove(pendingKey)
+        End Try
+    End Sub
 
     ''' Оканчивается ли имя узла на один из суффиксов настоящих роботов. Сравнение
     ''' именно по окончанию и вместе с точкой: иначе "notgooglebot.com" прошло бы.
@@ -4265,32 +4327,10 @@
             Return SettledHostName(CStr(cached))
         End If
 
-        Dim lookup As IAsyncResult = BeginHostNameLookup(clientIp)
-
-        If lookup Is Nothing Then
-            ' Не начали: адрес пуст, запрос по нему уже в работе или вызов не удался.
-            ' Ждать нечего — см. BeginHostNameLookup.
-            Return String.Empty
-        End If
-
-        ' Ждём, но не дольше HostNameLookupTimeoutMs: имя нужно прямо сейчас, а поток
-        ' ASP.NET держать нельзя. Не дождались — ответ ляжет в кэш позже, к следующему
-        ' запросу с этого адреса.
-        Try
-            lookup.AsyncWaitHandle.WaitOne(HostNameLookupTimeoutMs)
-        Catch ex As Exception
-            System.Diagnostics.Trace.WriteLine("Reverse DNS wait error: " & ex.Message)
-            Return String.Empty
-        End Try
-
-        ' Успели — ответ уже положил в кэш обработчик ниже. Не успели — отдаём пустую
-        ' строку, а в кэш ответ ляжет позже, к следующему запросу с этого адреса.
-        Dim ready As Object = HttpRuntime.Cache(cacheKey)
-
-        If ready IsNot Nothing Then
-            Return SettledHostName(CStr(ready))
-        End If
-
+        ' Холодный промах: запускаем обратный DNS в фоне и СРАЗУ отвечаем «пока не знаем».
+        ' Не ждём HostNameLookupTimeoutMs на потоке запроса: при всплеске новых IP это
+        ' превращало каждый запрос в затор. Робот повторит запрос, когда PTR уже в кэше.
+        BeginHostNameLookup(clientIp)
         Return String.Empty
     End Function
 
@@ -6503,26 +6543,63 @@
         Return ip
     End Function
 
-    Function GetCountryCached(clientIp As String) As String
-        Dim cacheKey As String = "geoip_" & clientIp
-        Dim cached As Object = HttpRuntime.Cache(cacheKey)
+    ''' <summary>
+    ''' GeoIP-кэш ограничен сверху по числу адресов. Раньше он жил в HttpRuntime.Cache
+    ''' без лимита: поток случайных IP вытеснял из общего кэша всё подряд. Статические
+    ''' CIDR-массивы от этого не страдали (они Shared-поля процесса, не Cache), но сам
+    ''' geo-кэш мог расти. Здесь отдельный ConcurrentDictionary с TTL 60 минут и потолком
+    ''' 100 000 записей; при переполнении сначала убираем истёкшие, затем ~5% произвольных.
+    ''' </summary>
+    Private Const GeoIpCacheMaxEntries As Integer = 100000
+    Private Structure GeoIpCacheEntry
+        Public Country As String
+        Public ExpiresUtc As DateTime
+    End Structure
+    Private Shared ReadOnly GeoIpCache As New System.Collections.Concurrent.ConcurrentDictionary(Of String, GeoIpCacheEntry)(StringComparer.Ordinal)
 
-        If cached IsNot Nothing Then
-            Return CStr(cached)
+    Function GetCountryCached(clientIp As String) As String
+        Dim key As String = If(clientIp, "").Trim()
+        Dim now As DateTime = DateTime.UtcNow
+        Dim entry As GeoIpCacheEntry
+
+        If GeoIpCache.TryGetValue(key, entry) AndAlso entry.ExpiresUtc > now Then
+            Return entry.Country
         End If
 
-        Dim country As String = GetCountryFromDb(clientIp)
+        Dim country As String = GetCountryFromDb(key)
+        GeoIpCache(key) = New GeoIpCacheEntry With {.Country = country, .ExpiresUtc = now.AddMinutes(CacheMinutes)}
 
-        HttpRuntime.Cache.Insert( _
-            cacheKey, _
-            country, _
-            Nothing, _
-            DateTime.Now.AddMinutes(CacheMinutes), _
-            Cache.NoSlidingExpiration _
-        )
+        If GeoIpCache.Count > GeoIpCacheMaxEntries Then
+            TrimGeoIpCache(now)
+        End If
 
         Return country
     End Function
+
+    Private Shared Sub TrimGeoIpCache(nowUtc As DateTime)
+        Try
+            For Each pair As KeyValuePair(Of String, GeoIpCacheEntry) In GeoIpCache
+                If pair.Value.ExpiresUtc <= nowUtc Then
+                    Dim removed As GeoIpCacheEntry
+                    GeoIpCache.TryRemove(pair.Key, removed)
+                End If
+            Next
+
+            Dim over As Integer = GeoIpCache.Count - GeoIpCacheMaxEntries
+            If over <= 0 Then Return
+
+            Dim removeCount As Integer = Math.Min(over + GeoIpCacheMaxEntries \ 20, GeoIpCache.Count)
+            Dim removedCount As Integer = 0
+
+            For Each key As String In GeoIpCache.Keys
+                If removedCount >= removeCount Then Exit For
+                Dim removed As GeoIpCacheEntry
+                If GeoIpCache.TryRemove(key, removed) Then removedCount += 1
+            Next
+        Catch ex As Exception
+            System.Diagnostics.Trace.WriteLine("GeoIP cache trim error: " & ex.Message)
+        End Try
+    End Sub
 
     ''' Страна по IP — dbo.get_ip_NEW в базе z217499 (HotelsDb.StreetDatabaseName),
     ''' подтверждено пользователем: возвращает двухбуквенный код (RU, DE, US и т.п.).
