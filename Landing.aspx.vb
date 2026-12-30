@@ -672,6 +672,14 @@ Public Class Landing
     ''' <summary>Лендинг конкретной точки (улица, метро, вокзал…), а не города — см. isSpecificPoint.</summary>
     Protected LandingIsPoint As Boolean = False
     Protected YandexResults As New List(Of YandexHotel)
+
+    ''' <summary>
+    ''' Гостиницы для блока «Гостиницы на этой улице»: на улично лендинге их адрес
+    ''' содержит название этой улицы. Заполняется по всей выдаче (не только текущей
+    ''' странице) — для статики и из полного YandexResults для живой выдачи; блок
+    ''' показывается над основным списком (см. Landing.aspx).
+    ''' </summary>
+    Protected StreetMatchedHotels As New List(Of YandexHotel)()
     Protected YandexErrorMessage As String = ""
     Protected CurrentPageNumber As Integer = 1
     Protected TotalPagesCount As Integer = 1
@@ -2031,6 +2039,10 @@ Public Class Landing
 
         ' Письмо — последним делом: к этому мигу показанный список уже собран, и в письмо
         ' уйдёт ровно он.
+        ' Блок «Гостиницы на этой улице» — общий Repeater для обеих веток выдачи.
+        rptStreetMatched.DataSource = StreetMatchedHotels
+        rptStreetMatched.DataBind()
+
         HandleMailRequest()
     End Sub
 
@@ -2416,6 +2428,16 @@ Public Class Landing
             Case Else
                 YandexResults = YandexResults.OrderBy(Function(h) h.DistanceKm).ToList()
         End Select
+
+        ' Блок «Гостиницы на этой улице»: фильтруем ПОЛНЫЙ YandexResults до нарезки
+        ' страницы, чтобы совпадения были видны на любой странице пагинации.
+        If ResolvedStreetId > 0 Then
+            StreetMatchedHotels = YandexResults.
+                Where(Function(h) IsHotelAddressOnLandingStreet(h.Address)).
+                ToList()
+        Else
+            StreetMatchedHotels = New List(Of YandexHotel)()
+        End If
 
         ' Пагинация — API отдаёт весь список одним ответом (без токена следующей страницы для
         ' этого набора параметров), поэтому листаем в памяти уже загруженный YandexResults, тем
@@ -3639,6 +3661,33 @@ Public Class Landing
         ' Всё, что ниже (минимальная цена для текста страницы, разметка), считается уже по ним.
         ApplyOstrovokLivePrices(pageItems, lat, lng)
 
+        ' Блок «Гостиницы на этой улице» — только на улично лендинге. В статике SQL
+        ' отдаёт лишь текущую страницу, поэтому для совпадений по адресу добираем всю
+        ' выдачу тем же поиском (до 1000 позиций; на обычных улицах их десятки).
+        ' В живой ветке список перезапишет BindYandexFilteredResults из полного YandexResults.
+        StreetMatchedHotels = New List(Of YandexHotel)()
+        If ResolvedStreetId > 0 AndAlso Not ShouldUseLiveYandexSearch() AndAlso totalCount > 0 Then
+            Dim candidates As List(Of BigDataHotel) = pageItems
+            If totalCount > pageItems.Count Then
+                Dim allCount As Integer = Math.Min(totalCount, 1000)
+                Dim allResult As LandingSearchResult = RunLandingSearch(
+                    lat, lng, radius, starsCsv, typesCsv, amenitiesCsv, priceMin, priceMax,
+                    sortBy, 1, allCount)
+                If allResult IsNot Nothing AndAlso allResult.PageItems IsNot Nothing AndAlso
+                   allResult.PageItems.Count > 0 Then
+                    candidates = allResult.PageItems
+                    If UsesOstrovokFeed() Then
+                        ApplyOstrovokLivePrices(candidates, lat, lng)
+                    End If
+                End If
+            End If
+
+            For Each candidate As BigDataHotel In candidates
+                If IsHotelAddressOnLandingStreet(candidate.Address) Then
+                    StreetMatchedHotels.Add(ToStreetMatchedHotel(candidate))
+                End If
+            Next
+        End If
         ' Пересчёта валют здесь нет и внешних курсов мы не спрашиваем: выдача отобрана по
         ' родной валюте страны (см. RunLandingSearch), и все цены на странице уже в ней.
 
@@ -3693,6 +3742,74 @@ Public Class Landing
     End Sub
 
 
+
+    ''' <summary>
+    ''' Совпадает ли улица в адресе гостиницы с улицей этого лендинга. Сравнение
+    ''' нормализованное: регистр, «ё/е» и пунктуация не важны. Адрес BigData:
+    ''' «Москва, Абельмановская улица, 9, стр. 1» → ищем «Абельмановская улица».
+    ''' </summary>
+    Private Function IsHotelAddressOnLandingStreet(addressValue As String) As Boolean
+        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetName) OrElse
+           String.IsNullOrEmpty(addressValue) Then
+            Return False
+        End If
+
+        Dim streetNorm As String = NormalizeStreetAddressText(ResolvedStreetName)
+        Dim addressNorm As String = NormalizeStreetAddressText(addressValue)
+        If streetNorm.Length = 0 OrElse addressNorm.Length = 0 Then
+            Return False
+        End If
+
+        Return (" " & addressNorm & " ").IndexOf(" " & streetNorm & " ", StringComparison.Ordinal) >= 0
+    End Function
+
+    ''' <summary>Нижний регистр, ё→е, вся пунктуация → один пробел (для сравнения улиц).</summary>
+    Private Shared Function NormalizeStreetAddressText(value As String) As String
+        If String.IsNullOrEmpty(value) Then
+            Return ""
+        End If
+
+        Dim lower As String = value.ToLowerInvariant().Replace("ё", "е")
+        Dim sb As New Text.StringBuilder()
+        Dim gap As Boolean = False
+        For Each ch As Char In lower
+            If Char.IsLetterOrDigit(ch) Then
+                If gap AndAlso sb.Length > 0 Then sb.Append(" "c)
+                gap = False
+                sb.Append(ch)
+            Else
+                gap = True
+            End If
+        Next
+        Return sb.ToString()
+    End Function
+
+    ''' <summary>
+    ''' Гостиница bigdata → тот же тип YandexHotel, чтобы блок «на этой улице»
+    ''' рисовать существующим шаблоном живой карточки без второй копии разметки.
+    ''' LocalMatch сохраняет ссылку на исходную запись — HotelMicrodata берёт из неё
+    ''' число отзывов. Поля номера тарифа пустые: в статике их нет.
+    ''' </summary>
+    Private Shared Function ToStreetMatchedHotel(h As BigDataHotel) As YandexHotel
+        Dim item As New YandexHotel()
+        item.HotelId = h.HotelId
+        item.Name = h.Name
+        item.Address = h.Address
+        item.CityName = h.City
+        item.Stars = h.Stars
+        item.Rating = h.Rating
+        item.Price = h.Price
+        item.Currency = h.Currency
+        item.ImageUrl = h.ImageUrl
+        If h.ImageUrls IsNot Nothing Then item.ImageUrls = h.ImageUrls
+        item.AccommType = h.TypeHotel
+        item.Latitude = h.Latitude
+        item.Longitude = h.Longitude
+        item.DistanceKm = h.DistanceKm
+        item.LandingUrl = h.HotelUrl
+        item.LocalMatch = h
+        Return item
+    End Function
     ' ---- Обёртки над общими функциями форматирования ----
 
     Protected Function H(value As Object) As String
@@ -4165,7 +4282,11 @@ Public Class Landing
     Private Function RunLandingSearch(lat As Double, lng As Double, radius As Double,
                                       starsCsv As String, typesCsv As String, amenitiesCsv As String,
                                       priceMin As Double?, priceMax As Double?,
-                                      sortBy As String, pageNumber As Integer) As LandingSearchResult
+                                      sortBy As String, pageNumber As Integer,
+                                      Optional pageSizeOverride As Integer = 0) As LandingSearchResult
+        ' Передаётся только для добора всей выдачи под блок «на этой улице»; обычно 0.
+        Dim effectivePageSize As Integer = If(pageSizeOverride > 0, pageSizeOverride, PageSize)
+
         If UsesOstrovokFeed() Then
             ' Выдача отбирается по РОДНОЙ валюте страны: в выгрузке остаются только те
             ' гостиницы, у которых цена указана в ней (Белоруссия — BYN, Казахстан — KZT и
@@ -4212,7 +4333,7 @@ Public Class Landing
 
             Dim filtered As LandingSearchResult = HotelsDb.SearchOstrovokLandingHotelsPage(
                 lat, lng, radius, ResolvedCountryId, starsCsv, typesCsv, amenitiesCsv,
-                sqlPriceMin, sqlPriceMax, sortBy, pageNumber, PageSize,
+                sqlPriceMin, sqlPriceMax, sortBy, pageNumber, effectivePageSize,
                 SelectedOstrovokCurrency(), currencyFilter, liveHids)
 
             ' С фильтром валюты не нашлось ничего — показываем выдачу без него. Это не
@@ -4231,14 +4352,14 @@ Public Class Landing
 
             Return HotelsDb.SearchOstrovokLandingHotelsPage(
                 lat, lng, radius, ResolvedCountryId, starsCsv, typesCsv, amenitiesCsv,
-                sqlPriceMin, sqlPriceMax, sortBy, pageNumber, PageSize,
+                sqlPriceMin, sqlPriceMax, sortBy, pageNumber, effectivePageSize,
                 SelectedOstrovokCurrency(), "", liveHids)
         End If
 
         Return HotelsDb.SearchLandingHotelsPage(
             lat, lng, radius, ResolvedCityId, starsCsv, typesCsv, amenitiesCsv,
             priceMin, priceMax, CType(Nothing, Double?), FreshPriceDaysForSearch(),
-            sortBy, pageNumber, PageSize, RequireFreshPriceStampForSearch(),
+            sortBy, pageNumber, effectivePageSize, RequireFreshPriceStampForSearch(),
             RandomSortSeed(sortBy))
     End Function
 

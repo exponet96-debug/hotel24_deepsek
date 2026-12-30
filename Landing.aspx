@@ -441,7 +441,114 @@
                 </div>
                 <% End If %>
 
+                <% If StreetMatchedHotels.Count > 0 AndAlso Not LandingLiveDeferred Then %>
+                <section class="street-matched" aria-labelledby="streetMatchedTitle">
+                    <h2 class="street-matched-title" id="streetMatchedTitle">Гостиницы на этой улице</h2>
+<asp:repeater id="rptStreetMatched" runat="server">
+                        <headertemplate>
+                            <div class="hotel-list street-matched-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="street-matched"
+                                 itemscope itemtype="https://schema.org/ItemList"></headertemplate>
+                        <itemtemplate>
+                            <div class="hotel-card street-matched-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
+                                 itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+                                <meta itemprop="position" content='<%# Container.ItemIndex + 1 %>' />
+                                <%-- Прозрачная ссылка на всю карточку. Настоящий <a> вместо
+                                     window.open из обработчика: тот режет блокировщик всплывающих
+                                     окон во встроенных браузерах, переход уходил в текущую вкладку
+                                     и после редиректа Яндекса в приложение "назад" приводил на
+                                     пустую страницу. См. Landing.aspx.vb.HotelCardLink. --%>
+                                <%# HotelCardLink(Eval("LandingUrl"), Eval("Name"), Eval("HotelId")) %>
+
+                                <span class="price_deal" style="display:none"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
+                                <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
+                                <span class="badge" style="display:none"><%# GetAccommTypeLabel(Eval("AccommType").ToString()) %></span>
+                                <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
+                                <%# RenderImageGallery(Eval("ImageUrls"), Eval("Name"), Container.ItemIndex = 0, Eval("HotelId")) %>
+
+                                <button type="button" class="wishlist-heart" aria-label="В избранное" aria-pressed="false">
+                                    ♥
+                                </button>
+
+                                <%-- Тело карточки — сама гостиница в разметке: ItemList → ListItem →
+                                     item=Hotel, тот же приём, что на страницах объектов
+                                     (csstest4.aspx). Свойства, которых нет в видимом тексте
+                                     (фото, адрес, координаты, цена, звёзды, оценка), добавляет
+                                     HotelMicrodata. --%>
+                                <div class="hotel-card-body" itemprop="item" itemscope itemtype="https://schema.org/Hotel">
+                                    <%# HotelMicrodata(Container.DataItem) %>
+                                    <div class="hotel-main">
+                                        <div class="hotel-name-row">
+                                            <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                                                            <div class="hotel-distance-row">
+                                            <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
+                                            <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
+                                                <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
+                                            </asp:panel>
+
+                                            <span class="badge-way" style="display:none">
+                                                <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
+                                            </span>
+                                        </div>
+                                                                        </div>
+                                        <%-- Порядок строк карточки: название (справа от него — расстояние/время)
+                                             → тип и звёзды → город → цена (в .hotel-stats ниже).
+                                             Тип сразу под названием: это то, что человек читает
+                                             вторым, решая, его это вариант или нет. --%>
+                                        <div class="hotel-type-row">
+                                            <asp:panel id="pnlYaType" runat="server" cssclass='<%# "hotel-type " & HotelsFormat.AccommTypeCssClass(Eval("AccommType")) %>' visible='<%# not String.IsNullOrEmpty(Eval("AccommType").ToString()) %>'>
+                                                <%# GetAccommTypeLabel(Eval("AccommType").ToString()) %>
+                                            </asp:panel>
+                                            <asp:panel id="pnlYaStars" runat="server" cssclass="stars">
+                                                <%# StarsCell(Eval("Stars")) %>
+                                            </asp:panel>
+                                        </div>
+                                        <div class="hotel-rating-row">
+                                            <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                            <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Nothing)) %></span>
+                                        </div>
+                                        <asp:panel id="pnlYaAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
+                                            📍 <%# H(FormatAddress(Eval("Address"))) %>
+                                        </asp:panel>
+                                        <%-- Расстояние и кнопка "На карте" — одной строкой: обе про то,
+                                             где отель находится. Кнопку в эту строку вставляет скрипт
+                                             карты (enhanceCard в map-fullscreen-*.js), .badge-way —
+                                             скрытый носитель координат для него. Пустое расстояние
+                                             (у отеля нет координат) прячется через :empty.
+
+                                             Классы у расстояния те же, что на странице поиска
+                                             (hotel-distance-line + center-distance, см.
+                                             Search_yandex.aspx): жёлтая плашка одна и та же, чтобы
+                                             карточки на обеих страницах выглядели одинаково. Двух
+                                             плашек сразу не бывает: до улицы расстояние показывается
+                                             только на её лендинге, а там расстояние до центра не
+                                             выводится вовсе (см. TryGetReferencePoint). --%>
+                                        <asp:panel id="pnlYaOffer" runat="server" cssclass="hotel-offer-info" visible='<%# not String.IsNullOrEmpty(FormatOfferInfo(Eval("RoomTypeName"), Eval("MealTypeName"), Eval("RoomCount"))) %>'>
+                                            <%# FormatOfferInfo(Eval("RoomTypeName"), Eval("MealTypeName"), Eval("RoomCount")) %>
+                                        </asp:panel>
+                                    </div>
+                                    <div class="hotel-stats">
+                                        <asp:panel id="pnlYaPrice" runat="server" cssclass="hotel-stat" visible='<%# Eval("Price") IsNot Nothing %>'>
+                                            <span class="stat-label">Цена</span>
+                                            <span class="price"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
+                                        </asp:panel>
+                                        <%-- Справа от цены, в той же строке: на что эта цена — ночи и
+                                             взрослые (те же числа, что уходят в поиск, см.
+                                             StayNights/StayAdults). --%>
+                                        <span class="stay-terms"><%# H(StayTermsLine()) %></span>
+                                        <%-- Кнопка ведёт туда же, куда и карточка; на телефоне
+                                             её скрывает footer.css. Разметка и адрес —
+                                             HotelCardCta в Landing.aspx.vb. --%>
+                                        <%# HotelCardCta(Eval("LandingUrl"), Eval("HotelId")) %>
+                                    </div>
+                                </div>
+                            </div>
+                        </itemtemplate>
+                        <footertemplate></div></footertemplate>
+                    </asp:repeater>
+                </section>
+                <% End If %>
                 <% If LandingYandexActive Then %>
+
 
                 <% If LandingLiveDeferred Then %>
 

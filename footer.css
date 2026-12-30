@@ -7274,3 +7274,31 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--good { color: #fcd34d; }
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--fair { color: #fdba74; }
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-rating-caption.rating-word--ok { color: #cbd5e1; }
+
+/* ============================================================================
+   Лендинг улицы: блок «Гостиницы на этой улице» над основным списком. В него
+   попадают гостиницы, чей адрес содержит название этой улицы (см. Landing.aspx.vb
+   StreetMatchedHotels/IsHotelAddressOnLandingStreet). Карточки те же, что в
+   основном списке; блок только отделяет их и даёт заголовок.
+   ============================================================================ */
+#landingLayout .street-matched {
+    margin: .75rem 0 .25rem;
+    padding: .75rem .75rem .625rem;
+    border: 1px solid #dbe3ff;
+    border-radius: .75rem;
+    background: #f7f9ff;
+}
+#landingLayout .street-matched-title {
+    margin: 0 0 .25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #1e1b4b;
+}
+#landingLayout .street-matched .hotel-list {
+    margin-top: 0;
+    margin-left: 0;
+    margin-right: 0;
+}
+html[data-theme='dark'] #landingLayout .street-matched { background: #1a2433; border-color: #2c3947; }
+html[data-theme='dark'] #landingLayout .street-matched-title { color: #e6eaef; }
