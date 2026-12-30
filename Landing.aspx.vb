@@ -7019,24 +7019,15 @@ Public Class Landing
         End If
 
         _landingSeoParagraphs.Add(
-            "hotel24.ru — это доступ к информации о гостиницах " & placeHtml &
-            " всех ценовых категорий (мини-отели, хостелы, апартаменты).")
+            "На hotel24.ru собраны гостиницы, мини-отели, хостелы и апартаменты " &
+            "всех ценовых категорий " & placeHtml & ".")
 
         _landingSeoParagraphs.Add(
-            "Ищите наиболее удобные гостиницы " & nearPlace &
-            " для себя, смотрите фотографии, сравнивайте цены.")
-
-        Dim hotelsOf As String = "Большинство отелей"
-        If Not String.IsNullOrEmpty(ResolvedCityNameGenitive) Then
-            hotelsOf &= " " & H(ResolvedCityNameGenitive)
-        ElseIf Not String.IsNullOrEmpty(ResolvedCityName) Then
-            hotelsOf &= " " & H(ResolvedCityName)
-        End If
+            "Сравнивайте актуальные цены, изучайте фотографии номеров и читайте отзывы " &
+            "гостей, чтобы выбрать подходящий вариант.")
 
         _landingSeoParagraphs.Add(
-            "Знакомьтесь с отзывами тех гостей, кто уже проживал в этих гостиницах. " &
-            hotelsOf & " позволяют сделать не обязывающее для Вас бесплатное бронирование, " &
-            "которое вы можете при желании снять в любой момент!")
+            "Большинство отелей предлагают бронирование с бесплатной отменой в любой момент.")
 
         Return _landingSeoParagraphs
     End Function
