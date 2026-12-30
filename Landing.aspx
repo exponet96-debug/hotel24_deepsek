@@ -474,7 +474,7 @@
                                      (csstest4.aspx). Свойства, которых нет в видимом тексте
                                      (фото, адрес, координаты, цена, звёзды, оценка), добавляет
                                      HotelMicrodata. --%>
-                                <div class="hotel-card-body" itemprop="item" itemscope itemtype="https://schema.org/Hotel">
+                                <div class="hotel-card-body" itemprop="item" itemscope itemtype='<%# "https://schema.org/" & HotelsFormat.SchemaOrgLodgingType(Eval("AccommType")) %>'>
                                     <%# HotelMicrodata(Container.DataItem) %>
                                     <div class="hotel-main">
                                         <div class="hotel-name-row">
@@ -493,7 +493,7 @@
                                             </asp:panel>
                                         </div>
                                         <div class="hotel-rating-row">
-                                            <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                            <span class='<%# RatingPillClass(Eval("Rating")) %>'><%# FormatRating(Eval("Rating")) %></span>
                                             <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Nothing)) %></span>
                                         </div>
                                         <asp:panel id="pnlYaAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
@@ -632,7 +632,7 @@
                                  (csstest4.aspx). Свойства, которых нет в видимом тексте
                                  (фото, адрес, координаты, цена, звёзды, оценка), добавляет
                                  HotelMicrodata. --%>
-                            <div class="hotel-card-body" itemprop="item" itemscope itemtype="https://schema.org/Hotel">
+                            <div class="hotel-card-body" itemprop="item" itemscope itemtype='<%# "https://schema.org/" & HotelsFormat.SchemaOrgLodgingType(Eval("AccommType")) %>'>
                                 <%# HotelMicrodata(Container.DataItem) %>
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
@@ -661,7 +661,7 @@
                                         </asp:panel>
                                     </div>
                                     <div class="hotel-rating-row">
-                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                        <span class='<%# RatingPillClass(Eval("Rating")) %>'><%# FormatRating(Eval("Rating")) %></span>
                                         <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Nothing)) %></span>
                                     </div>
                                     <asp:panel id="pnlYaAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(Eval("Address").ToString()) %>'>
@@ -738,7 +738,7 @@
                                  (csstest4.aspx). Свойства, которых нет в видимом тексте
                                  (фото, адрес, координаты, цена, звёзды, оценка), добавляет
                                  HotelMicrodata. --%>
-                            <div class="hotel-card-body" itemprop="item" itemscope itemtype="https://schema.org/Hotel">
+                            <div class="hotel-card-body" itemprop="item" itemscope itemtype='<%# "https://schema.org/" & HotelsFormat.SchemaOrgLodgingType(Eval("TypeHotel")) %>'>
                                 <%# HotelMicrodata(Container.DataItem) %>
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
@@ -766,7 +766,7 @@
                                         </asp:panel>
                                     </div>
                                     <div class="hotel-rating-row">
-                                        <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
+                                        <span class='<%# RatingPillClass(Eval("Rating")) %>'><%# FormatRating(Eval("Rating")) %></span>
                                         <span class='<%# "hotel-rating-caption " & RatingCaptionClass(Eval("Rating")) %>'><%# H(RatingCaption(Eval("Rating"), Eval("TotalReviewCount"))) %></span>
                                     </div>
                                     <%-- Адрес отеля, а не только город (решение владельца 22.12.2026):

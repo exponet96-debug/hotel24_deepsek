@@ -5653,7 +5653,9 @@ Public Class Landing
         If ratingValue IsNot Nothing AndAlso Not Convert.IsDBNull(ratingValue) AndAlso
            Double.TryParse(Convert.ToString(ratingValue, CultureInfo.InvariantCulture),
                            NumberStyles.Float, CultureInfo.InvariantCulture, rating) Then
-            word = RatingWord(rating)
+            If rating > 0 Then
+                word = RatingWord(rating)
+            End If
         End If
 
         ' В bigdata.dbo.Hotels колонка total_review_count сейчас везде 0 (проверено 22.12.2026:
@@ -5676,6 +5678,20 @@ Public Class Landing
     ''' ступени как у звёзд в карточке. Границы те же, что у RatingWord. Нужен, чтобы
     ''' выделить словесную оценку в карточке (решение владельца 30.12.2026).
     ''' </summary>
+    ''' <summary>
+    ''' CSS-класс плашки рейтинга. 0.0 в базе — отсутствие оценки: помечаем na, как
+    ''' и Nothing, чтобы карточка выглядела так же, как у отеля без рейтинга.
+    ''' </summary>
+    Protected Function RatingPillClass(value As Object) As String
+        If value Is Nothing OrElse Convert.IsDBNull(value) Then Return "rating-pill na"
+        Dim rating As Double
+        If Double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture),
+                           NumberStyles.Float, CultureInfo.InvariantCulture, rating) AndAlso rating > 0 Then
+            Return "rating-pill"
+        End If
+        Return "rating-pill na"
+    End Function
+
     Protected Function RatingCaptionClass(value As Object) As String
         Dim rating As Double
         If value IsNot Nothing AndAlso Not Convert.IsDBNull(value) AndAlso

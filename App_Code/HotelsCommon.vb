@@ -16795,7 +16795,7 @@ namespace HotelsApp
                         Continue For
                     end if
 
-                    dim valueText as string = Convert.ToString(value, CultureInfo.InvariantCulture)
+                    dim valueText as string = Convert.ToString(value, CultureInfo.InvariantCulture).Trim()
 
                     dim localeObj as Object = Nothing
                     if item.TryGetValue("locale", localeObj) andalso Convert.ToString(localeObj) = "ru" then
@@ -19128,6 +19128,28 @@ namespace HotelsApp
         End Function
 
         ''' <summary>
+        ''' Тип Schema.org для itemtype карточки: Hotel — отели/гостиницы, Hostel — хостелы,
+        ''' LodgingBusiness — остальные (гостевые дома, коттеджи, апартаменты, прочее).
+        ''' Принимает ключ Яндекса или русскую подпись bigdata (AccommTypeLabelFor).
+        ''' </summary>
+        Public Shared Function SchemaOrgLodgingType(value As Object) As String
+            Dim raw As String = If(value Is Nothing, "", value.ToString()).Trim()
+            If raw.Length = 0 Then Return "LodgingBusiness"
+
+            Dim label As String = HotelsDb.AccommTypeLabelFor(raw).Trim().ToLowerInvariant()
+            Select Case label
+                Case "хостел"
+                    Return "Hostel"
+                Case "гостиница", "отель", "гостиничный комплекс", "мини-отель", _
+                     "мини-гостиница (bnb)", "мини-гостиница", "бутик-отель дизайн-отель", _
+                     "апарт-отель"
+                    Return "Hotel"
+                Case Else
+                    Return "LodgingBusiness"
+            End Select
+        End Function
+
+        ''' <summary>
         ''' {"ключ":"подпись на русском", ...} — словарь типов размещения (HotelsDb.AccommTypeLabels)
         ''' в виде JSON-объекта, для window.temp.accommTypeOptions (см. MapTempJson/MapTempScript).
         ''' Карта (map-fullscreen-claude.js) строит фильтр "Тип жилья" из этого словаря, а не из
@@ -19362,7 +19384,7 @@ namespace HotelsApp
 
         Public Shared Function RenderImageGallery(imageUrlsValue as object, nameValue as object, Optional isPriority as boolean = false, Optional galleryId as string = "", Optional deferFirstImage as boolean = false) as string
             dim urls as List(Of String) = TryCast(imageUrlsValue, List(Of String))
-            dim altText as string = HttpUtility.HtmlEncode(Convert.ToString(nameValue))
+            dim altText as string = HttpUtility.HtmlEncode(Convert.ToString(nameValue).Trim())
 
             if urls is nothing orelse urls.Count = 0 then
                 return "<div class=""hotel-photo hotel-photo-placeholder""><span>Нет фото</span></div>"
@@ -21258,10 +21280,18 @@ namespace HotelsApp
         End Function
 
         Public Shared Function FormatRating(value as object) as string
-            if value is nothing then
+            if value is nothing orelse TypeOf value is DBNull then
                 return "—"
             end if
-            dim rating as double = convert.ToDouble(value, CultureInfo.InvariantCulture)
+            dim rating as double
+            if not Double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture),
+                                   NumberStyles.Float, CultureInfo.InvariantCulture, rating) then
+                return "—"
+            end if
+            ' В bigdata рейтинг 0.0 означает «оценки нет»; прочерк, а не «0,0».
+            if rating <= 0 then
+                return "—"
+            end if
             ' Отображение — с запятой (4,7), как принято в рус. локали; парсинг самого value
             ' выше всё ещё через InvariantCulture (число может прийти как строка с точкой).
             return rating.ToString("0.0", New CultureInfo("ru-RU"))
