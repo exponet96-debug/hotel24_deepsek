@@ -6839,12 +6839,16 @@ Public Class Landing
             Return _landingSeoParagraphs
         End If
 
+        ' Геообъект (рядом с чем) выделяем жирным только в видимом сниппете:
+        ' <strong> вокруг place, а уточнение города — уже за тегом.
+        Dim placeHtml As String = "<strong>" & place & "</strong>"
+
         If Not placeHasCity AndAlso Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
-            place &= " " & H(ResolvedCityNamePred)
+            placeHtml &= " " & H(ResolvedCityNamePred)
         End If
 
         _landingSeoParagraphs.Add(
-            "hotel24.ru — это доступ к информации о гостиницах " & place &
+            "hotel24.ru — это доступ к информации о гостиницах " & placeHtml &
             " всех ценовых категорий (мини отели, хостелы, апартаменты).")
 
         _landingSeoParagraphs.Add(

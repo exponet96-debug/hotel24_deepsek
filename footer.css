@@ -7251,3 +7251,6 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-row .center-d
 @media (max-width: 760px) {
     #landingLayout .landing-hero .landing-seo-text > p:nth-child(n+2) { display: none; }
 }
+
+/* Геообъект («рядом с …») в первом абзаце сниппета — жирным. */
+#landingLayout .landing-seo-text strong { font-weight: 700; }
