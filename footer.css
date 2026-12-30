@@ -7183,15 +7183,15 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--compl
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--other { color: #cbd5e1; }
 
 /* ============================================================================
-   /street/ — карточки без адреса гостиницы и без названия улицы, только
-   расстояние и заметная плашка расстояния (решение владельца 30.12.2026).
-   Класс street-landing стоит на body только у улицы (ResolvedStreetId > 0),
-   поэтому другие типы лендингов и /online это правило не задевает.
+   Лендинги (все типы) — карточки без адреса гостиницы и без названия улицы,
+   только расстояние и заметная плашка расстояния (решение владельца 30.12.2026).
+   Раньше правило действовало только для street-landing; теперь — для всех.
+   /online это не задевает: там своя разметка карточек.
    ============================================================================ */
-body.street-landing #landingLayout .hotel-card .hotel-city { display: none; }
+#landingLayout .hotel-card .hotel-city { display: none; }
 
-body.street-landing #landingLayout .hotel-card .hotel-distance-line,
-body.street-landing #landingLayout .hotel-card .hotel-distance-row .center-distance {
+#landingLayout .hotel-card .hotel-distance-line,
+#landingLayout .hotel-card .hotel-distance-row .center-distance {
     background: #e8efff;
     color: #1d4ed8;
     font-weight: 700;
@@ -7200,8 +7200,8 @@ body.street-landing #landingLayout .hotel-card .hotel-distance-row .center-dista
     padding: .125rem .5rem;
     border-radius: 999px;
 }
-html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-distance-line,
-html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-distance-row .center-distance {
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-line,
+html[data-theme='dark'] #landingLayout .hotel-card .hotel-distance-row .center-distance {
     background: #1e3a5f;
     color: #bfdbfe;
 }
@@ -7216,7 +7216,9 @@ html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-di
    ============================================================================ */
 #landingLayout .hotel-card .hotel-name-row { flex-wrap: nowrap; }
 
-/* Пустая плашка расстояния (до центра на street-лендинге её нет, но span остаётся\n   в разметке) не должна рисоваться: .hotel-card .center-distance ниже по каскаду\n   перебивает прежнее .center-distance:empty { display:none }. */
+/* Пустая плашка расстояния (до центра на street-лендинге её нет, но span остаётся
+   в разметке) не должна рисоваться: .hotel-card .center-distance ниже по каскаду
+   перебивает прежнее .center-distance:empty { display:none }. */
 #landingLayout .hotel-card .hotel-name-row .center-distance:empty { display: none; }
 
 #landingLayout .hotel-card .hotel-name-row > .hotel-distance-row {

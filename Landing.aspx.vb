@@ -5566,14 +5566,9 @@ Public Class Landing
     End Function
 
     Protected Function FormatDistanceLine(distanceKmValue As Object) As String
-        ' На /street/ название улицы в карточке не пишем (решение владельца 30.12.2026):
-        ' только расстояние — «427 м» / «1,2 км». Для остальных типов лендингов строка
-        ' остаётся прежней: «N мин. пешк. до улицы» / «X км до улицы».
-        If ResolvedStreetId > 0 Then
-            Return HotelsFormat.FormatDistance(distanceKmValue)
-        End If
-
-        Return HotelsFormat.FormatDistanceLine(distanceKmValue, ResolvedStreetName)
+        ' 30.12.2026: на всех лендингах в карточке только расстояние — «427 м» / «1,2 км»,
+        ' без названия улицы и без времени пешком. Раньше так было только на /street/.
+        Return HotelsFormat.FormatDistance(distanceKmValue)
     End Function
 
     ''' <summary>
@@ -6066,9 +6061,10 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Расстояние от отеля до ориентира: "700 м до метро Арбатская", а без выбранного места —
-    ''' "2,3 км до центра". Раньше всегда мерялось до центра города: при выбранном метро,
-    ''' районе или пляже выдача собиралась вокруг них, а подпись всё равно обещала центр.
+    ''' Расстояние от отеля до ориентира (для карточки лендинга). 30.12.2026: показываем
+    ''' ТОЛЬКО число — "700 м", "2,3 км", — без "до метро Арбатская"/"до центра": так
+    ''' просил владелец для всех лендингов. Ориентир по-прежнему определяется (центр,
+    ''' выбранные фильтром метро/район/пляж или объект страницы) — от него считается км.
     ''' "" — если ориентир неизвестен или у отеля нет координат; в разметке пустая подпись
     ''' просто не показывается.
     ''' </summary>
@@ -6106,12 +6102,12 @@ Public Class Landing
         End If
 
         Dim km As Double = HotelsDb.HaversineDistanceKm(refLat, refLng, lat, lng)
-        Return HotelsFormat.FormatDistance(km) & " до " & placeLabel
+        Return HotelsFormat.FormatDistance(km)
     End Function
 
     ''' <summary>
-    ''' Расстояние до ближайшей станции той линии, про которую страница: "700 м до метро
-    ''' Сокольники". Подпись в том же виде, что у лендинга станции метро ("метро " + название).
+    ''' Расстояние до ближайшей станции той линии, про которую страница: только "700 м"
+    ''' (без "до метро Сокольники" — решение владельца 30.12.2026: только расстояние).
     '''
     ''' Станции берутся из AvailableMetroStations — они уже загружены для модалки выбора
     ''' места, отдельного запроса к базе это не стоит. Своей линией считается та, у которой
@@ -6157,7 +6153,7 @@ Public Class Landing
             Return ""
         End If
 
-        Return HotelsFormat.FormatDistance(bestKm) & " до метро " & bestName
+        Return HotelsFormat.FormatDistance(bestKm)
     End Function
 
     ''' <summary>
