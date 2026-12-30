@@ -46,12 +46,11 @@ Namespace HotelsApp
         Public Const CaptchaEnabled As Boolean = False
 
         ''' <summary>
-        ''' Временный выключатель капчи — просьба владельца 23.12.2026: капча не показывается
-        ''' никому, в том числе правилам, которые зовут RespondChallenge(ignoreSwitch:=True),
-        ''' и по ?challenge=1. CaptchaEnabled не трогаем (он и так False — он не выключал
-        ''' правила с ignoreSwitch). Вернуть капчу — поставить False.
+        ''' Временный выключатель капчи. С 30.12.2026 снова False: нужна капча для
+        ''' разрешённых по стране IP с пустым Accept-Language или без ru (см. Global.asax).
+        ''' CaptchaEnabled не трогаем: RespondChallenge зовётся с ignoreSwitch:=True.
         ''' </summary>
-        Public Const CaptchaTemporarilyDisabled As Boolean = True
+        Public Const CaptchaTemporarilyDisabled As Boolean = False
 
         ''' <summary>Назначение подписи. Разное назначение — разные подписи, поэтому отметку
         ''' отсюда нельзя подставить вместо какой-нибудь другой подписанной строки.</summary>

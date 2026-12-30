@@ -1441,6 +1441,25 @@
         End If
 
         If allowlistPath <> "/geoip-debug" AndAlso allowlistPath <> "/geoipdebug.aspx" Then
+            ' ACME-исключение работает при любом языке и с любого IP.
+            If allowlistPath.StartsWith("/.well-known/acme-challenge/", StringComparison.OrdinalIgnoreCase) OrElse _
+               String.Equals(allowlistPath, "/.well-known/acme-challenge", StringComparison.OrdinalIgnoreCase) Then
+                Return
+            End If
+
+            ' Разрешённый по стране IP, но Accept-Language пустой или без ru — капча.
+            ' Только GET-страницы (не обработчики/скрипты), чтобы не сломать ответ данных
+            ' и сам CaptchaCheck.ashx; после прохождения cookie на сутки пускает дальше.
+            If String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+               Not HasRefererTrapSkipExtension(allowlistPath) AndAlso _
+               IsAllowlistLanguageChallengeNeeded(GetAllowlistRequestIp()) Then
+                Dim challengeIp As String = GetClientIp()
+                If Not BrowserChallenge.HasValidCookie(Request, challengeIp) Then
+                    RespondChallenge(challengeIp, True, True)
+                    Exit Sub
+                End If
+            End If
+
             Return
         End If
         ' Lighthouse (PageSpeed Insights) пропускаем без заслонок и запретов: по решению
@@ -3400,15 +3419,8 @@
             Return True
         End If
 
-        Dim requestIp As String = Request.UserHostAddress
+        Dim requestIp As String = GetAllowlistRequestIp()
         If String.IsNullOrEmpty(requestIp) Then Return False
-        If requestIp.StartsWith("::ffff:", StringComparison.OrdinalIgnoreCase) Then requestIp = requestIp.Substring(7)
-
-        ' Локальная проверка белого списка с самой машины: ?waf_ip=<IP> подставляет IP
-        ' только для запросов с loopback/собственного адреса, снаружи этот параметр не помогает.
-        If Request.IsLocal AndAlso Not String.IsNullOrEmpty(Request.QueryString("waf_ip")) Then
-            requestIp = Request.QueryString("waf_ip").Trim()
-        End If
 
         If InfrastructureWhitelistIpSet.Contains(requestIp) OrElse OwnServerIpSet.Contains(requestIp) Then
             Return True
@@ -3417,6 +3429,39 @@
         If IsAllowlistedTrafficCountry(GetCountryCached(requestIp)) Then Return True
 
         Return IsAllowlistedBotRequest(requestIp)
+    End Function
+
+    ''' <summary>
+    ''' IP для главного allowlist. Это адрес соединения (не X-Forwarded-For, который
+    ''' подставляется одной строкой). Для локальной проверки только с этой машины
+    ''' можно подставить IP параметром ?waf_ip.
+    ''' </summary>
+    Private Function GetAllowlistRequestIp() As String
+        Dim requestIp As String = Request.UserHostAddress
+        If String.IsNullOrEmpty(requestIp) Then Return ""
+        If requestIp.StartsWith("::ffff:", StringComparison.OrdinalIgnoreCase) Then requestIp = requestIp.Substring(7)
+
+        ' Локальная проверка белого списка с самой машины: ?waf_ip=<IP> подставляет IP
+        ' только для запросов с loopback/собственного адреса, снаружи этот параметр не помогает.
+        If Request.IsLocal AndAlso Not String.IsNullOrEmpty(Request.QueryString("waf_ip")) Then
+            requestIp = Request.QueryString("waf_ip").Trim()
+        End If
+        Return requestIp
+    End Function
+
+    ''' <summary>
+    ''' Решение владельца 30.12.2026: IP из разрешённой по стране страны, но с ПУСТЫМ
+    ''' Accept-Language или без "ru" в нём — заслонка с капчей. Владелец, собственные IP,
+    ''' инфраструктура, разрешённые боты и уже прошедшие капчу (cookie) не проверяются.
+    ''' </summary>
+    Private Function IsAllowlistLanguageChallengeNeeded(requestIp As String) As Boolean
+        If String.IsNullOrEmpty(requestIp) Then Return False
+        If Not IsAllowlistedTrafficCountry(GetCountryCached(requestIp)) Then Return False
+        If OwnerAccess.IsOwnerRequest(Request) AndAlso Request.QueryString("challenge") <> "1" Then Return False
+        If InfrastructureWhitelistIpSet.Contains(requestIp) OrElse OwnServerIpSet.Contains(requestIp) Then Return False
+        If IsAllowlistedBotRequest(requestIp) Then Return False
+        If BrowserChallenge.HasValidCookie(Request, GetClientIp()) Then Return False
+        Return Not LanguageHeaderHasRussian()
     End Function
     Const CrawlerHostSuffixes As String = ".googlebot.com,.google.com,.googlezip.net,.fbsv.net,.facebook.com,.tfbnw.net,.search.msn.com,.yandex.ru,.yandex.net,.yandex.com,.applebot.apple.com,.mail.ru"
 
