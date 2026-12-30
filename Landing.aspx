@@ -69,7 +69,7 @@
         .hotel-card .map-pin-row .map-pin-btn { display: none; }
     </style>
 </head>
-<body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %>">
+<body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %><%= If(ResolvedStreetId > 0, " street-landing", "") %>">
     <header class="site-header">
         <div class="site-header-inner">
             <a href="/" class="site-logo">

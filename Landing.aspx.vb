@@ -5563,6 +5563,13 @@ Public Class Landing
     End Function
 
     Protected Function FormatDistanceLine(distanceKmValue As Object) As String
+        ' На /street/ название улицы в карточке не пишем (решение владельца 30.12.2026):
+        ' только расстояние — «427 м» / «1,2 км». Для остальных типов лендингов строка
+        ' остаётся прежней: «N мин. пешк. до улицы» / «X км до улицы».
+        If ResolvedStreetId > 0 Then
+            Return HotelsFormat.FormatDistance(distanceKmValue)
+        End If
+
         Return HotelsFormat.FormatDistanceLine(distanceKmValue, ResolvedStreetName)
     End Function
 

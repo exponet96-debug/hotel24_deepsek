@@ -7181,3 +7181,27 @@ html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--villa
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--holiday { color: #99f6e4; }
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--complex { color: #cbd5e1; }
 html[data-theme='dark'] #landingLayout .hotel-card .hotel-type.hotel-type--other { color: #cbd5e1; }
+
+/* ============================================================================
+   /street/ — карточки без адреса гостиницы и без названия улицы, только
+   расстояние и заметная плашка расстояния (решение владельца 30.12.2026).
+   Класс street-landing стоит на body только у улицы (ResolvedStreetId > 0),
+   поэтому другие типы лендингов и /online это правило не задевает.
+   ============================================================================ */
+body.street-landing #landingLayout .hotel-card .hotel-city { display: none; }
+
+body.street-landing #landingLayout .hotel-card .hotel-distance-line,
+body.street-landing #landingLayout .hotel-card .hotel-distance-row .center-distance {
+    background: #e8efff;
+    color: #1d4ed8;
+    font-weight: 700;
+    font-size: .8125rem;
+    line-height: 1.35;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+}
+html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-distance-line,
+html[data-theme='dark'] body.street-landing #landingLayout .hotel-card .hotel-distance-row .center-distance {
+    background: #1e3a5f;
+    color: #bfdbfe;
+}
