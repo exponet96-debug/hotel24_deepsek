@@ -540,9 +540,19 @@
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
                                         <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                                                        <div class="hotel-distance-row">
+                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
+                                        <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
+                                            <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
+                                        </asp:panel>
+
+                                        <span class="badge-way" style="display:none">
+                                            <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
+                                        </span>
                                     </div>
-                                    <%-- Порядок строк карточки: название → тип и звёзды → город →
-                                         расстояние с кнопкой карты → цена (в .hotel-stats ниже).
+                                                                    </div>
+                                    <%-- Порядок строк карточки: название (справа от него — расстояние/время)
+                                         → тип и звёзды → город → цена (в .hotel-stats ниже).
                                          Тип сразу под названием: это то, что человек читает
                                          вторым, решая, его это вариант или нет. --%>
                                     <div class="hotel-type-row">
@@ -572,16 +582,6 @@
                                          плашек сразу не бывает: до улицы расстояние показывается
                                          только на её лендинге, а там расстояние до центра не
                                          выводится вовсе (см. TryGetReferencePoint). --%>
-                                    <div class="hotel-distance-row">
-                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
-                                        <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
-                                            <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
-                                        </asp:panel>
-
-                                        <span class="badge-way" style="display:none">
-                                            <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
-                                        </span>
-                                    </div>
                                     <asp:panel id="pnlYaOffer" runat="server" cssclass="hotel-offer-info" visible='<%# not String.IsNullOrEmpty(FormatOfferInfo(Eval("RoomTypeName"), Eval("MealTypeName"), Eval("RoomCount"))) %>'>
                                         <%# FormatOfferInfo(Eval("RoomTypeName"), Eval("MealTypeName"), Eval("RoomCount")) %>
                                     </asp:panel>
@@ -645,10 +645,20 @@
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
                                         <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                                                        <div class="hotel-distance-row">
+                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
+                                        <asp:panel id="pnlDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
+                                            <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
+                                        </asp:panel>
+
+                                        <span class="badge-way" style="display:none">
+                                            <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
+                                        </span>
                                     </div>
+                                                                    </div>
                                     <%-- Порядок строк — как в карточке живого поиска выше:
-                                         название → тип и звёзды → город → расстояние с кнопкой
-                                         карты → цена. --%>
+                                         название (справа — расстояние/время) → тип и звёзды →
+                                         город → цена. --%>
                                     <div class="hotel-type-row">
                                         <asp:panel id="pnlType" runat="server" cssclass='<%# "hotel-type " & HotelsFormat.AccommTypeCssClass(Eval("TypeHotel")) %>' visible='<%# not String.IsNullOrEmpty(Eval("TypeHotel").ToString()) %>'>
                                             <%# H(Eval("TypeHotel")) %>
@@ -668,16 +678,6 @@
                                     <asp:panel id="pnlAddress" runat="server" cssclass="hotel-city" visible='<%# not String.IsNullOrEmpty(CardAddress(Eval("City"), Eval("Address"))) %>'>
                                         📍 <%# H(CardAddress(Eval("City"), Eval("Address"))) %>
                                     </asp:panel>
-                                    <div class="hotel-distance-row">
-                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
-                                        <asp:panel id="pnlDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
-                                            <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
-                                        </asp:panel>
-
-                                        <span class="badge-way" style="display:none">
-                                            <span data-lat="<%# Coord(Eval("Latitude")) %>" data-lng="<%# Coord(Eval("Longitude")) %>"></span>
-                                        </span>
-                                    </div>
                                     <asp:panel id="pnlAmenities" runat="server" cssclass="hotel-offer-info hotel-card-amenities" visible='<%# not String.IsNullOrEmpty(FormatAmenitiesLine(Eval("Amenities"))) %>'>
                                         <%# FormatAmenitiesLine(Eval("Amenities")) %>
                                     </asp:panel>
