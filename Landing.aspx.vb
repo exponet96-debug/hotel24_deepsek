@@ -6948,10 +6948,10 @@ Public Class Landing
     ''' Значения берутся из полей, которые заполняет BindResults. Он вызывается в Page_Load,
     ''' а &lt;head&gt; рендерится после — так что к моменту сборки description они уже есть.
     ''' </summary>
-    Private Function SearchResultFacts() As List(Of String)
+    Private Function SearchResultFacts(Optional includeCount As Boolean = True) As List(Of String)
         Dim details As New List(Of String)
 
-        If ResolvedHotelsFoundCount > 0 Then
+        If includeCount AndAlso ResolvedHotelsFoundCount > 0 Then
             details.Add("найдено " & H(HotelsFormat.PluralHotelsCount(ResolvedHotelsFoundCount)))
         End If
         If ResolvedMinPriceFound.HasValue Then
@@ -9180,7 +9180,7 @@ Public Class Landing
         ' любой страницы сайта), а в выдаче видно примерно 160 знаков описания — после
         ' заголовка с адресом и цифрами выдачи на предложение про чат (WithChatSentence)
         ' места уже не оставалось, и оно уходило за обрез.
-        Dim facts As List(Of String) = SearchResultFacts()
+        Dim facts As List(Of String) = SearchResultFacts(False)
         If facts.Count > 0 Then
             Return HotelsFormat.WithChatSentence(
                 GetPageTitle() & ": " & String.Join(", ", facts) & ".")
@@ -9207,9 +9207,8 @@ Public Class Landing
     '''      города заполнено city.description (HotelsDb.GetCityPageMeta), первым
     '''      предложением идёт оно: это текст редактора про конкретный город, и лучше него
     '''      мы ничего не соберём.
-    '''   2. "Найдено 352 гостиницы, цены от 1 200 ₽, в радиусе 12 км." — живые цифры текущей
-    '''      выдачи (SearchResultFacts — те же, что в h1 и ниже на странице; расходиться им
-    '''      нельзя). Меняются и от города к городу, и от дня ко дню.
+    '''   2. "Цены от 1 200 ₽, в радиусе 12 км." — живые цифры текущей выдачи
+    '''      (SearchResultFacts(False) — цена и радиус; число найденных в description не пишем).
     '''   3. "Рядом — торговые центры, музеи и зоопарки." — что есть именно в этом городе из
     '''      блока "Справочник" (CatalogSummaryPhrase, тот же справочный SQL, что и в блоке).
     '''      Тире обязательно: метки идут в именительном падеже, и без него "рядом торговые
@@ -9235,7 +9234,7 @@ Public Class Landing
             sentences.Add(cityLine & ".")
         End If
 
-        Dim facts As List(Of String) = SearchResultFacts()
+        Dim facts As List(Of String) = SearchResultFacts(False)
         If facts.Count > 0 Then
             sentences.Add(WithCapitalFirst(String.Join(", ", facts)) & ".")
         End If
