@@ -7,6 +7,7 @@ Imports System.Linq
 Imports System.Web
 Imports System.Web.Script.Serialization
 Imports System.Web.UI.WebControls
+Imports System.Text.RegularExpressions
 Imports HotelsApp
 
 ''' <summary>
@@ -6835,6 +6836,34 @@ Public Class Landing
     ''' h1 и title не должны буквально совпадать (иначе h1 задваивает title без пользы для
     ''' читателя). Для street/metro-лендингов отдельного h1 нет — как и раньше, совпадает с title.
     ''' </summary>
+    ''' <summary>
+    ''' H1 лендинга аэропорта: единый вид «Отели рядом с аэропортом …» без скобок-вставок.
+    ''' В БД у h1 встречаются «Выбрать отель…», «… у Аэропорта …», «Аэропорт …» и город в
+    ''' скобках — нормализуем при выводе, не меняя хранимые тексты и не затрагивая вокзалы.
+    ''' </summary>
+    Private Function GetVokH1Text() As String
+        Dim text As String = If(VokPageH1, "").Trim()
+        If ResolvedVokType <> 2 OrElse text.Length = 0 Then Return text
+
+        Dim ci As RegexOptions = RegexOptions.IgnoreCase
+        text = Regex.Replace(text, "^Аэропорт\s+(.+)$", "Отели рядом с аэропортом $1", ci)
+        text = Regex.Replace(text, "^Выбрать\s+отель\b", "Отели", ci)
+        text = Regex.Replace(text, "^(?:Отели|Гостиницы|Жильё|Жилье)\s+у\s+Аэропорта\b", "Отели рядом с аэропортом", ci)
+        text = Regex.Replace(text, "^(?:Гостиницы|Жильё|Жилье)\b", "Отели", ci)
+
+        Dim noName As Match = Regex.Match(text, "^(.*?аэропортом)\s*\(([^()]+)\)\s*$", ci)
+        If noName.Success AndAlso Regex.IsMatch(noName.Groups(1).Value.TrimEnd(), "аэропортом$", ci) Then
+            text = noName.Groups(1).Value.TrimEnd() & " " & noName.Groups(2).Value.Trim()
+        End If
+
+        Dim withName As Match = Regex.Match(text, "^(.*?аэропортом\s+.+?)\s*\([^()]+\)\s*$", ci)
+        If withName.Success Then
+            text = withName.Groups(1).Value.TrimEnd()
+        End If
+
+        Return text.Trim()
+    End Function
+
     Protected Function GetPageH1() As String
         ' ?action=online — свой h1: «Гостиницы в Сочи сегодня 29 декабря — найдены
         ' варианты цены от 665 ₽» (решение владельца 29.12.2026). Остальные лендинги —
@@ -6844,7 +6873,7 @@ Public Class Landing
         End If
 
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
-            Return AppendFilterSummary(H(VokPageH1))
+            Return AppendFilterSummary(H(GetVokH1Text()))
         End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
@@ -6866,7 +6895,7 @@ Public Class Landing
         Dim baseText As String
 
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
-            baseText = H(VokPageH1)
+            baseText = H(GetVokH1Text())
         ElseIf IsPlainCityLanding() Then
             baseText = BuildPlainCityH1Base()
             Dim dashAt As Integer = baseText.IndexOf(" — ", StringComparison.Ordinal)
@@ -9159,6 +9188,31 @@ Public Class Landing
     ''' (SearchResultFacts), но без городской формулировки и без списка каталогов: в их
     ''' заголовке уже есть и адрес, и город, а каталоги относятся к городу в целом.
     ''' </summary>
+    ''' <summary>
+    ''' Description вокзального/аэропортного лендинга. Из заголовка убираем рекламный хвост
+    ''' после двоеточия (там уже есть «фото и цены»), а из фактов — счётчик отелей. Иначе
+    ''' получается «…: фото и цены: цены от …». Для радиуса уточняем ориентир.
+    ''' </summary>
+    Private Function BuildVokDescription() As String
+        If ResolvedVokId <= 0 Then Return ""
+
+        Dim facts As List(Of String) = SearchResultFacts(False)
+        If facts.Count = 0 Then Return ""
+
+        Dim baseTitle As String = GetPageTitle()
+        Dim colonAt As Integer = baseTitle.IndexOf(":"c)
+        If colonAt > 0 Then baseTitle = baseTitle.Substring(0, colonAt).TrimEnd()
+        baseTitle = Regex.Replace(baseTitle, "(?:\s|&[^;\s]+;|[^\p{L}\p{N}])*цены\s*$", "", RegexOptions.IgnoreCase).TrimEnd()
+        If String.IsNullOrEmpty(baseTitle) Then Return ""
+
+        Dim radiusSuffix As String = ""
+        If ResolvedEffectiveRadiusKm > 0 Then
+            radiusSuffix = If(ResolvedVokType = 2, " от аэропорта", " от вокзала")
+        End If
+
+        Return HotelsFormat.WithChatSentence(baseTitle & ": фото, " & String.Join(", ", facts) & radiusSuffix & ".")
+    End Function
+
     Protected Function GetPageDescription() As String
         If IsPlainCityLanding() AndAlso
            (Not String.IsNullOrEmpty(CityPageDescription) OrElse Not String.IsNullOrEmpty(ResolvedCityName)) Then
@@ -9180,6 +9234,11 @@ Public Class Landing
         ' любой страницы сайта), а в выдаче видно примерно 160 знаков описания — после
         ' заголовка с адресом и цифрами выдачи на предложение про чат (WithChatSentence)
         ' места уже не оставалось, и оно уходило за обрез.
+        If ResolvedVokId > 0 Then
+            Dim vokDescription As String = BuildVokDescription()
+            If Not String.IsNullOrEmpty(vokDescription) Then Return vokDescription
+        End If
+
         Dim facts As List(Of String) = SearchResultFacts(False)
         If facts.Count > 0 Then
             Return HotelsFormat.WithChatSentence(
