@@ -48,6 +48,7 @@
             .search-hero h1 { font-size: 1.375rem; }
         }
     </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

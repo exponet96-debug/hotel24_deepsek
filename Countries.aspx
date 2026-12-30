@@ -28,6 +28,7 @@
         .street-chip:hover { border-color: #94a3b8; background: #f8fafc; }
         .street-chip .flag-icon { width: 32px; height: 24px; flex: none; object-fit: cover; border-radius: 3px; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

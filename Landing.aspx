@@ -60,6 +60,7 @@
 
     <link rel="stylesheet" href="/flaticon/flaticon.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="/flaticon/flaticon.css" /></noscript>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %>">
     <header class="site-header">
@@ -105,7 +106,7 @@
         </div>
     </header>
 
-    <div id="modalBackdrop" class="modal-backdrop" onclick="closeAllPanels()"></div>
+    <div id="modalBackdrop" class="modal-backdrop" onclick="closeAllPanels()" role="button" tabindex="0" aria-label="Закрыть" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();closeAllPanels();}"></div>
 
     <%-- Выбор валюты на лендинге — не переключатель, а переход в поиск. Самой странице
          менять валюту не из чего: цены в карточках наполовину живые, наполовину из выгрузки
@@ -121,7 +122,7 @@
          Модал стоит здесь, а не внутри шапки: кнопок у него две (шапка и мобильная панель),
          и обе лежат в разных местах страницы. --%>
     <% If UsesOstrovokFeed() Then %>
-    <div id="currencyModalBackdrop" class="modal-backdrop" onclick="closeCurrencyModal()"></div>
+    <div id="currencyModalBackdrop" class="modal-backdrop" onclick="closeCurrencyModal()" role="button" tabindex="0" aria-label="Закрыть" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();closeCurrencyModal();}"></div>
     <div class="location-modal" id="currencyModal" role="dialog" aria-modal="true" aria-label="Валюта цен">
         <div class="location-modal-header">
             <span>Валюта цен</span>
@@ -374,6 +375,7 @@
                 </div>
 
                 <% If Not IsEmptyUnfilteredResult() Then %>
+                <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
                 <div class="hotel-list-header">
                     <div class="sort-dropdown" id="landingSortDropdown">
                         <button type="button" class="sort-dropdown-btn" onclick="toggleSortDropdown(event, 'landingSortDropdown')">
@@ -436,7 +438,7 @@
                             <div class="hotel-list street-matched-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="street-matched"
                                  itemscope itemtype="https://schema.org/ItemList"></headertemplate>
                         <itemtemplate>
-                            <div class="hotel-card street-matched-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
+                            <div class="hotel-card street-matched-card" data-hotel-id='<%# Eval("HotelId") %>' data-hotel-name='<%# H(Eval("Name")) %>' data-hotel-price='<%# H(FormatYandexPrice(Eval("Price"), Eval("Currency"))) %>' data-hotel-type='<%# H(CardHotelTypeLabel(Container.DataItem)) %>' data-hotel-image='<%# H(Eval("ImageUrl")) %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
                                  itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
                                 <meta itemprop="position" content='<%# Container.ItemIndex + 1 %>' />
                                 <%-- Прозрачная ссылка на всю карточку. Настоящий <a> вместо
@@ -446,10 +448,6 @@
                                      пустую страницу. См. Landing.aspx.vb.HotelCardLink. --%>
                                 <%# HotelCardLink(Eval("LandingUrl"), Eval("Name"), Eval("HotelId")) %>
 
-                                <span class="price_deal" style="display:none"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
-                                <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
-                                <span class="badge" style="display:none"><%# GetAccommTypeLabel(Eval("AccommType").ToString()) %></span>
-                                <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
                                 <%# RenderImageGallery(Eval("ImageUrls"), Eval("Name"), Container.ItemIndex = 0, Eval("HotelId")) %>
 
                                 <button type="button" class="wishlist-heart" aria-label="В избранное" aria-pressed="false">
@@ -465,7 +463,7 @@
                                     <%# HotelMicrodata(Container.DataItem) %>
                                     <div class="hotel-main">
                                         <div class="hotel-name-row">
-                                            <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                            <h2 class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></h2>
                                                                         </div>
                                         <%-- Порядок строк карточки: название (справа от него — расстояние/время)
                                              → тип и звёзды → город → цена (в .hotel-stats ниже).
@@ -594,7 +592,7 @@
                         <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="yandex"
                              itemscope itemtype="https://schema.org/ItemList"></headertemplate>
                     <itemtemplate>
-                        <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
+                        <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-hotel-name='<%# H(Eval("Name")) %>' data-hotel-price='<%# H(FormatYandexPrice(Eval("Price"), Eval("Currency"))) %>' data-hotel-type='<%# H(CardHotelTypeLabel(Container.DataItem)) %>' data-hotel-image='<%# H(Eval("ImageUrl")) %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
                              itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
                             <meta itemprop="position" content='<%# Container.ItemIndex + 1 %>' />
                             <%-- Прозрачная ссылка на всю карточку. Настоящий <a> вместо
@@ -604,10 +602,6 @@
                                  пустую страницу. См. Landing.aspx.vb.HotelCardLink. --%>
                             <%# HotelCardLink(Eval("LandingUrl"), Eval("Name"), Eval("HotelId")) %>
 
-                            <span class="price_deal" style="display:none"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
-                            <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
-                            <span class="badge" style="display:none"><%# GetAccommTypeLabel(Eval("AccommType").ToString()) %></span>
-                            <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
                             <%# RenderImageGallery(Eval("ImageUrls"), Eval("Name"), Container.ItemIndex = 0, Eval("HotelId")) %>
 
                             <button type="button" class="wishlist-heart" aria-label="В избранное" aria-pressed="false">
@@ -623,9 +617,9 @@
                                 <%# HotelMicrodata(Container.DataItem) %>
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
-                                        <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                        <h2 class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></h2>
                                                                         <div class="hotel-distance-row">
-                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
+                                        <%# CenterDistanceHtml(Eval("Latitude"), Eval("Longitude")) %>
                                         <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
                                             <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
                                         </asp:panel>
@@ -701,7 +695,7 @@
                         <div class="hotel-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="feed"
                              itemscope itemtype="https://schema.org/ItemList"></headertemplate>
                     <itemtemplate>
-                        <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("HotelUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
+                        <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-hotel-name='<%# H(Eval("Name")) %>' data-hotel-price='<%# H(FormatYandexPrice(Eval("Price"), Eval("Currency"))) %>' data-hotel-type='<%# H(CardHotelTypeLabel(Container.DataItem)) %>' data-hotel-image='<%# H(Eval("ImageUrl")) %>' data-map-url='<%# MapCardUrl(Eval("HotelUrl"), Eval("HotelId"), Eval("Latitude"), Eval("Longitude")) %>'
                              itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
                             <meta itemprop="position" content='<%# Container.ItemIndex + 1 %>' />
                             <%-- Прозрачная ссылка на всю карточку. Настоящий <a> вместо
@@ -711,10 +705,6 @@
                                  пустую страницу. См. Landing.aspx.vb.HotelCardLink. --%>
                             <%# HotelCardLink(Eval("HotelUrl"), Eval("Name"), Eval("HotelId")) %>
 
-                            <span class="price_deal" style="display:none"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
-                            <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
-                            <span class="badge" style="display:none"><%# H(Eval("TypeHotel")) %></span>
-                            <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
                             <%# RenderImageGallery(Eval("ImageUrls"), Eval("Name"), Container.ItemIndex = 0, Eval("HotelId")) %>
 
                             <button type="button" class="wishlist-heart" aria-label="В избранное" aria-pressed="false">
@@ -729,9 +719,9 @@
                                 <%# HotelMicrodata(Container.DataItem) %>
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
-                                        <span class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></span>
+                                        <h2 class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></h2>
                                                                         <div class="hotel-distance-row">
-                                        <span class="center-distance"><%# H(FormatCenterDistance(Eval("Latitude"), Eval("Longitude"))) %></span>
+                                        <%# CenterDistanceHtml(Eval("Latitude"), Eval("Longitude")) %>
                                         <asp:panel id="pnlDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
                                             <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
                                         </asp:panel>
@@ -962,7 +952,7 @@
              locationModal: те три вкладки взаимоисключающие фильтры места (выбор одной
              сбрасывает остальные), а гостиница ничего не фильтрует — она уводит на свою
              страницу. Оформление общее, классы location-modal* те же. --%>
-        <div id="hotelModalBackdrop" class="modal-backdrop" onclick="closeHotelModal()"></div>
+        <div id="hotelModalBackdrop" class="modal-backdrop" onclick="closeHotelModal()" role="button" tabindex="0" aria-label="Закрыть" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();closeHotelModal();}"></div>
         <div class="location-modal" id="hotelModal" data-city-name="<%= H(ResolvedCityName) %>">
             <div class="location-modal-header">
                 <span>Отель по названию</span>
@@ -978,7 +968,7 @@
         </div>
 
         <% If AvailableMetroStations.Count > 0 OrElse AvailableDistricts.Count > 0 OrElse AvailableBeaches.Count > 0 Then %>
-        <div id="locationModalBackdrop" class="modal-backdrop" onclick="closeLocationModal()"></div>
+        <div id="locationModalBackdrop" class="modal-backdrop" onclick="closeLocationModal()" role="button" tabindex="0" aria-label="Закрыть" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();closeLocationModal();}"></div>
         <div class="location-modal" id="locationModal"
              data-city-id="<%= ResolvedCityId %>"
              data-selected-metro="<%= H(Q("metro")) %>"
@@ -1032,7 +1022,7 @@
         </div>
         <% End If %>
     <% End If %>
-    <script src="/landing.js?v=<%= HotelsFormat.AssetVersion("~/landing.js") %>"></script>
+    <script defer src="/landing.js?v=<%= HotelsFormat.AssetVersion("~/landing.js") %>"></script>
     <%-- Карта во весь экран (map-fullscreen-claude.js) — самый большой скрипт сайта, около
          104 КБ, и на загрузке он не нужен вовсе: всё, что он делает сразу, — дорисовывает
          кнопку "На карте" в карточках и вешает обработчик на "Показать на карте". Пока он
@@ -1078,7 +1068,7 @@
             }
         })();
     </script>
-    <script src="/wishlist.js?v=<%= HotelsFormat.AssetVersion("~/wishlist.js") %>"></script>
+    <script defer src="/wishlist.js?v=<%= HotelsFormat.AssetVersion("~/wishlist.js") %>"></script>
 
     <%-- Помощник по подбору жилья. Кнопка выводится, только если в web.config есть ключ
          (AssistantAgent.IsEnabled), и до прихода своих стилей она спрятана атрибутом hidden:

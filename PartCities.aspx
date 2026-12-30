@@ -89,6 +89,7 @@
         .district-link.is-active { background: #2563eb; color: #fff; }
         .district-clear { display: inline-block; margin-top: .5rem; font-size: .8125rem; color: #64748b; text-decoration: underline; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

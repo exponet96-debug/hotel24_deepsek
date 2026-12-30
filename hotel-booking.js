@@ -1,4 +1,4 @@
-﻿// Блок "Даты и гости" и карта "Где находится" на странице гостиницы /hotel/{id}.
+// Блок "Даты и гости" и карта "Где находится" на странице гостиницы /hotel/{id}.
 //
 // Даты и гости. Поля, календарь и попап гостей — готовые, из формы поиска: та же разметка,
 // те же стили (search-form.css), тот же скрипт (search-form.js). Второй календарь на сайте
@@ -874,8 +874,12 @@
     // h1 оставлен запасным вариантом: если span когда-нибудь уберут из разметки, в отчёте
     // будет хоть что-то, а не пустое поле.
     function hotelName() {
+        var head = document.querySelector('.hp-head');
+        var name = head && head.getAttribute ? (head.getAttribute('data-hotel-name') || '').trim() : '';
+        if (name) { return name; }
+
         var hidden = document.querySelector('.hp-head .title');
-        var name = hidden ? (hidden.textContent || '').trim() : '';
+        name = hidden ? (hidden.textContent || '').trim() : '';
         if (name) { return name; }
 
         var el = document.querySelector('.hp-head-name');

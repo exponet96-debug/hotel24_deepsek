@@ -117,7 +117,7 @@
      (его пишет установщик из _tools/h24-theme/drawer.snippet.html).
      22.12.2026: вынесено из разметки файлом: инлайн занимал ~290 КБ в каждой
      странице и не кэшировался браузером. --%>
-<script src="/drawer.js?v=<%= HotelsFormat.AssetVersion("~/drawer.js") %>"></script>
+<script defer src="/drawer.js?v=<%= HotelsFormat.AssetVersion("~/drawer.js") %>"></script>
 <%-- h24-drawer-ready-snippet:end --%>
 
 
@@ -160,4 +160,4 @@ function gtag() {dataLayer.push(arguments); }
 gtag("js", new Date());gtag("config", "G-SKK0LCWDQ7");</script>
     <% End If %>
 
-    <script src="/footer.js?v=<%= HotelsFormat.AssetVersion("~/footer.js") %>"></script>
+    <script defer src="/footer.js?v=<%= HotelsFormat.AssetVersion("~/footer.js") %>"></script>

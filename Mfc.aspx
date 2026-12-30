@@ -49,6 +49,7 @@
         .mall-cat-count { font-size: .75rem; color: #94a3b8; }
         .mall-cat.is-active .mall-cat-count { color: #dbeafe; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

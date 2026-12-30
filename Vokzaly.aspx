@@ -29,6 +29,7 @@
         }
         .street-chip:hover { border-color: #94a3b8; background: #f8fafc; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

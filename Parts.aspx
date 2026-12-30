@@ -50,6 +50,7 @@
         .resort-chip:hover { border-color: #4f46e5; background: #e0e7ff; }
         .resort-chip-count { font-size: .75rem; color: #6366f1; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

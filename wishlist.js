@@ -1,4 +1,4 @@
-﻿
+
 (function () {
     'use strict';
 
@@ -121,9 +121,9 @@
         var imgEl = card.querySelector('.myimg, .map-split-card-img');
         return {
             id: id,
-            name: ((nameEl || {}).textContent || '').trim() || 'Отель',
-            price: ((priceEl || {}).textContent || '').trim(),
-            image: extractBgImage(imgEl),
+            name: (card.getAttribute('data-hotel-name') || (nameEl || {}).textContent || '').trim() || 'Отель',
+            price: (card.getAttribute('data-hotel-price') || (priceEl || {}).textContent || '').trim(),
+            image: card.getAttribute('data-hotel-image') || extractBgImage(imgEl),
             url: isRealUrl ? id : '',
             addedAt: Date.now()
         };

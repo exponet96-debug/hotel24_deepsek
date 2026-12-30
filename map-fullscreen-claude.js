@@ -970,7 +970,7 @@
             var coordsNode = card.querySelector('.badge-way [data-lat][data-lng]');
             if (!coordsNode) return;
 
-            var priceText = (((card.querySelector('.price_deal') || {}).textContent || '').trim());
+            var priceText = ((card.getAttribute('data-hotel-price') || ((card.querySelector('.price_deal') || {}).textContent || '')).trim());
             if (!priceText) return;
 
             var offerInfoText = '';
@@ -1012,15 +1012,15 @@
                     parseFloat(coordsNode.getAttribute('data-lat')),
                     parseFloat(coordsNode.getAttribute('data-lng'))
                 ],
-                name: ((card.querySelector('.title') || {}).textContent || 'Отель').trim(),
+                name: ((card.getAttribute('data-hotel-name') || ((card.querySelector('.title') || {}).textContent || 'Отель')).trim()),
                 priceValue: priceDigits ? parseInt(priceDigits, 10) : null,
                 price: priceText.replace(/\s+/g, ' '),
                 url: cardUrl(card),
                 hotelId: card.getAttribute('data-hotel-id') || '',
-                img: extractBgImage(card.querySelector('.myimg')),
+                img: card.getAttribute('data-hotel-image') || extractBgImage(card.querySelector('.myimg')),
                 images: cardImages,
                 galleryId: galleryEl ? galleryEl.getAttribute('data-gallery-id') : '',
-                type: ((card.querySelector('.badge') || {}).textContent || '').trim(),
+                type: ((card.getAttribute('data-hotel-type') || ((card.querySelector('.badge') || {}).textContent || '')).trim()),
                 dest: ((card.querySelector('.badge-way') || {}).textContent || '').trim(),
                 offerInfo: offerInfoText,
                 amenityLabels: amenityLabels,

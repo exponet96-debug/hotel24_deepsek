@@ -21519,9 +21519,9 @@ namespace HotelsApp
         ''' который ставится внутрь элемента с itemprop="item". Тот же приём, что и на старых
         ''' страницах объектов (csstest4.aspx): ItemList → ListItem → item=Hotel.
         '''
-        ''' Отдаём только те свойства, которые реально есть: пустой meta хуже отсутствующего,
-        ''' а AggregateRating без количества отзывов поисковик считает невалидным — поэтому
-        ''' оценка идёт в разметку только вместе с числом отзывов.
+        ''' Отдаём только те свойства, которые реально есть. 30.12.2026: aggregateRating теперь
+        ''' выводится по реальной оценке; reviewCount добавляется только при ненулевом счётчике
+        ''' (в bigdata total_review_count везде 0 — выдумывать число отзывов нельзя).
         '''
         ''' Название здесь не дублируется: itemprop="name" висит на видимом заголовке
         ''' карточки (см. Landing.aspx) — поисковики предпочитают видимый текст.
@@ -21622,11 +21622,15 @@ namespace HotelsApp
                 sb.Append("</span>")
             end if
 
-            if rating.HasValue andalso rating.Value > 0 andalso reviewCount.HasValue andalso reviewCount.Value > 0 then
+            ' 30.12.2026: aggregateRating отдаём уже при наличии оценки; reviewCount — только когда
+            ' он реально ненулевой (в bigdata total_review_count сейчас везде 0 — выдумывать счётчик нельзя).
+            if rating.HasValue andalso rating.Value > 0 then
                 sb.Append("<span itemprop=""aggregateRating"" itemscope itemtype=""https://schema.org/AggregateRating"">")
                 sb.Append("<meta itemprop=""ratingValue"" content=""").Append(rating.Value.ToString("0.0", inv)).Append(""" />")
                 sb.Append("<meta itemprop=""bestRating"" content=""5"" />")
-                sb.Append("<meta itemprop=""reviewCount"" content=""").Append(reviewCount.Value.ToString(inv)).Append(""" />")
+                if reviewCount.HasValue andalso reviewCount.Value > 0 then
+                    sb.Append("<meta itemprop=""reviewCount"" content=""").Append(reviewCount.Value.ToString(inv)).Append(""" />")
+                end if
                 sb.Append("</span>")
             end if
 

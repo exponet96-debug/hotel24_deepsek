@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Globalization
 Imports System.Linq
@@ -199,16 +199,7 @@ Public Class SearchForm
         ' До первой реальной отправки формы checkin/checkout/adults ещё нет в URL — берём те же
         ' значения по умолчанию, что подставляются в сами поля формы (см. ниже в разметке),
         ' чтобы кнопка сразу показывала полную сводку, а не только город.
-        Dim checkIn As String = Q("checkin")
-        If String.IsNullOrEmpty(checkIn) Then
-            checkIn = DateTime.Today.ToString("yyyy-MM-dd")
-        End If
-        Dim checkOut As String = Q("checkout")
-        If String.IsNullOrEmpty(checkOut) Then
-            checkOut = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")
-        End If
-
-        Dim datesPart As String = FormatCompactDates(checkIn, checkOut)
+        Dim datesPart As String = FormatCompactDates(GetInitialCheckIn(), GetInitialCheckOut())
         If Not String.IsNullOrEmpty(datesPart) Then
             parts.Add(datesPart)
         End If
@@ -216,12 +207,7 @@ Public Class SearchForm
         ' Сводка на компактной кнопке должна называть то же число, что стоит в полях формы:
         ' сначала адрес, потом переданное страницей (DefaultAdultsCount), и только потом общее
         ' значение. Иначе на странице гостиницы кнопка обещала бы двоих, а уходил бы один.
-        Dim adults As String = Q("adults")
-        If String.IsNullOrEmpty(adults) Then adults = DefaultAdultsCount
-        Dim adultsNum As Integer
-        If String.IsNullOrEmpty(adults) OrElse Not Integer.TryParse(adults, adultsNum) OrElse adultsNum <= 0 Then
-            adultsNum = 2
-        End If
+        Dim adultsNum As Integer = GetInitialAdultsCount()
 
         Dim childrenCount As Integer = GetChildrenCount(Q("children_ages"))
         Dim guestsTotal As Integer = adultsNum + childrenCount
@@ -306,6 +292,43 @@ Public Class SearchForm
             word = "детей"
         End If
         Return count & " " & word
+    End Function
+
+    Private Function GetInitialCheckIn() As String
+        Return HttpUtility.HtmlDecode(StayValue("checkin", DateTime.Today.ToString("yyyy-MM-dd"), DefaultCheckIn))
+    End Function
+
+    Private Function GetInitialCheckOut() As String
+        Return HttpUtility.HtmlDecode(StayValue("checkout", DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"), DefaultCheckOut))
+    End Function
+
+    ''' <summary>Одно число взрослых для скрытого поля, подписи и стартового значения степпера.</summary>
+    Protected Function GetInitialAdultsCount() As Integer
+        Dim adults As String = HttpUtility.HtmlDecode(StayValue("adults", "2", DefaultAdultsCount))
+        Dim adultsNum As Integer
+        If Integer.TryParse(adults, adultsNum) AndAlso adultsNum > 0 Then
+            Return adultsNum
+        End If
+        Return 2
+    End Function
+
+    ''' <summary>Тот же текст, что yaUpdateDisplay в search-form.js, но уже в серверном HTML.</summary>
+    Protected Function GetInitialDateDisplay() As String
+        Dim checkInDate As DateTime
+        Dim checkOutDate As DateTime
+        Dim hasIn As Boolean = DateTime.TryParse(GetInitialCheckIn(), CultureInfo.InvariantCulture, DateTimeStyles.None, checkInDate)
+        Dim hasOut As Boolean = DateTime.TryParse(GetInitialCheckOut(), CultureInfo.InvariantCulture, DateTimeStyles.None, checkOutDate)
+        If Not hasIn Then Return "Когда едем?"
+
+        Dim monthNamesShort As String() = {"янв.", "февр.", "марта", "апр.", "мая", "июня", "июля", "авг.", "сент.", "окт.", "нояб.", "дек."}
+        If hasOut Then
+            If checkInDate.Year = checkOutDate.Year AndAlso checkInDate.Month = checkOutDate.Month Then
+                Return checkInDate.Day & " – " & checkOutDate.Day & " " & monthNamesShort(checkInDate.Month - 1)
+            End If
+            Return checkInDate.Day & " " & monthNamesShort(checkInDate.Month - 1) & " – " &
+                   checkOutDate.Day & " " & monthNamesShort(checkOutDate.Month - 1)
+        End If
+        Return checkInDate.Day & " " & monthNamesShort(checkInDate.Month - 1) & " – …"
     End Function
 
     ''' <summary>

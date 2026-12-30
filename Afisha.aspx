@@ -95,6 +95,7 @@
         .afisha-cta a { color: #2563eb; }
         .afisha-source { font-size: .8125rem; color: #94a3b8; margin: 1.5rem 0 0; }
     </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

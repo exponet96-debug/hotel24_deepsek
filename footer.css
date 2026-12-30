@@ -7325,3 +7325,22 @@ html[data-theme='dark'] #landingLayout .street-matched-title { color: #e6eaef; }
     margin-top: .375rem;
 }
 html[data-theme='dark'] #landingLayout .street-matched .hotel-card .hotel-city { color: #bfdbfe; background: #1e3a5f; }
+/* 30.12.2026: имена отелей — h2, визуально как прежний span. */
+.hotel-card h2.hotel-name { margin: 0; }
+
+/* 30.12.2026: видимая маркировка партнёрских (рекламных) ссылок на цену и наличие мест. */
+.partner-ad-disclosure {
+    margin: 0 0 .5rem;
+    font-size: .75rem;
+    line-height: 1.3;
+    color: #64748b;
+}
+.partner-ad-mark {
+    display: inline-block;
+    margin-right: .25rem;
+    padding: .05rem .35rem;
+    border: 1px solid #94a3b8;
+    border-radius: .25rem;
+    font-weight: 700;
+    color: #475569;
+}

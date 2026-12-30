@@ -2170,3 +2170,11 @@ window.addEventListener('popstate', function (e) {
     if (window.__hotelMapOverlayOpen || window.__hotelDrawerOpen || (e.state && e.state.hotelMapOpen)) return;
     ajaxNavigate(window.location.href, false);
 });
+
+// 30.12.2026: Esc закрывает открытые модальные панели лендинга.
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') { return; }
+    if (typeof closeAllPanels === 'function') { closeAllPanels(); }
+    if (typeof closeHotelModal === 'function') { closeHotelModal(); }
+    if (typeof closeCurrencyModal === 'function') { closeCurrencyModal(); }
+});

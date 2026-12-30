@@ -53,6 +53,7 @@
         .district-link.is-active .metro-line-dot { outline: 2px solid #fff; outline-offset: 1px; }
         .district-clear { display: inline-block; margin-top: .5rem; font-size: .8125rem; color: #64748b; text-decoration: underline; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

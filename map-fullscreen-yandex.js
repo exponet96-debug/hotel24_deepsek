@@ -246,7 +246,7 @@
             var coordsNode = card.querySelector('.badge-way [data-lat][data-lng]');
             if (!coordsNode) return;
 
-            var priceText = (((card.querySelector('.price_deal') || {}).textContent || '').trim());
+            var priceText = ((card.getAttribute('data-hotel-price') || ((card.querySelector('.price_deal') || {}).textContent || '')).trim());
             if (!priceText) return;
 
             hotels.push({
@@ -254,14 +254,14 @@
                     parseFloat(coordsNode.getAttribute('data-lat')),
                     parseFloat(coordsNode.getAttribute('data-lng'))
                 ],
-                name: ((card.querySelector('.title') || {}).textContent || 'Отель').trim(),
+                name: ((card.getAttribute('data-hotel-name') || ((card.querySelector('.title') || {}).textContent || 'Отель')).trim()),
                 price: priceText.replace(/\s+/g, ' '),
                 // Адрес — с датами, выбранными в панели (data-map-url у карточки уже собран
                 // сервером под даты страницы, поэтому переписываем их здесь).
                 url: withStayDates(card.getAttribute('data-map-url') || card.href),
                 hotelId: card.getAttribute('data-hotel-id') || '',
-                img: extractBgImage(card.querySelector('.myimg')),
-                type: ((card.querySelector('.badge') || {}).textContent || '').trim(),
+                img: card.getAttribute('data-hotel-image') || extractBgImage(card.querySelector('.myimg')),
+                type: ((card.getAttribute('data-hotel-type') || ((card.querySelector('.badge') || {}).textContent || '')).trim()),
                 dest: ((card.querySelector('.badge-way') || {}).textContent || '').trim()
             });
         });

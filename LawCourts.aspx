@@ -39,6 +39,7 @@
         }
         .mall-count { margin-bottom: .75rem; font-size: .8125rem; color: #64748b; }
 </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

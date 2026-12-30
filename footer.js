@@ -198,7 +198,7 @@ function isOwnSiteUrl(href) {
 }
 
 /* Название и цена карточки — чтобы в отчёте был виден не только факт перехода.
-   Читаются из скрытых span'ов самой карточки (.title/.price_deal, см. Landing.aspx):
+   Читаются из data-hotel-name/data-hotel-price карточки (старые карточки — из скрытых .title/.price_deal):
    других данных о гостинице в разметке нет, а выдумывать их неоткуда. Чего не нашли —
    того не отправляем: пустой параметр в отчёте хуже отсутствующего. */
 function partnerOutboundCardInfo(context) {
@@ -211,6 +211,10 @@ function partnerOutboundCardInfo(context) {
     var name = context.name || '';
     var priceText = context.price ? String(context.price) : '';
 
+    if (card && card.getAttribute) {
+        if (!name) name = card.getAttribute('data-hotel-name') || '';
+        if (!priceText) priceText = card.getAttribute('data-hotel-price') || '';
+    }
     if (card && card.querySelector) {
         if (!name) {
             var nameEl = card.querySelector('.title');

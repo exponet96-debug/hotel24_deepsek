@@ -81,6 +81,7 @@
         .guide-cta ul { margin: 0 0 .75rem; padding-left: 1.25rem; line-height: 1.7; list-style: disc outside; }
         .guide-cta a { color: #2563eb; }
     </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <header class="site-header">

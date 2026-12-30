@@ -1,4 +1,4 @@
-﻿
+
 
 var yaSuggestTimer = null;
 var yaSuggestHideTimer = null;
@@ -808,7 +808,7 @@ document.addEventListener('click', function () {
     document.querySelectorAll('.ya-cal-popup.open').forEach(function (p) { p.classList.remove('open'); });
 });
 
-document.addEventListener('DOMContentLoaded', yaInitDatesFromInputs);
+document.addEventListener('DOMContentLoaded', function () { yaInitDatesFromInputs(); yaInitGuestsFromInputs(); });
 
 var yaAdultsCount = 2;
 var yaChildrenAges = [];
@@ -922,3 +922,9 @@ document.addEventListener('click', function () {
     document.querySelectorAll('.ya-guests-popup.open').forEach(function (p) { p.classList.remove('open'); });
 });
 
+// 30.12.2026: закрытие формы поиска с клавиатуры (Esc).
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') { return; }
+    var form = document.getElementById('yaSearchBar');
+    if (form && form.classList.contains('open')) { yaToggleSearchForm(); }
+});

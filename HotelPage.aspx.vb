@@ -1,4 +1,4 @@
-﻿Imports System
+Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Globalization
@@ -1917,7 +1917,7 @@ Public Class HotelPage
     '''
     ''' Эта страница лежит в серверном кэше целиком (см. ApplyOutputCaching), и значок,
     ''' выведенный обычным способом, застрял бы в нём вместе с разметкой: следующие
-    ''' посетители увидели бы букву чужой почты, а в подсказке — чужой адрес. Поэтому
+    ''' посетители увидели бы букву чужой почты. Поэтому
     ''' Response.WriteSubstitution: в кэш ложится место под значок, а собирается он заново
     ''' на каждый запрос (HotelsApp.Accounts.HeaderAvatarForCache).
     '''

@@ -59,6 +59,7 @@
 
         .hotel-gallery-track > *:not(:first-child) { display: none !important; }
     </style>
+    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
 <body>
     <%-- Устаревший поиск не показываем даже по кнопке «назад».
@@ -650,7 +651,7 @@
                     <div class="<%= HotelListClass() %>">
                         <asp:repeater id="rptYandexHotels" runat="server">
                             <itemtemplate>
-                                <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("LocalMatch")) %>'>
+                                <div class="hotel-card h-card" data-hotel-id='<%# Eval("HotelId") %>' data-hotel-name='<%# H(Eval("Name")) %>' data-hotel-price='<%# H(FormatYandexPrice(Eval("Price"), Eval("Currency"))) %>' data-hotel-type='<%# GetAccommTypeLabel(Eval("AccommType").ToString()) %>' data-hotel-image='<%# H(Eval("ImageUrl")) %>' data-map-url='<%# MapCardUrl(Eval("LandingUrl"), Eval("HotelId"), Eval("LocalMatch")) %>'>
                                     <%-- Прозрачная ссылка на всю карточку. Настоящий <a> вместо
                                          window.open из обработчика ниже: тот режет блокировщик
                                          всплывающих окон во встроенных браузерах, переход уходил в
@@ -659,10 +660,6 @@
                                          HotelsFormat.HotelCardLinkHtml. --%>
                                     <%# HotelCardLink(Eval("LandingUrl"), Eval("Name"), Eval("HotelId"), Eval("LocalMatch")) %>
 
-                                    <span class="price_deal" style="display:none"><%# FormatYandexPrice(Eval("Price"), Eval("Currency")) %></span>
-                                    <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
-                                    <span class="badge" style="display:none"><%# GetAccommTypeLabel(Eval("AccommType").ToString()) %></span>
-                                    <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
                                     <%# RenderImageGallery(Eval("ImageUrls"), Eval("Name"), Container.ItemIndex = 0) %>
 
                                     <button type="button" class="wishlist-heart" aria-label="В избранное" aria-pressed="false">
@@ -671,7 +668,7 @@
                                     <div class="hotel-card-body">
                                         <div class="hotel-main">
                                             <div class="hotel-name-row">
-                                                <span class="hotel-name"><%# H(Eval("Name")) %></span>
+                                                <h2 class="hotel-name"><%# H(Eval("Name")) %></h2>
                                                 <span class='<%# "rating-pill" & If(Eval("Rating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("Rating")) %></span>
                                             </div>
                                             <%-- Порядок строк карточки — тот же, что на лендинге
@@ -784,12 +781,8 @@
                         <div class="<%= HotelListClass() %>"></headertemplate>
                     <itemtemplate>
 
-                        <div class="hotel-card h-card" data-map-url='#local-<%# Coord(Eval("Latitude")) %>-<%# Coord(Eval("Longitude")) %>'>
+                        <div class="hotel-card h-card" data-hotel-name='<%# H(Eval("Name")) %>' data-hotel-price='<%# H(Eval("PricePerNight", "{0:C0}")) %>' data-hotel-type='<%# H(Eval("TypeHotel")) %>' data-hotel-image='<%# H(Eval("ImageUrl")) %>' data-map-url='#local-<%# Coord(Eval("Latitude")) %>-<%# Coord(Eval("Longitude")) %>'>
 
-                            <span class="price_deal" style="display:none"><%# Eval("PricePerNight", "{0:C0}") %></span>
-                            <span class="title" style="display:none"><%# H(Eval("Name")) %></span>
-                            <span class="badge" style="display:none"><%# H(Eval("TypeHotel")) %></span>
-                            <div class="myimg" style='display:none;background-image:url("<%# H(Eval("ImageUrl")) %>")'></div>
                             <asp:panel id="pnlPhoto" runat="server" cssclass="hotel-photo" visible='<%# not String.IsNullOrEmpty(Eval("ImageUrl").ToString()) %>'>
                                 <img src='<%# H(Eval("ImageUrl")) %>' alt='<%# H(Eval("Name")) %>' <%# ImagePriorityAttrs(Container.ItemIndex = 0) %> onerror="this.parentElement.classList.add('broken')" />
                             </asp:panel>
@@ -803,7 +796,7 @@
                             <div class="hotel-card-body">
                                 <div class="hotel-main">
                                     <div class="hotel-name-row">
-                                        <span class="hotel-name"><%# H(Eval("Name")) %></span>
+                                        <h2 class="hotel-name"><%# H(Eval("Name")) %></h2>
                                         <span class='<%# "rating-pill" & If(Eval("GuestRating") Is Nothing, " na", "") %>'><%# FormatRating(Eval("GuestRating")) %></span>
                                     </div>
                                     <%-- Тот же порядок, что в карточке выше: название → тип и

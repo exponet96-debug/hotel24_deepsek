@@ -2959,6 +2959,18 @@ Public Class Landing
         Return SiteRoot & "/og-hotel24.png"
     End Function
 
+    ''' <summary>Параметр страницы для canonical/og:url: первая страница остаётся без query, остальные — self-canonical.</summary>
+    Private Function CanonicalPageQuerySuffix() As String
+        If CurrentPageNumber > 1 Then
+            Return "?page=" & CurrentPageNumber.ToString(CultureInfo.InvariantCulture)
+        End If
+        Return ""
+    End Function
+
+    Private Function WithCanonicalPage(path As String) As String
+        Return path & CanonicalPageQuerySuffix()
+    End Function
+
     Protected Function CanonicalLinkPath() As String
         Dim canonical As HotelsDb.CanonicalPlace = CanonicalPlaceRecord()
 
@@ -2966,27 +2978,26 @@ Public Class Landing
             Dim basePath As String = "/" & HotelsFormat.UrlSlug(ResolvedCityUrl) & "/" & ResolvedCityId
 
             If ResolvedRestaurantId > 0 AndAlso canonical.PlaceId <> ResolvedRestaurantId Then
-                Return basePath & "/restaurants/" & RestaurantUrlSlug & "/" &
-                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture)
+                Return WithCanonicalPage(basePath & "/restaurants/" & RestaurantUrlSlug & "/" &
+                                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture))
             End If
 
             If ResolvedFactoryId > 0 AndAlso canonical.PlaceId <> ResolvedFactoryId Then
-                Return basePath & "/factories/" & FactoryUrlSlug & "/" &
-                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture)
+                Return WithCanonicalPage(basePath & "/factories/" & FactoryUrlSlug & "/" &
+                                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture))
             End If
 
             If ResolvedMetroId > 0 AndAlso canonical.PlaceId <> ResolvedMetroId Then
                 Dim canonicalSlug As String = If(Not String.IsNullOrEmpty(canonical.PlaceSlug),
                                                  canonical.PlaceSlug, HotelsFormat.Slugify(ResolvedMetroName))
 
-                Return basePath & "/metro/" & HttpUtility.UrlPathEncode(canonicalSlug) & "/" &
-                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture)
+                Return WithCanonicalPage(basePath & "/metro/" & HttpUtility.UrlPathEncode(canonicalSlug) & "/" &
+                                       canonical.PlaceId.ToString(CultureInfo.InvariantCulture))
             End If
         End If
 
-        Return CanonicalPath()
+        Return WithCanonicalPage(CanonicalPath())
     End Function
-
     Protected Function CanonicalPath() As String
         Dim basePath As String = "/" & HotelsFormat.UrlSlug(ResolvedCityUrl) & "/" & ResolvedCityId
         If ResolvedVokId > 0 Then
@@ -3212,7 +3223,7 @@ Public Class Landing
     ''' то, что передали (используется в едином select'е сортировки: дешевле/дороже/ближе/дальше).
     ''' </summary>
     Protected Function SortOptionUrl(sortKey As String) As String
-        Dim overrideValues As New Dictionary(Of String, String) From {{"sort", sortKey}, {"page", "1"}}
+        Dim overrideValues As New Dictionary(Of String, String) From {{"sort", sortKey}, {"page", ""}}
         Return BuildUrl(overrideValues)
     End Function
 
@@ -6243,6 +6254,13 @@ Public Class Landing
     ''' "" — если ориентир неизвестен или у отеля нет координат; в разметке пустая подпись
     ''' просто не показывается.
     ''' </summary>
+    ''' <summary>Готовая разметка центральной плашки расстояния; пустое значение не выводится вовсе.</summary>
+    Protected Function CenterDistanceHtml(latValue As Object, lngValue As Object) As String
+        Dim text As String = FormatCenterDistance(latValue, lngValue)
+        If String.IsNullOrEmpty(text) Then Return ""
+        Return "<span class=""center-distance"">" & H(text) & "</span>"
+    End Function
+
     Protected Function FormatCenterDistance(latValue As Object, lngValue As Object) As String
         If latValue Is Nothing OrElse lngValue Is Nothing Then
             Return ""
@@ -6339,6 +6357,18 @@ Public Class Landing
         Return HotelsFormat.HotelMicrodata(item)
     End Function
 
+    ''' <summary>Тип размещения строкой для data-hotel-type (BigData или YandexHotel).</summary>
+    Protected Function CardHotelTypeLabel(item As Object) As String
+        Dim local As BigDataHotel = TryCast(item, BigDataHotel)
+        If local IsNot Nothing Then
+            Return If(local.TypeHotel, "")
+        End If
+        Dim remote As YandexHotel = TryCast(item, YandexHotel)
+        If remote IsNot Nothing Then
+            Return HotelsDb.AccommTypeLabelFor(If(remote.AccommType, ""))
+        End If
+        Return ""
+    End Function
     Protected Function FormatReviewCount(value As Object) As String
         Return HotelsFormat.FormatReviewCount(value)
     End Function
@@ -6369,13 +6399,12 @@ Public Class Landing
     ''' по количеству (раньше здесь список резался до 5 штук).
     ''' </summary>
     ''' <summary>
-    ''' deferFirstImage: True — фото карточек грузятся не все сразу при открытии страницы, а
-    ''' по мере подхода карточки к экрану (наблюдатель hotelPhotoLazyInit в landing.js). На
-    ''' выдаче из двух десятков карточек нативного loading="lazy" для этого не хватает, см.
-    ''' HotelsFormat.RenderImageGallery. Первая карточка (isPriority) грузится сразу как была.
+    ''' 30.12.2026: отдаём src сразу и полагаемся на нативный loading="lazy" (кроме первой
+    ''' приоритетной карточки). Так фото остаются в HTML без JS; прежний data-src-наблюдатель
+    ''' больше не нужен для начальных карточек (остаётся для догружаемых дополнительных фото).
     ''' </summary>
     Protected Function RenderImageGallery(imageUrlsValue As Object, nameValue As Object, Optional isPriority As Boolean = False, Optional hotelIdValue As Object = Nothing) As String
-        Return HotelsFormat.RenderImageGallery(imageUrlsValue, nameValue, isPriority, Convert.ToString(hotelIdValue), True)
+        Return HotelsFormat.RenderImageGallery(imageUrlsValue, nameValue, isPriority, Convert.ToString(hotelIdValue), False)
     End Function
 
     ''' <summary>

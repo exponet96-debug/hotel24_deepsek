@@ -870,10 +870,10 @@
         <%-- Шапка: название со звёздами и кнопками, под ним оценка с отзывами и адресом,
              справа кнопка брони с ценой, ниже несколько удобств с иконками.
 
-             data-map-url и скрытые .title/.price_deal/.myimg — не декорация: по ним работает
-             сердечко "в избранное" (wishlist.js читает карточку именно так, см. cardData).
-             Ровно та же пара атрибутов стоит на карточках выдачи, поэтому своего кода для
-             избранного на этой странице не понадобилось. --%>
+             data-map-url и data-hotel-name/data-hotel-price/data-hotel-image — не декорация: по ним
+             работает сердечко "в избранное" (wishlist.js читает карточку именно так, см. cardData).
+             Те же data-атрибуты стоят на карточках выдачи, поэтому своего кода для избранного
+             на этой странице не понадобилось. --%>
         <%-- Форма поиска на странице СКРЫТА (см. правило .ya-mobile-search-row и др. в
              стилях выше) — решение владельца: повторный поиск отсюда уводил со страницы,
              а даты и гости правятся в форме «Даты и гости». Сам контрол убрать нельзя:
@@ -881,10 +881,7 @@
              «Даты и гости» одалживает их на время выбора (hotel-booking.js). --%>
         <uc:SearchForm runat="server" id="SearchFormControl" />
 
-        <div class="hp-head" data-map-url="<%= H(BookingUrl()) %>">
-            <span class="title" style="display:none"><%= H(ResolvedHotel.Name) %></span>
-            <span class="price_deal" style="display:none"><%= H(FormattedPrice()) %></span>
-            <div class="myimg" style='display:none;background-image:url("<%= H(ResolvedHotel.ImageUrl) %>")'></div>
+        <div class="hp-head" data-map-url="<%= H(BookingUrl()) %>" data-hotel-name="<%= H(ResolvedHotel.Name) %>" data-hotel-price="<%= H(FormattedPrice()) %>" data-hotel-image="<%= H(ResolvedHotel.ImageUrl) %>">
 
             <%-- Кнопок в шапке больше нет: «Поделиться» и сердечко избранного убрал
                  владелец — h1 должен быть во всю ширину. --%>

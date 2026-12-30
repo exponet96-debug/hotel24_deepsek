@@ -1,7 +1,6 @@
 <%@ Control Language="VB" AutoEventWireup="true" CodeFile="SearchForm.ascx.vb" Inherits="SearchForm" %>
 <%@ Import Namespace="HotelsApp" %>
 
-    <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 <div class="ya-search-wrap">
 
     <div class="ya-mobile-search-row">
@@ -28,7 +27,7 @@
         </button>
     </div>
 
-    <div id="yaSearchBackdrop" class="modal-backdrop" onclick="yaToggleSearchForm()"></div>
+    <div id="yaSearchBackdrop" class="modal-backdrop" onclick="yaToggleSearchForm()" role="button" tabindex="0" aria-label="Закрыть" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();yaToggleSearchForm();}"></div>
 
     <%-- POST, а не GET: страница выдачи принимает параметры поиска только со своей
          подписью, а выдаёт её сервер в ответ на эту отправку — и тут же уводит редиректом
@@ -100,7 +99,7 @@
             </span>
             <div class="ya-field-text">
                 <label>Выбрать даты</label>
-                <span id="yaDateDisplay">Когда едем?</span>
+                <span id="yaDateDisplay"><%= HttpUtility.HtmlEncode(GetInitialDateDisplay()) %></span>
             </div>
             <input type="hidden" name="checkin" id="yaCheckinInput" value="<%= StayValue("checkin", DateTime.Today.ToString("yyyy-MM-dd"), DefaultCheckIn) %>" />
             <input type="hidden" name="checkout" id="yaCheckoutInput" value="<%= StayValue("checkout", DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"), DefaultCheckOut) %>" />
@@ -139,9 +138,9 @@
             <span class="ya-field-icon flaticon-users"></span>
             <div class="ya-field-text">
                 <label>Гости</label>
-                <span id="yaGuestsDisplay"><%= FormatGuestsDisplay(StayValue("adults", "2", DefaultAdultsCount), QH("children_ages")) %></span>
+                <span id="yaGuestsDisplay"><%= FormatGuestsDisplay(GetInitialAdultsCount().ToString(), QH("children_ages")) %></span>
             </div>
-            <input type="hidden" name="adults" id="yaAdultsInput" value="<%= StayValue("adults", "2", DefaultAdultsCount) %>" />
+            <input type="hidden" name="adults" id="yaAdultsInput" value="<%= GetInitialAdultsCount().ToString() %>" />
             <input type="hidden" name="children_ages" id="yaChildrenAgesInput" value="<%= QH("children_ages") %>" />
 
             <div class="ya-guests-popup" id="yaGuestsPopup" onclick="event.stopPropagation();">
@@ -152,7 +151,7 @@
                     </div>
                     <div class="ya-stepper">
                         <button type="button" class="ya-stepper-btn" onclick="yaAdjustAdults(-1)" aria-label="Меньше">−</button>
-                        <span class="ya-stepper-value" id="yaAdultsValue">2</span>
+                        <span class="ya-stepper-value" id="yaAdultsValue"><%= GetInitialAdultsCount().ToString() %></span>
                         <button type="button" class="ya-stepper-btn" onclick="yaAdjustAdults(1)" aria-label="Больше">+</button>
                     </div>
                 </div>
@@ -213,4 +212,4 @@
     <div class="ya-preloader-bar" aria-hidden="true"><span></span></div>
 </div>
 
-    <script src="/search-form.js?v=<%= HotelsFormat.AssetVersion("~/search-form.js") %>"></script>
+    <script defer src="/search-form.js?v=<%= HotelsFormat.AssetVersion("~/search-form.js") %>"></script>
