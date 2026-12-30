@@ -2429,12 +2429,20 @@ Public Class Landing
                 YandexResults = YandexResults.OrderBy(Function(h) h.DistanceKm).ToList()
         End Select
 
-        ' Блок «Гостиницы на этой улице»: фильтруем ПОЛНЫЙ YandexResults до нарезки
-        ' страницы, чтобы совпадения были видны на любой странице пагинации.
+        ' Блок «Гостиницы на этой улице»: улица гостиницы задаётся полем
+        ' bigdata.dbo.Hotels.street_id (проставляется link_hotels_street_id.sql), а не
+        ' разбором адреса. Фильтруем ПОЛНЫЙ YandexResults до нарезки страницы.
+        Dim matchedStreetHotelIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         If ResolvedStreetId > 0 Then
-            StreetMatchedHotels = YandexResults.
-                Where(Function(h) IsHotelAddressOnLandingStreet(h.Address)).
-                ToList()
+            Dim yandexStreetIds As Dictionary(Of String, Integer) =
+                HotelsDb.FetchHotelStreetIds(YandexResults.Select(Function(h) h.HotelId).ToList())
+            For Each h As YandexHotel In YandexResults
+                Dim sid As Integer
+                If yandexStreetIds.TryGetValue(h.HotelId, sid) AndAlso sid = ResolvedStreetId Then
+                    matchedStreetHotelIds.Add(h.HotelId)
+                End If
+            Next
+            StreetMatchedHotels = YandexResults.Where(Function(h) matchedStreetHotelIds.Contains(h.HotelId)).ToList()
         Else
             StreetMatchedHotels = New List(Of YandexHotel)()
         End If
@@ -2443,10 +2451,8 @@ Public Class Landing
         ' Основной список листаем из оставшихся (mainResults), а totalCount оставляем
         ' общим: «Всего найдено» и H1 считают и блок тоже.
         Dim mainResults As List(Of YandexHotel) = YandexResults
-        If StreetMatchedHotels.Count > 0 Then
-            mainResults = YandexResults.
-                Where(Function(h) Not IsHotelAddressOnLandingStreet(h.Address)).
-                ToList()
+        If matchedStreetHotelIds.Count > 0 Then
+            mainResults = YandexResults.Where(Function(h) Not matchedStreetHotelIds.Contains(h.HotelId)).ToList()
         End If
 
         ' Пагинация — API отдаёт весь список одним ответом (без токена следующей страницы для
@@ -3671,9 +3677,10 @@ Public Class Landing
         ' Всё, что ниже (минимальная цена для текста страницы, разметка), считается уже по ним.
         ApplyOstrovokLivePrices(pageItems, lat, lng)
 
-        ' Блок «Гостиницы на этой улице» — только на улично лендинге. В статике SQL
-        ' отдаёт лишь текущую страницу, поэтому для совпадений по адресу добираем всю
-        ' выдачу тем же поиском (до 1000 позиций; на обычных улицах их десятки).
+        ' Блок «Гостиницы на этой улице» — только на улично лендинге. Берём отели с
+        ' bigdata.dbo.Hotels.street_id = ResolvedStreetId (поле заполнено
+        ' link_hotels_street_id.sql). В статике SQL отдаёт лишь текущую страницу,
+        ' поэтому для поиска таких отелей добираем всю выдачу тем же поиском.
         ' В живой ветке список перезапишет BindYandexFilteredResults из полного YandexResults.
         StreetMatchedHotels = New List(Of YandexHotel)()
         If ResolvedStreetId > 0 AndAlso Not ShouldUseLiveYandexSearch() AndAlso totalCount > 0 Then
@@ -3692,8 +3699,13 @@ Public Class Landing
                 End If
             End If
 
+            Dim candidateStreetIds As Dictionary(Of String, Integer) =
+                HotelsDb.FetchHotelStreetIds(candidates.Select(Function(h) h.HotelId).ToList())
+            Dim matchedCandidateIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             For Each candidate As BigDataHotel In candidates
-                If IsHotelAddressOnLandingStreet(candidate.Address) Then
+                Dim sid As Integer
+                If candidateStreetIds.TryGetValue(candidate.HotelId, sid) AndAlso sid = ResolvedStreetId Then
+                    matchedCandidateIds.Add(candidate.HotelId)
                     StreetMatchedHotels.Add(ToStreetMatchedHotel(candidate))
                 End If
             Next
@@ -3703,7 +3715,7 @@ Public Class Landing
             ' totalCount остаётся исходным: «Всего найдено» и H1 считают и блок тоже.
             If StreetMatchedHotels.Count > 0 Then
                 Dim mainCandidates As List(Of BigDataHotel) = candidates.
-                    Where(Function(h) Not IsHotelAddressOnLandingStreet(h.Address)).
+                    Where(Function(h) Not matchedCandidateIds.Contains(h.HotelId)).
                     ToList()
                 totalPages = Math.Max(1, CInt(Math.Ceiling(mainCandidates.Count / CDbl(PageSize))))
                 If clampedPageNumber > totalPages Then clampedPageNumber = totalPages
@@ -3769,47 +3781,6 @@ Public Class Landing
     End Sub
 
 
-
-    ''' <summary>
-    ''' Совпадает ли улица в адресе гостиницы с улицей этого лендинга. Сравнение
-    ''' нормализованное: регистр, «ё/е» и пунктуация не важны. Адрес BigData:
-    ''' «Москва, Абельмановская улица, 9, стр. 1» → ищем «Абельмановская улица».
-    ''' </summary>
-    Private Function IsHotelAddressOnLandingStreet(addressValue As String) As Boolean
-        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetName) OrElse
-           String.IsNullOrEmpty(addressValue) Then
-            Return False
-        End If
-
-        Dim streetNorm As String = NormalizeStreetAddressText(ResolvedStreetName)
-        Dim addressNorm As String = NormalizeStreetAddressText(addressValue)
-        If streetNorm.Length = 0 OrElse addressNorm.Length = 0 Then
-            Return False
-        End If
-
-        Return (" " & addressNorm & " ").IndexOf(" " & streetNorm & " ", StringComparison.Ordinal) >= 0
-    End Function
-
-    ''' <summary>Нижний регистр, ё→е, вся пунктуация → один пробел (для сравнения улиц).</summary>
-    Private Shared Function NormalizeStreetAddressText(value As String) As String
-        If String.IsNullOrEmpty(value) Then
-            Return ""
-        End If
-
-        Dim lower As String = value.ToLowerInvariant().Replace("ё", "е")
-        Dim sb As New Text.StringBuilder()
-        Dim gap As Boolean = False
-        For Each ch As Char In lower
-            If Char.IsLetterOrDigit(ch) Then
-                If gap AndAlso sb.Length > 0 Then sb.Append(" "c)
-                gap = False
-                sb.Append(ch)
-            Else
-                gap = True
-            End If
-        Next
-        Return sb.ToString()
-    End Function
 
     ''' <summary>
     ''' Гостиница bigdata → тот же тип YandexHotel, чтобы блок «на этой улице»

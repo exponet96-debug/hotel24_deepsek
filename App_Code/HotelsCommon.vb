@@ -17111,6 +17111,70 @@ namespace HotelsApp
         End Function
 
         ''' <summary>
+        ''' street_id для набора hotel_id из bigdata.dbo.Hotels (новая колонка, см.
+        ''' link_hotels_street_id.sql). Возвращает только строки, где street_id IS NOT NULL;
+        ''' отсутствующие в словаре id — без улицы. Лёгкий запрос: без JSON и без остальных
+        ''' полей — нужен блоку «Гостиницы на этой улице» на лендинге (сравнение с
+        ''' z217499.dbo.street.street_id страницы).
+        ''' </summary>
+        Public Shared Function FetchHotelStreetIds(hotelIds as IEnumerable(Of String)) as Dictionary(Of String, Integer)
+            dim result as new Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+            if hotelIds is nothing then return result
+
+            dim ids = hotelIds.
+                Where(function(id) not String.IsNullOrWhiteSpace(id)).
+                Select(function(id) id.Trim()).
+                Distinct(StringComparer.OrdinalIgnoreCase).
+                ToList()
+            if ids.Count = 0 then return result
+
+            dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
+            if connStringSettings is nothing then return result
+
+            Try
+                using conn as new SqlConnection(connStringSettings.ConnectionString)
+                    conn.Open()
+                    ' SQL Server принимает не больше 2100 параметров в одном IN — идём порциями.
+                    dim offset as integer = 0
+                    while offset < ids.Count
+                        dim take as integer = Math.Min(1000, ids.Count - offset)
+                        dim paramNames as new List(Of String)()
+                        for i as integer = 0 to take - 1
+                            paramNames.Add("@id" & i)
+                        next
+
+                        dim sql as string =
+                            "SELECT [hotel_id], [street_id] FROM [" & BigDataDatabaseName & "].[dbo].[" & BigDataTableName & "] " &
+                            "WHERE [street_id] IS NOT NULL AND [hotel_id] IN (" & String.Join(",", paramNames) & ")"
+
+                        using cmd as new SqlCommand(sql, conn)
+                            for i as integer = 0 to take - 1
+                                cmd.Parameters.Add(paramNames(i), SqlDbType.NVarChar, 200).Value = ids(offset + i)
+                            next
+
+                            using reader as SqlDataReader = cmd.ExecuteReader()
+                                while reader.Read()
+                                    dim sid as Integer = ReadInt(reader, "street_id")
+                                    dim hid as String = ReadString(reader, "hotel_id")
+                                    if sid > 0 AndAlso not String.IsNullOrEmpty(hid) then
+                                        result(hid) = sid
+                                    end if
+                                end while
+                            end using
+                        end using
+
+                        offset += take
+                    end while
+                end using
+            Catch
+                ' Как и FetchBigDataHotelsByIds: не роняем страницу из-за необязательного
+                ' усиления блока — вернём то, что успели.
+                return result
+            End Try
+
+            return result
+        End Function
+        ''' <summary>
         ''' city_id городского лендинга для гостиницы bigdata — нужен хлебным крошкам страницы
         ''' /hotel/{hotel_id}. Своего city_id у bigdata.dbo.Hotels нет вовсе (см. комментарий
         ''' у BigDataHotel.City), поэтому путь тот же, что у GetNearestCitiesWithHotels: берём
