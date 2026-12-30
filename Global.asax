@@ -726,6 +726,10 @@
     ' США (BlockedCountriesExceptCrawlers), Канада, Европа, Океания и Украина
     ' (BlockedCountriesEurope / BlockedCountriesNoExceptions) сюда НЕ входят — их
     ' правила не меняются.
+    '
+    ' 30.12.2026: для Латинской Америки, Центральной Америки, Ближнего Востока и Азии
+    ' (без Африки) запрос без Referer теперь получает 403 до этой заслонки — см.
+    ' NoRefererForbiddenCountries ниже. С Referer — по-прежнему заслонка.
     Const ChallengedLatinAfricaAsiaCountries As String = _
         BlockedCountriesAsia & "," & BlockedCountriesSouthEastAsia & "," & BlockedCountriesMiddleEast & "," & _
         BlockedCountriesAfrica & "," & BlockedCountriesSouthAmerica & "," & BlockedCountriesCentralAmerica & "," & _
@@ -735,6 +739,25 @@
     ' Полный набор стран под заслонкой: прежние точечные (KZ, UZ) + новые регионы.
     Shared ReadOnly ChallengedCountrySet As HashSet(Of String) =
         BuildCountrySet(ChallengedCountries & "," & ChallengedLatinAfricaAsiaCountries)
+    ' ---- Латинская Америка, Центральная Америка, Ближний Восток, Азия без Referer: 403 ----
+    '
+    ' Решение владельца 30.12.2026: для стран этих регионов запрос БЕЗ Referer получает
+    ' прямой отказ 403, а не заслонку с капчей. Referer пришёл (поиск, наша страница,
+    ' внешний сайт) — действует прежнее правило ChallengedCountries и капча.
+    '
+    ' Это те же страны, что уже в ChallengedLatinAfricaAsiaCountries, но БЕЗ Африки, плюс
+    ' точечные KZ/UZ (они тоже Центральная Азия; лежат в ChallengedCountries). Список
+    ' собран из тех же констант, поэтому новое исключение в региональные группы попадёт
+    ' сюда автоматически. TR, IL, AE, CY, DO и прочие «неочевидные» из Challenged-группы
+    ' перечислены теми же кодами, что и там.
+    Const NoRefererForbiddenCountries As String = _
+        ChallengedCountries & "," & _
+        BlockedCountriesAsia & "," & BlockedCountriesSouthEastAsia & "," & BlockedCountriesMiddleEast & "," & _
+        BlockedCountriesSouthAmerica & "," & BlockedCountriesCentralAmerica & "," & BlockedCountriesCaribbean & "," & _
+        BlockedCountriesCaucasus & ",AM,GE,KG,TJ,TM,KP,BT,MV,TR,IL,AE,CY,DO"
+
+    Shared ReadOnly NoRefererForbiddenCountrySet As HashSet(Of String) =
+        BuildCountrySet(NoRefererForbiddenCountries)
 
     ' Какие пути закрыты для этих стран. Сравнение ТОЧНОЕ, не по началу: иначе "/" закрыл
     ' бы весь сайт.
@@ -1518,6 +1541,7 @@
             ' не запрещает, а просит пройти проверку, и по журналу его от обычной страницы
             ' не отличить (у заслонки тот же код 200).
             Response.Write("Страна под заслонкой (ChallengedCountries): " & IsChallengedCountry(dbgCountry).ToString() & vbCrLf)
+            Response.Write("Страна с 403 без Referer (NoRefererForbiddenCountries): " & IsNoRefererForbiddenCountry(dbgCountry).ToString() & vbCrLf)
             ' Адрес под заслонкой (ChallengedIpPrefixes) — так же показываем на этой странице:
             ' правило по одиночному адресу не видно ни в одном списке стран, и проверять его
             ' иначе приходилось бы запросами с чужого адреса.
@@ -1691,6 +1715,40 @@
                 Exit Sub
             End If
 
+            ' ---- Латинская Америка, Центральная Америка, Ближний Восток, Азия без Referer: 403 ----
+            '
+            ' Правило владельца 30.12.2026. Стоит ДО языковых заслонок и заслонки
+            ' ChallengedLatinAfricaAsiaCountries: иначе запрос с пустым Referer сначала
+            ' получал бы капчу (код 200) и до этого отказа вообще не доходил. Проверяем
+            ' страну только у запросов, где Referer вообще отсутствует, — это один cache-hit
+            ' GeoIP для самой узкой выборки.
+            '
+            ' Роботы проходят, как и в прежней заслонке по стране: подтверждённый по DNS
+            ' поисковик и известные по User-Agent обходчики (Googlebot, Bing, Яндекс и др.)
+            ' эту проверку не запускают. Владелец сайта — тоже.
+            '
+            ' Только GET и только страницы: иначе отказ задел бы данные/обработчики,
+            ' которые браузер может запрашивать без Referer.
+            If Not ownerBypass AndAlso RefererIsEmpty() AndAlso _
+               String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) AndAlso _
+               Not HasRefererTrapSkipExtension(path) Then
+
+                Dim noRefCountry As String = GetCountryCached(clientIp)
+
+                If IsNoRefererForbiddenCountry(noRefCountry) AndAlso _
+                   Not IsCrawlerBypassAgent() AndAlso _
+                   Not IsRateLimitBypassAgent() AndAlso _
+                   Not IsVerifiedCrawler(clientIp) Then
+                    Response.Clear()
+                    Response.StatusCode = 403
+                    Response.AddHeader("X-H24-Deny", "no-referer-region")
+                    Response.ContentType = "text/plain; charset=utf-8"
+                    Response.TrySkipIisCustomErrors = True
+                    Response.Write("Access denied.")
+                    HttpContext.Current.ApplicationInstance.CompleteRequest()
+                    Exit Sub
+                End If
+            End If
             ' ---- Заслонка: языки браузера из CaptchaLanguageMarkers (kk, fr) ----
             '
             ' Правило владельца: «Accept-Language like '%kk%'» и «%fr%» — капча.
@@ -3467,6 +3525,18 @@
         End If
 
         Return ChallengedCountrySet.Contains(country.Trim())
+    End Function
+    ''' <summary>
+    ''' Страны, для которых запрос без Referer получает прямой 403 (см.
+    ''' NoRefererForbiddenCountries). Это не «закрытая страна»: с Referer она по-прежнему
+    ''' проходит через прежнюю заслонку с капчей.
+    ''' </summary>
+    Shared Function IsNoRefererForbiddenCountry(country As String) As Boolean
+        If String.IsNullOrEmpty(country) Then
+            Return False
+        End If
+
+        Return NoRefererForbiddenCountrySet.Contains(country.Trim())
     End Function
 
     ''' Закрыта ли эта страна на главной — см. HomeBlockedCountries. Пустое значение не
