@@ -6723,6 +6723,15 @@ Public Class Landing
             ' её тут не спрашиваем вообще, сразу берём "рядом с" вариант (BuildPageTitleFallback
             ' уже учитывает этот флаг в своей городской ветке).
             baseTitle = BuildPageTitleFallback()
+        ElseIf ResolvedStreetId > 0 AndAlso StreetMatchedHotels.Count = 0 Then
+            ' 30.12.2026: на самой улице гостиниц нет (street_id = ResolvedStreetId не
+            ' нашёлся ни у одной) — заголовок/мета/description и h1 пишем «рядом с …»
+            ' вместо «Гостиницы на … улице» (title и description берут GetPageTitle же).
+            Dim nearTitle As String = "Гостиницы рядом с " & StreetNameForNearTitle()
+            If Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
+                nearTitle &= " " & H(ResolvedCityNamePred)
+            End If
+            baseTitle = nearTitle & AreaSuffix()
         Else
             Dim spTitle As String = HotelsDb.GetLandingPageTitle(
                 ResolvedStreetNamePred, ResolvedCityNamePred, ResolvedStreetName, ResolvedCityName, PartAreaNameForTitle())
@@ -8956,9 +8965,101 @@ Public Class Landing
         Return "Гостиницы"
     End Function
 
+    ''' <summary>
+    ''' Название улицы в творительном падеже для «Гостиницы рядом с …» (когда на самой
+    ''' улице гостиниц нет). Источник — street_pred («на Абельмановской улице»): снимаем
+    ''' предлог и переводим слово-тип и согласованные с ним прилагательные в творительный.
+    ''' Для 98% улиц в street_pred последнее слово — «улице», берётся готовое
+    ''' предложное окончание и меняется только оно; более редкие типы (переулок, проспект,
+    ''' площадь, шоссе…) перечислены явно. Не нашли тип — возвращаем имя как есть.
+    ''' </summary>
+    Private Function StreetNameForNearTitle() As String
+        Dim phrase As String = ResolvedStreetNamePred.Trim()
+        If phrase.Length = 0 Then Return H(ResolvedStreetName)
+
+        Dim low As String = phrase.ToLowerInvariant()
+        If low.StartsWith("на ") Then
+            phrase = phrase.Substring(3)
+        ElseIf low.StartsWith("во ") Then
+            phrase = phrase.Substring(3)
+        ElseIf low.StartsWith("в ") Then
+            phrase = phrase.Substring(2)
+        End If
+
+        Dim words As String() = phrase.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+        Dim typeIndex As Integer = -1
+        Dim masculineType As Boolean = False
+
+        For i As Integer = 0 To words.Length - 1
+            Dim w As String = words(i)
+            Dim wl As String = w.ToLowerInvariant()
+            Dim isType As Boolean = True
+
+            Select Case wl
+                Case "улице"
+                    words(i) = w.Substring(0, w.Length - 1) & "ей"
+                Case "переулке"
+                    words(i) = w.Substring(0, w.Length - 1) & "ом" : masculineType = True
+                Case "проезде", "проспекте", "бульваре", "тракте", "тупике", "микрорайоне", "квартале"
+                    words(i) = w.Substring(0, w.Length - 1) & "ом" : masculineType = True
+                Case "шоссе"
+                    ' шоссе не склоняется; прилагательное перед ним — склоняем.
+                    masculineType = True
+                Case "площади"
+                    words(i) = w.Substring(0, w.Length - 1) & "ью"
+                Case "аллее"
+                    words(i) = w.Substring(0, w.Length - 1) & "ей"
+                Case "линии"
+                    words(i) = w.Substring(0, w.Length - 1) & "ей"
+                Case "дороге"
+                    words(i) = w.Substring(0, w.Length - 1) & "ой"
+                Case "просеке"
+                    words(i) = w.Substring(0, w.Length - 1) & "ой"
+                Case "набережной"
+                    ' Предложное и творительное окончания совпадают.
+                Case Else
+                    isType = False
+            End Select
+
+            If isType Then
+                typeIndex = i
+                Exit For
+            End If
+        Next
+
+        If typeIndex < 0 Then Return H(phrase)
+
+        If masculineType Then
+            ' «в Береговом переулке» → «Береговым переулком»: прилагательные стоят
+            ' непосредственно перед типом; изменяем их окончания -ом/-ем на -ым/-им.
+            Dim j As Integer = typeIndex - 1
+            While j >= 0
+                Dim w As String = words(j)
+                Dim wl As String = w.ToLowerInvariant()
+                If wl.EndsWith("ом") AndAlso w.Length > 2 Then
+                    Dim stem As String = w.Substring(0, w.Length - 2)
+                    Dim last As Char = If(stem.Length > 0, Char.ToLowerInvariant(stem(stem.Length - 1)), " "c)
+                    ' После к/г/х и шипящих пишется -им (Абрикосовским, Большим), иначе -ым.
+                    words(j) = stem & If("кгхжшчщ".IndexOf(last) >= 0, "им", "ым")
+                ElseIf wl.EndsWith("ем") AndAlso w.Length > 2 Then
+                    words(j) = w.Substring(0, w.Length - 2) & "им"
+                Else
+                    Exit While
+                End If
+                j -= 1
+            End While
+        End If
+
+        Return H(String.Join(" ", words))
+    End Function
     Private Function BuildPageTitleFallback() As String
         If Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
-            Dim title As String = "Гостиницы " & H(ResolvedStreetNamePred)
+            Dim title As String
+            If ResolvedStreetId > 0 AndAlso StreetMatchedHotels.Count = 0 Then
+                title = "Гостиницы рядом с " & StreetNameForNearTitle()
+            Else
+                title = "Гостиницы " & H(ResolvedStreetNamePred)
+            End If
             If Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
                 title &= " " & H(ResolvedCityNamePred)
             End If
