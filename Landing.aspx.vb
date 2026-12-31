@@ -7326,9 +7326,8 @@ Public Class Landing
                 "Какой отель ближе всего к " & label & "?", nearestAnswer))
         End If
 
-        _landingFaqItems.Add(New KeyValuePair(Of String, String)(
-            "Сколько вариантов размещения рядом с " & label & "?",
-            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+        AddNearestWalkingFaqItem(_landingFaqItems, "Можно ли дойти пешком от отеля до " & label & "?", "от ТЦ")
+
 
         If ResolvedAverageRating.HasValue Then
             _landingFaqItems.Add(New KeyValuePair(Of String, String)(
@@ -7351,6 +7350,36 @@ Public Class Landing
         Return _landingFaqItems
     End Function
 
+    ''' <summary>
+    ''' Практичный FAQ-вопрос вместо пересказа счётчика: можно ли дойти до ориентира
+    ''' пешком (для вокзала — с чемоданом). Ответ строится по ближайшему объекту:
+    ''' расстояние по прямой и оценка минут тем же темпом 13 мин/км, что в карточках.
+    ''' Прямая — не маршрут, поэтому в ответе есть оговорка про выход и переход.
+    ''' </summary>
+    Private Sub AddNearestWalkingFaqItem(ByVal items As List(Of KeyValuePair(Of String, String)), questionText As String, fromPhrase As String)
+        If String.IsNullOrEmpty(ResolvedNearestHotelName) OrElse Not ResolvedNearestDistanceKm.HasValue Then Return
+        Dim distanceText As String = ""
+        Dim distanceKm As Double = ResolvedNearestDistanceKm.Value
+        If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+            distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            Dim computed As Double? = CenterDistanceKm(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            If computed.HasValue Then distanceKm = computed.Value
+        End If
+        If String.IsNullOrEmpty(distanceText) Then distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+        If distanceKm <= 0 OrElse Double.IsNaN(distanceKm) Then Return
+        Dim minutes As Integer = Math.Max(1, CInt(Math.Round(distanceKm * 13.0, MidpointRounding.AwayFromZero)))
+        Dim hotelWord As String = ""
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then hotelWord = ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
+        Dim answer As String
+        If distanceKm <= WalkingZoneKm Then
+            answer = "Да. Ближайший вариант — " & hotelWord & ResolvedNearestHotelName & ": " & distanceText & " " & fromPhrase &
+                     " по прямой, около " & minutes.ToString(CultureInfo.InvariantCulture) & " мин пешком. Это ориентир: реальный маршрут и удобство с чемоданом зависят от выхода и перехода."
+        Else
+            answer = "Ближайший вариант — " & hotelWord & ResolvedNearestHotelName & ": " & distanceText & " " & fromPhrase &
+                     " по прямой. Это больше 1,5 км — с чемоданом лучше предусмотреть транспорт."
+        End If
+        items.Add(New KeyValuePair(Of String, String)(questionText, answer))
+    End Sub
     Private _scienceFaqItems As List(Of KeyValuePair(Of String, String)) = Nothing
 
     ''' <summary>
@@ -7398,9 +7427,8 @@ Public Class Landing
                 "Какой вариант размещения ближе всего " & scienceTo & "?", nearestAnswer))
         End If
 
-        items.Add(New KeyValuePair(Of String, String)(
-            "Сколько вариантов размещения " & scienceWhere & "?",
-            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+        AddNearestWalkingFaqItem(items, "Можно ли дойти пешком от отеля до научного центра «" & scienceName & "»?", "от научного центра")
+
 
         If ResolvedAverageRating.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
@@ -7511,9 +7539,8 @@ Public Class Landing
                 "Нет, хостелов в текущей подборке нет."))
         End If
 
-        items.Add(New KeyValuePair(Of String, String)(
-            "Сколько вариантов размещения рядом с " & metroPhrase & "?",
-            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+        AddNearestWalkingFaqItem(items, "Можно ли дойти пешком от отеля до " & metroPhrase & "?", "от станции")
+
 
         If ResolvedAverageRating.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
@@ -7584,9 +7611,8 @@ Public Class Landing
                 "Нет, хостелов в текущей подборке нет."))
         End If
 
-        items.Add(New KeyValuePair(Of String, String)(
-            "Сколько вариантов размещения " & streetPhrase & "?",
-            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+        AddNearestWalkingFaqItem(items, "Можно ли дойти пешком от отеля до этой улицы?", "от этой улицы")
+
 
         If ResolvedAverageRating.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
@@ -7656,9 +7682,8 @@ Public Class Landing
                 "Нет, хостелов в текущей подборке нет."))
         End If
 
-        items.Add(New KeyValuePair(Of String, String)(
-            "Сколько вариантов размещения рядом с " & vokPhrase & "?",
-            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+        AddNearestWalkingFaqItem(items, "Можно ли дойти от отеля до вокзала с чемоданом?", "от вокзала")
+
 
         If ResolvedAverageRating.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
