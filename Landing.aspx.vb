@@ -7151,7 +7151,7 @@ Public Class Landing
         Dim label As String = MallFaqLabel()
 
         If ResolvedMinPriceFound.HasValue Then
-            Dim priceAnswer As String = "Минимальная цена проживания — от " &
+            Dim priceAnswer As String = "Минимальная цена в подборке — от " &
                 FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
             If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
                 priceAnswer &= " Самый бюджетный вариант — "
