@@ -6717,19 +6717,15 @@ Public Class Landing
             ' решение владельца. Станция метро и так привязывает страницу к месту точнее,
             ' чем район, а "Гостиницы рядом с метро Алексеевская в Москве, Алексеевский"
             ' читалось как повтор.
-            ' 31.12.2026: title ≠ H1. В title — «Отели» и минимальная цена по всей
-            ' текущей выборке (как в сводке и карточках); H1 остаётся «Гостиницы рядом с метро …».
-            Dim hasMetroTransfers As Boolean = GetMetroTransferStations().Count > 0
-            If hasMetroTransfers Then
-                ' Пересадочный узел: в title — линия и «рядом с метро», чтобы соседние
-                ' станции узла не сливались в один документ по названию.
-                baseTitle = "Отели рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
-            Else
-                baseTitle = "Отели у метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
-            End If
+            ' 31.12.2026: title ≠ H1 и остаётся коротким — без линии в скобках, иначе она
+            ' съедает ценовую часть сниппета на длинных названиях. Линия остаётся в H1
+            ' (MetroPageSubjectPlain), а из имени станции убираем дублирующий хвост
+            ' «(Кольцевая)» / «(Арбатско-Покровская линия)»: «Отели у метро Краснопресненская
+            ' в Москве — от 990 ₽». Минимальная цена — по всей текущей выборке.
+            baseTitle = "Отели у метро " & H(MetroStationNameWithoutLineSuffix(ResolvedMetroName)) &
+                        CityInPrepositional(True)
             If ResolvedMinPriceFound.HasValue Then
-                baseTitle &= If(hasMetroTransfers, " — цены от ", " — от ") &
-                             FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
                              " " & PriceFilterCurrencySymbol()
             End If
         ElseIf ResolvedScienceId > 0 Then
@@ -7780,7 +7776,7 @@ Public Class Landing
                 nearestDistanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
             End If
             parts.Add(lead & " — " & H(ResolvedNearestHotelName) & " (" &
-                H(nearestDistanceText) & ", от " &
+                H(nearestDistanceText) & " по прямой, от " &
                 FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ").")
         End If
 
