@@ -9,6 +9,12 @@
 .site-footer-nav a { color: #475569; text-decoration: none; font-size: .875rem; }
 .site-footer-nav a:hover { color: #1e293b; text-decoration: underline; }
 .site-footer-copy { font-size: .8125rem; color: #64748b; margin: 0; }
+/* Города из SEO-хаба: строка на всю ширину под сервисными ссылками. */
+.site-footer-cities {
+    flex: 1 0 100%; margin: 0; font-size: .8125rem; line-height: 1.6; color: #64748b;
+}
+.site-footer-cities a { color: #475569; text-decoration: none; }
+.site-footer-cities a:hover { color: #1e293b; text-decoration: underline; }
 /* Промокод в подвале — строка на всю ширину под ссылками и копирайтом. Контейнер подвала
    выкладывает детей в ряд (flex), поэтому строке задана вся ширина: иначе она встала бы
    третьей колонкой и сжалась. Сам код выделен моноширинным шрифтом — его переписывают
@@ -3290,6 +3296,9 @@ html[data-theme='dark'] .site-footer {
 html[data-theme='dark'] .site-footer-nav a { color: #9fb0c3; }
 html[data-theme='dark'] .site-footer-nav a:hover { color: #e6eaef; }
 html[data-theme='dark'] .site-footer-copy { color: #7d8b9c; }
+html[data-theme='dark'] .site-footer-cities { color: #7d8b9c; }
+html[data-theme='dark'] .site-footer-cities a { color: #9fb0c3; }
+html[data-theme='dark'] .site-footer-cities a:hover { color: #e6eaef; }
 
 html[data-theme='dark'] .mobile-nav-bar {
     background: #121821;

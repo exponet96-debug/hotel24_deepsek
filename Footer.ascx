@@ -52,6 +52,7 @@
     </div>
     <div class="mobile-nav-drawer-links">
         <a href="/">Главная</a>
+        <a href="/hotels-near-me">Отели рядом со мной</a>
         <a href="/catalog">Каталог</a>
         <a href="/chat">ИИ-помощник</a>
         <a href="/wishlist">Избранное<span class="wishlist-count"></span></a>
@@ -100,6 +101,14 @@
             <% End If %>
             <% End If %>
         </nav>
+        <p class="site-footer-cities">
+            <span>Популярные города:</span>
+            <a href="/moskva/1">Москва</a> ·
+            <a href="/sankt-peterburg/2">Санкт-Петербург</a> ·
+            <a href="/sochi/19">Сочи</a> ·
+            <a href="/kazan/3">Казань</a> ·
+            <a href="/nizhnij_novgorod/10">Нижний Новгород</a>
+        </p>
         <p class="site-footer-copy">© <%= CurrentYear %> hotel24.ru. Все права защищены.</p>
         <%-- Строки с промокодом здесь больше нет — убрал владелец. Она стояла на всех
              страницах сайта и повторяла то, что теперь лежит на /promocodes, а ссылка на
