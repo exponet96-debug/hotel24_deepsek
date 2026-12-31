@@ -61,6 +61,9 @@
     <link rel="stylesheet" href="/flaticon/flaticon.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="/flaticon/flaticon.css" /></noscript>
     <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
+    <% If MallFaqItems().Count > 0 Then %>
+    <script type="application/ld+json"><%= MallFaqJsonLd() %></script>
+    <% End If %>
 </head>
 <body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %>">
     <header class="site-header">
@@ -870,6 +873,21 @@
 
                 <% If Not IsEmptyUnfilteredResult() Then %>
                 <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
+                <% End If %>
+
+                <%= NearbyCollectionsHtml() %>
+
+                <% Dim faqItems As List(Of KeyValuePair(Of String, String)) = MallFaqItems() %>
+                <% If faqItems.Count > 0 Then %>
+                <section class="geo-faq" aria-labelledby="mallFaqTitle">
+                    <h2 id="mallFaqTitle">Частые вопросы</h2>
+                    <% For Each mallFaqItem As KeyValuePair(Of String, String) In faqItems %>
+                    <div class="geo-faq-item">
+                        <h3><%= H(mallFaqItem.Key) %></h3>
+                        <p><%= H(mallFaqItem.Value) %></p>
+                    </div>
+                    <% Next %>
+                </section>
                 <% End If %>
 
                 <%-- Рассказ о месте (улица, станция метро) — последним блоком страницы и

@@ -7126,6 +7126,153 @@ Public Class Landing
         Return summary
     End Function
 
+    ''' <summary>
+    ''' Человекочитаемое имя ТРЦ для FAQ. Для Columbus — бренд с обеими раскладками;
+    ''' у остальных — ТЦ и имя из справочника.
+    ''' </summary>
+    Private Function MallFaqLabel() As String
+        If IsColumbusMallLanding() Then Return "ТРЦ Колумбус (Columbus)"
+        Return "ТЦ «" & ResolvedMallName & "»"
+    End Function
+
+    Private _mallFaqItems As List(Of KeyValuePair(Of String, String)) = Nothing
+
+    ''' <summary>
+    ''' FAQ только для mall-лендингов и только из реальных данных текущей выборки.
+    ''' Одни и те же пары вопрос-ответ идут в видимый блок и в FAQPage JSON-LD.
+    ''' Ответ — одна короткая фраза: без шаблонных вопросов про бронирование.
+    ''' </summary>
+    Protected Function MallFaqItems() As List(Of KeyValuePair(Of String, String))
+        If _mallFaqItems IsNot Nothing Then Return _mallFaqItems
+        _mallFaqItems = New List(Of KeyValuePair(Of String, String))
+
+        If ResolvedMallId <= 0 OrElse LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return _mallFaqItems
+
+        Dim label As String = MallFaqLabel()
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim priceAnswer As String = "Минимальная цена проживания — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                priceAnswer &= " Самый бюджетный вариант — "
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                    priceAnswer &= ResolvedCheapestHotelType.Trim().ToLowerInvariant() & " "
+                End If
+                priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
+            End If
+            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+                "Сколько стоит проживание рядом с " & label & "?", priceAnswer))
+        End If
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+           ResolvedNearestDistanceKm.HasValue Then
+            Dim distanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(distanceText) Then
+                distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            Dim nearestAnswer As String = "Ближе всех — "
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
+                nearestAnswer &= ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
+            End If
+            nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от ТЦ по прямой, от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+                "Какой отель ближе всего к " & label & "?", nearestAnswer))
+        End If
+
+        _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+            "Сколько вариантов размещения рядом с " & label & "?",
+            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+
+        If ResolvedAverageRating.HasValue Then
+            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+                "Какой средний рейтинг у отелей рядом с " & label & "?",
+                "Средний рейтинг объектов подборки — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
+        End If
+
+        If ResolvedLat <> 0 OrElse ResolvedLng <> 0 Then
+            Dim nearestMetro As HotelsDb.NearbyPlace = HotelsDb.GetNearbyPlaces(
+                "metro", ResolvedLat, ResolvedLng, 5.0, 20).
+                FirstOrDefault(Function(m) m.CityId = ResolvedCityId)
+            If nearestMetro IsNot Nothing AndAlso Not String.IsNullOrEmpty(nearestMetro.PlaceName) Then
+                _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+                    "Какая станция метро ближе всего к " & label & "?",
+                    "Ближайшая станция — «" & nearestMetro.PlaceName & "»."))
+            End If
+        End If
+
+        Return _mallFaqItems
+    End Function
+
+    ''' <summary>FAQPage JSON-LD из тех же вопросов и ответов, что видит человек.</summary>
+    Protected Function MallFaqJsonLd() As String
+        Dim questions As New List(Of Object)()
+        For Each item As KeyValuePair(Of String, String) In MallFaqItems()
+            questions.Add(New Dictionary(Of String, Object) From {
+                {"@type", "Question"},
+                {"name", item.Key},
+                {"acceptedAnswer", New Dictionary(Of String, Object) From {
+                    {"@type", "Answer"}, {"text", item.Value}}}})
+        Next
+        Dim root As New Dictionary(Of String, Object) From {
+            {"@context", "https://schema.org"},
+            {"@type", "FAQPage"},
+            {"mainEntity", questions}}
+        Dim serializer As New JavaScriptSerializer()
+        serializer.MaxJsonLength = Integer.MaxValue
+        Return serializer.Serialize(root)
+    End Function
+
+    Private _mallNearbyCollectionsHtml As String = Nothing
+
+    ''' <summary>
+    ''' «Популярные подборки рядом» на mall-лендинге: до 3 ближайших станций метро и до
+    ''' 3 других ТЦ того же города. Ссылки строятся только по реальным записям с городом
+    ''' (город нужен для URL); текущий ТЦ в список не попадает. Анкоры — с названием
+    ''' сущности, а не «подробнее». Всё считается из координат и справочников, поэтому
+    ''' на разных страницах набор ссылок разный.
+    ''' </summary>
+    Protected Function NearbyCollectionsHtml() As String
+        If _mallNearbyCollectionsHtml IsNot Nothing Then Return _mallNearbyCollectionsHtml
+        _mallNearbyCollectionsHtml = ""
+
+        If ResolvedMallId <= 0 OrElse ResolvedLat = 0 OrElse ResolvedLng = 0 Then Return ""
+
+        Dim links As New List(Of String)()
+        Dim citySlug As String = HotelsFormat.UrlSlug(ResolvedCityUrl)
+
+        For Each station As HotelsDb.NearbyPlace In HotelsDb.GetNearbyPlaces("metro", ResolvedLat, ResolvedLng, 5.0, 20)
+            If station.CityId <> ResolvedCityId OrElse links.Count >= 3 Then Continue For
+            If String.IsNullOrEmpty(station.PlaceName) OrElse String.IsNullOrEmpty(station.PlaceSlug) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & ResolvedCityId.ToString(CultureInfo.InvariantCulture) &
+                "/metro/" & HttpUtility.UrlPathEncode(station.PlaceSlug) & "/" &
+                station.PlaceId.ToString(CultureInfo.InvariantCulture)
+            links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели у метро " &
+                      H(station.PlaceName) & "</span><span class=""nearby-city-meta"">метро</span></a>")
+        Next
+
+        Dim mallsShown As Integer = 0
+        For Each mall As HotelsDb.NearbyPlace In HotelsDb.GetNearbyPlaces("torg_center", ResolvedLat, ResolvedLng, 30.0, 24)
+            If mall.CityId <> ResolvedCityId OrElse mall.PlaceId = ResolvedMallId OrElse links.Count >= 6 Then Continue For
+            If String.IsNullOrEmpty(mall.PlaceName) OrElse mallsShown >= 3 Then Continue For
+            Dim href As String = "/" & citySlug & "/" & ResolvedCityId.ToString(CultureInfo.InvariantCulture) &
+                "/malls/hotels-near-mall/" & mall.PlaceId.ToString(CultureInfo.InvariantCulture)
+            links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели рядом с ТЦ «" &
+                      H(mall.PlaceName) & "»</span><span class=""nearby-city-meta"">торговый центр</span></a>")
+            mallsShown += 1
+        Next
+
+        If links.Count = 0 Then Return _mallNearbyCollectionsHtml
+
+        _mallNearbyCollectionsHtml = "<section class=""nearby-cities nearby-collections"" aria-labelledby=""nearbyCollectionsTitle"">" &
+            "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
+            "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
+        Return _mallNearbyCollectionsHtml
+    End Function
     Private Function BuildLiveSeoSummary() As String
         If IsColumbusMallLanding() Then Return BuildColumbusMallSummary()
         If LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
