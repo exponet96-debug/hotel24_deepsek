@@ -71,6 +71,18 @@ Public Class DefaultPage
         Return text
     End Function
 
+    ''' <summary>
+    ''' H1 главной: «Найдите гостиницу по всей России и в 69 странах». Страна не
+    ''' должна расходиться с description/счётчиком; число стран — из HotelStats.
+    ''' </summary>
+    Protected Function HomeH1() As String
+        Dim text As String = "Найдите гостиницу по всей России"
+        If Stats IsNot Nothing AndAlso Stats.CountryCount > 0 Then
+            text &= " и в " & CountWithNoun(Stats.CountryCount, "стране", "странах", "странах")
+        End If
+        Return text
+    End Function
+
     ''' <summary>Целое с пробелом между тысячами: 106 712 (не 106712).</summary>
     Private Shared Function SpacedCount(value As Integer) As String
         Dim format As NumberFormatInfo = CType(CultureInfo.InvariantCulture.NumberFormat.Clone(), NumberFormatInfo)

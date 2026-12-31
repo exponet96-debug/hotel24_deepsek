@@ -40,7 +40,7 @@
             "@type": "SearchAction",
             "target": {
               "@type": "EntryPoint",
-              "urlTemplate": "https://www.hotel24.ru/search?yq={search_term_string}"
+              "urlTemplate": "https://www.hotel24.ru/online?yq={search_term_string}"
             },
             "query-input": "required name=search_term_string"
           }
@@ -130,7 +130,7 @@
 
     <main class="container">
         <div class="home-hero">
-            <h1>Найдите гостиницу по всей России</h1>
+            <h1><%= H(HomeH1()) %></h1>
             <p class="subtitle">Город, даты, число гостей — и мы подберём подходящие варианты.</p>
             <% Dim homeStatsLine As String = StatsLine() %>
             <% If Not String.IsNullOrEmpty(homeStatsLine) Then %>

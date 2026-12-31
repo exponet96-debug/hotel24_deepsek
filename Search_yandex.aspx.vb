@@ -173,9 +173,14 @@ Public Class SearchPage
         End If
 
         ' Адрес с параметрами поиска принимается только со своей подписью. Подобранный
-        ' руками — на главную: подпись выдаётся лишь в ответ на отправку формы.
+        ' руками — на главную. Исключение — чистый GET ?yq=…: на него ссылается
+        ' SearchAction главной, и поисковик не может подписать запрос сам. Только один
+        ' параметр yq (до 200 знаков), никаких дат/фильтров/координат — их подпись
+        ' по-прежнему обязательна.
+        Dim unsignedSearchActionGet As Boolean = IsUnsignedSearchActionGetRequest()
         If HasSearchParams() AndAlso
-           Not SearchUrlSignature.IsValid(AddressOf RawQueryValue, RawQueryValue(SearchUrlSignature.ParamName)) Then
+           Not SearchUrlSignature.IsValid(AddressOf RawQueryValue, RawQueryValue(SearchUrlSignature.ParamName)) AndAlso
+           Not unsignedSearchActionGet Then
             Response.Redirect("/", False)
             HttpContext.Current.ApplicationInstance.CompleteRequest()
             Return
@@ -3349,6 +3354,22 @@ Public Class SearchPage
             End If
         Next
         Return False
+    End Function
+
+    ''' <summary>
+    ''' GET /online?yq=X для SearchAction главной. Разрешён ровно один текстовый
+    ''' параметр yq: ни даты, ни координаты, ни фильтры без подписи не проходят.
+    ''' GET-эндпоинт отдаёт саму выдачу (200), а не редирект через /search.
+    ''' </summary>
+    Private Function IsUnsignedSearchActionGetRequest() As Boolean
+        If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return False
+        Dim keys As String() = Request.QueryString.AllKeys
+        If keys Is Nothing OrElse keys.Length <> 1 OrElse
+           Not String.Equals(keys(0), "yq", StringComparison.OrdinalIgnoreCase) Then Return False
+        Dim term As String = Request.QueryString("yq")
+        If term Is Nothing Then Return False
+        term = term.Trim()
+        Return term.Length > 0 AndAlso term.Length <= 200
     End Function
 
     ''' <summary>
