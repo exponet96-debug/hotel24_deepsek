@@ -113,6 +113,9 @@ Public Class Landing
     ' Категория объекта из science.json_ ("Научно-исследовательский институт") — подставляется
     ' в сниппет, чтобы по названию было понятно, что это за место. "" — категории нет.
     Protected ResolvedScienceCategory As String = ""
+    Protected ResolvedScienceMetroNearJson As String = ""
+    Protected ResolvedScienceVokNearJson As String = ""
+    Protected ResolvedScienceStreetNearJson As String = ""
 
     ' Слаг научного центра в адресе. У таблицы science своей колонки-слага нет, и csstest_2
     ' ждёт для всех записей этого типа одну и ту же строку (@frend_url = 'hotels-near-science'),
@@ -1118,6 +1121,9 @@ Public Class Landing
             ResolvedScienceCategory = coords.PlaceCategoryName
             ResolvedPlaceAddress = coords.PlaceAddress
             ResolvedPlaceKindGenitive = "научного центра"
+            ResolvedScienceMetroNearJson = coords.ScienceMetroNearJson
+            ResolvedScienceVokNearJson = coords.ScienceVokNearJson
+            ResolvedScienceStreetNearJson = coords.ScienceStreetNearJson
         ElseIf hasMuseumId Then
             ' /{city2}/{city_id}/museums/hotels-near-museum/{museum_id} — та же схема, что у
             ' научного центра, источник координат и города — таблица museums.
@@ -7288,6 +7294,7 @@ Public Class Landing
     ''' на разных страницах набор ссылок разный.
     ''' </summary>
     Protected Function NearbyCollectionsHtml() As String
+        If ResolvedScienceId > 0 Then Return ScienceNearbyCollectionsHtml()
         If _mallNearbyCollectionsHtml IsNot Nothing Then Return _mallNearbyCollectionsHtml
         _mallNearbyCollectionsHtml = ""
 
@@ -7323,6 +7330,115 @@ Public Class Landing
             "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
             "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
         Return _mallNearbyCollectionsHtml
+    End Function
+    Private _scienceNearbyCollectionsHtml As String = Nothing
+
+    ''' <summary>
+    ''' ID из json-массива science (metro_near_json / vok_near_json / street_near_json)
+    ''' в исходном порядке. Записи без dist пропускаем: у vok_near_json служебный id 30
+    ''' идёт без расстояния. Битый json не должен ронять страницу — просто пустой список.
+    ''' </summary>
+    Private Function ScienceNearIds(json As String, idKey As String) As List(Of Integer)
+        Dim ids As New List(Of Integer)()
+        If String.IsNullOrWhiteSpace(json) Then Return ids
+        Try
+            Dim serializer As New JavaScriptSerializer()
+            serializer.MaxJsonLength = Integer.MaxValue
+            Dim rows = serializer.Deserialize(Of List(Of Dictionary(Of String, Object)))(json)
+            If rows Is Nothing Then Return ids
+            For Each row As Dictionary(Of String, Object) In rows
+                If row Is Nothing OrElse Not row.ContainsKey("dist") Then Continue For
+                Dim rawId As Object = Nothing
+                If Not row.TryGetValue(idKey, rawId) OrElse rawId Is Nothing Then Continue For
+                Dim idValue As Integer
+                If Integer.TryParse(Convert.ToString(rawId, CultureInfo.InvariantCulture), NumberStyles.Integer,
+                                    CultureInfo.InvariantCulture, idValue) AndAlso idValue > 0 Then
+                    ids.Add(idValue)
+                End If
+            Next
+        Catch
+            ' Пустой список: блок не покажется, но остальная страница останется рабочей.
+        End Try
+        Return ids
+    End Function
+
+    ''' <summary>
+    ''' «Популярные подборки рядом» на лендинге научного центра. Соседи берутся из
+    ''' science.metro_near_json, science.vok_near_json и science.street_near_json (это
+    ''' готовые id из базы, не пересчёт по координатам): по 2 ссылки каждого типа —
+    ''' станция метро, вокзал/аэропорт и улица. Если запись не находится в справочнике
+    ''' или ведёт в другой город, ссылка не добавляется. Анкоры с названиями мест.
+    ''' </summary>
+    Private Function ScienceNearbyCollectionsHtml() As String
+        If _scienceNearbyCollectionsHtml IsNot Nothing Then Return _scienceNearbyCollectionsHtml
+        _scienceNearbyCollectionsHtml = ""
+        If ResolvedScienceId <= 0 Then Return ""
+
+        Dim links As New List(Of String)()
+        Dim usedHrefs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim citySlug As String = HotelsFormat.UrlSlug(ResolvedCityUrl)
+        Dim cityIdText As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+
+        Dim metroShown As Integer = 0
+        For Each metroId As Integer In ScienceNearIds(ResolvedScienceMetroNearJson, "metro_id")
+            If metroShown >= 2 Then Exit For
+            If AvailableMetroStations Is Nothing Then Exit For
+            Dim station As HotelsDb.MetroStation = AvailableMetroStations.
+                FirstOrDefault(Function(s) s.StationId = metroId)
+            If station Is Nothing OrElse String.IsNullOrEmpty(station.StationName) Then Continue For
+            Dim stationSlug As String = If(Not String.IsNullOrEmpty(station.Slug), station.Slug, HotelsFormat.Slugify(station.StationName))
+            If String.IsNullOrEmpty(stationSlug) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & cityIdText & "/metro/" &
+                HttpUtility.UrlPathEncode(stationSlug) & "/" & metroId.ToString(CultureInfo.InvariantCulture)
+            If Not usedHrefs.Add(href) Then Continue For
+            links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели у метро " &
+                      H(station.StationName) & "</span><span class=""nearby-city-meta"">метро</span></a>")
+            metroShown += 1
+        Next
+
+        Dim vokShown As Integer = 0
+        For Each vokId As Integer In ScienceNearIds(ResolvedScienceVokNearJson, "vok_id")
+            If vokShown >= 2 Then Exit For
+            Dim vok As GeoPoint = HotelsDb.GetVokzalCoordinatesWithCity(vokId)
+            If vok Is Nothing OrElse vok.CityId <> ResolvedCityId OrElse String.IsNullOrEmpty(vok.VokName) Then Continue For
+            Dim vokSegment As String = If(vok.VokType = 2, "aeroport", If(vok.VokType = 1, "vokzal", ""))
+            If vokSegment.Length = 0 OrElse String.IsNullOrEmpty(vok.VokUrlSlug) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & cityIdText & "/" & vokSegment & "/" &
+                HttpUtility.UrlPathEncode(vok.VokUrlSlug) & "/" & vokId.ToString(CultureInfo.InvariantCulture)
+            If Not usedHrefs.Add(href) Then Continue For
+            Dim anchorTail As String = If(String.IsNullOrEmpty(vok.VokNamePrepositional), vok.VokName, vok.VokNamePrepositional)
+            links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели рядом с " &
+                      H(anchorTail) & "</span><span class=""nearby-city-meta"">" &
+                      If(vok.VokType = 2, "аэропорт", "вокзал") & "</span></a>")
+            vokShown += 1
+        Next
+
+        Dim streetShown As Integer = 0
+        For Each streetId As Integer In ScienceNearIds(ResolvedScienceStreetNearJson, "street_id")
+            If streetShown >= 2 Then Exit For
+            Dim street As GeoPoint = HotelsDb.GetStreetCoordinatesWithCity(streetId)
+            If street Is Nothing OrElse street.CityId <> ResolvedCityId OrElse String.IsNullOrEmpty(street.StreetUrlSlug) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & cityIdText & "/street/" &
+                HotelsFormat.UrlSlug(street.StreetUrlSlug) & "/" & streetId.ToString(CultureInfo.InvariantCulture)
+            If Not usedHrefs.Add(href) Then Continue For
+            Dim streetAnchor As String
+            If Not String.IsNullOrEmpty(street.StreetNamePrepositional) Then
+                streetAnchor = "Отели " & H(street.StreetNamePrepositional)
+            ElseIf Not String.IsNullOrEmpty(street.StreetName) Then
+                streetAnchor = "Отели на улице " & H(street.StreetName)
+            Else
+                Continue For
+            End If
+            links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">" &
+                      streetAnchor & "</span><span class=""nearby-city-meta"">улица</span></a>")
+            streetShown += 1
+        Next
+
+        If links.Count = 0 Then Return _scienceNearbyCollectionsHtml
+        _scienceNearbyCollectionsHtml = "<section class=""nearby-cities nearby-collections"" aria-labelledby=""nearbyCollectionsTitle"">" &
+            "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
+            "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
+        Return _scienceNearbyCollectionsHtml
     End Function
     Private Function BuildLiveSeoSummary() As String
         If IsColumbusMallLanding() Then Return BuildColumbusMallSummary()

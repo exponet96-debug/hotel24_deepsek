@@ -372,6 +372,11 @@ namespace HotelsApp
         ' функций. Своей колонки-слага у таблицы science нет: в адресе у всех записей этого
         ' типа стоит фиксированная строка "hotels-near-science", поэтому пары Slug тут не надо.
         Public Property ScienceName As String = ""
+        ' JSON-массивы ближайших мест (id + dist) из таблицы science — готовые соседи
+        ' для блока ссылок на лендинге научного центра. Не пересчитываем по координатам.
+        Public Property ScienceMetroNearJson As String = ""
+        Public Property ScienceVokNearJson As String = ""
+        Public Property ScienceStreetNearJson As String = ""
         ' Заполняется только у результата GetMuseumCoordinatesWithCity — "" у остальных
         ' функций. Слага у таблицы museums, как и у science, нет: в адресе всегда
         ' "hotels-near-museum".
@@ -11854,7 +11859,8 @@ namespace HotelsApp
 
             dim sql as string =
                 "IF OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[science]', N'U') IS NOT NULL " &
-                "SELECT " & tvorColumn & categoryColumn & addressColumn & "[s].[name] AS science_name, [s].[latitude], [s].[longitude], " &
+                "SELECT " & tvorColumn & categoryColumn & addressColumn & "[s].[name] AS science_name, [s].[latitude], [s].[longitude], " & _
+                "[s].[metro_near_json], [s].[vok_near_json], [s].[street_near_json], " &
                 "[city].[city] AS city_name, [city].[city_pred], [city].[city2], [city].[city_id], " &
                 "[city].[part] AS part_id, [pt].[part] AS part_name, " &
                 "[pt].[country] AS country_id, [co].[country] AS country_name, [co].[country2] AS country_url " &
@@ -11878,6 +11884,9 @@ namespace HotelsApp
                                 .Latitude = ReadCoordinate(reader, "latitude"),
                                 .Longitude = ReadCoordinate(reader, "longitude"),
                                 .ScienceName = ReadString(reader, "science_name"),
+                                .ScienceMetroNearJson = ReadString(reader, "metro_near_json"),
+                                .ScienceVokNearJson = ReadString(reader, "vok_near_json"),
+                                .ScienceStreetNearJson = ReadString(reader, "street_near_json"),
                                 .PlaceNameInstrumental = ReadString(reader, "name_tvor"),
                                 .PlaceCategoryName = ReadString(reader, "category_name"),
                                 .PlaceAddress = ReadString(reader, "place_address"),
