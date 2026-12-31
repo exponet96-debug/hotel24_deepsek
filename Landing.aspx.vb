@@ -6692,9 +6692,11 @@ Public Class Landing
             If IsColumbusMallLanding() Then
                 ' SEO-аудит 31.12.2026: добавляем синонимы ТРЦ/Колумбус и живую цену
                 ' в <title>. H1 строится отдельно ниже (GetPageH1), без ценового хвоста.
-                baseTitle = "Гостиницы и отели рядом с ТРЦ Columbus (Колумбус)" & CityInPrepositional(True)
+                ' 31.12.2026: короткий вариант (65 знаков) — кириллическое имя бренда,
+                ' метро и цена попадают в видимую часть сниппета.
+                baseTitle = "Отели у ТРЦ Колумбус (Columbus) и м. Пражская" & CityInPrepositional(True)
                 If ResolvedMinPriceFound.HasValue Then
-                    baseTitle &= " — цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                    baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
                                  " " & PriceFilterCurrencySymbol()
                 End If
             Else
@@ -6916,9 +6918,9 @@ Public Class Landing
             Return AppendFilterSummary(H(GetVokH1Text()))
         End If
         If IsColumbusMallLanding() Then
-            ' Синоним «Колумбус» уже в title; H1 добавляет станцию метро, у выхода
-            ' которой находится ТЦ (пользователи ищут «возле метро Пражская»).
-            Return AppendFilterSummary("Гостиницы и отели рядом с ТРЦ Columbus (Колумбус) у метро Пражская" & CityInPrepositional(True))
+            ' 31.12.2026: H1 — пользовательская формулировка без цены и латиницы;
+            ' все ключи (Columbus, метро, цена) остаются в title для сниппета.
+            Return AppendFilterSummary("Гостиницы рядом с ТРЦ " & ChrW(&H201E) & "Колумбус" & ChrW(&H201C) & CityInPrepositional(True))
         End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
@@ -7062,7 +7064,70 @@ Public Class Landing
     ''' (bigdata); для живой Яндекса и Островка, где их нет, возвращаем пустую строку —
     ''' тогда остаётся прежний текстовый шаблон.
     ''' </summary>
+    ''' <summary>
+    ''' Сводка для ТРЦ Columbus в компоновке SEO-аудита 31.12.2026: сколько вариантов,
+    ''' ближе всех (расстояние по прямой честно подписано), самый бюджетный с типом и
+    ''' названием из данных, средний рейтинг. Все цифры — из глобальных агрегатов
+    ''' текущего запроса, не зашиты в текст.
+    ''' </summary>
+    Private Function BuildColumbusMallSummary() As String
+        If LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
+
+        Dim details As New List(Of String)
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+           ResolvedNearestDistanceKm.HasValue Then
+            Dim nearestDistanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                nearestDistanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(nearestDistanceText) Then
+                nearestDistanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            Dim nearestType As String = If(String.IsNullOrEmpty(ResolvedNearestHotelType), "",
+                H(ResolvedNearestHotelType.Trim().ToLowerInvariant()) & " ")
+            details.Add("ближе всех — " & nearestType & H(ResolvedNearestHotelName) & " (" &
+                H(nearestDistanceText) & " от ТЦ по прямой, от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь)")
+        End If
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim cheapest As String = ""
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                cheapest = H(ResolvedCheapestHotelType.Trim().ToLowerInvariant())
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                    cheapest &= " «" & H(ResolvedCheapestHotelName) & "»"
+                End If
+            ElseIf Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                cheapest = "«" & H(ResolvedCheapestHotelName) & "»"
+            End If
+            If cheapest.Length > 0 Then
+                details.Add("самый бюджетный — " & cheapest & " от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol())
+            Else
+                details.Add("самый бюджетный — от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol())
+            End If
+        End If
+
+        Dim summary As String = "Рядом с ТРЦ Columbus найдено " &
+            HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения")
+        If details.Count > 0 Then
+            summary &= ": " & String.Join(", ", details) & "."
+        Else
+            summary &= "."
+        End If
+
+        If ResolvedAverageRating.HasValue Then
+            summary &= " Средний рейтинг объектов подборки — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."
+        End If
+
+        Return summary
+    End Function
+
     Private Function BuildLiveSeoSummary() As String
+        If IsColumbusMallLanding() Then Return BuildColumbusMallSummary()
         If LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
 
         Dim parts As New List(Of String)
