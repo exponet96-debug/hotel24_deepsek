@@ -1919,8 +1919,8 @@ Public Class Landing
         ' иначе на /moskva/1/metro/beskudnikovo/986 в выдаче были отели за 13–50 км.
         ' 31.12.2026: для метро и ТЦ базовый максимум — 3 км, а если там меньше 15
         ' объектов — 5 км (см. повторный BindResults ниже). Остальные точки — 10 км.
-        Dim usesMetroOrMallRadius As Boolean = hasMetroId OrElse hasMallId
-        Dim defaultRadius As Double = If(usesMetroOrMallRadius, 3, If(isSpecificPoint, 10, 50))
+        Dim usesSmallBaseRadius As Boolean = hasMetroId OrElse hasMallId OrElse hasScienceId
+        Dim defaultRadius As Double = If(usesSmallBaseRadius, 3, If(isSpecificPoint, 10, 50))
         ' Для формы поиска выбранное метро/район/пляж — такая же конкретная точка, как улица
         ' или вокзал: городской радиус вокруг станции метро увёл бы выдачу /online в соседние
         ' районы, и от переданного фильтра остался бы один чип. Радиус самой этой страницы не
@@ -2019,7 +2019,7 @@ Public Class Landing
         ' 31.12.2026: для метро и ТЦ базовый максимум 3 км. Если на этом радиусе нашлось
         ' меньше 15 объектов — один раз повторяем поиск с максимумом 5 км. Явно
         ' переданный ?radius= уважаем и не расширяем.
-        If usesMetroOrMallRadius AndAlso Not radiusFromQuery AndAlso radius < 5.0 AndAlso
+        If usesSmallBaseRadius AndAlso Not radiusFromQuery AndAlso radius < 5.0 AndAlso
            ResolvedHotelsFoundCount < 15 Then
             radius = 5.0
             BindResults(lat, lng, radius, pageNumber)
