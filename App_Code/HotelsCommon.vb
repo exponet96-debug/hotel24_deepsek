@@ -7243,7 +7243,11 @@ namespace HotelsApp
                 .SlugColumn = "metro2"}},
             { "torg_center", New NearbyPlaceSource With {
                 .TableName = "torg_center", .IdColumn = "id", .NameColumn = "name",
-                .LatColumn = "latitude", .LngColumn = "longitude", .CityColumn = "city_id"}}
+                .LatColumn = "latitude", .LngColumn = "longitude", .CityColumn = "city_id"}},
+            {"area", New NearbyPlaceSource With {
+                .TableName = "area", .IdColumn = "id", .NameColumn = "area",
+                .LatColumn = "lat", .LngColumn = "lng", .CityColumn = "city_id",
+                .SlugColumn = "area2"}}
         }
 
         ''' <summary>Описание справочника или Nothing, если такого в белом списке нет.</summary>
@@ -12138,6 +12142,8 @@ namespace HotelsApp
             Public Property Latitude As Double
             Public Property Longitude As Double
             Public Property LineId As Integer
+            ''' <summary>Порядковый номер станции на ветке (metro.vetka_index) — для соседних станций той же линии.</summary>
+            Public Property LineIndex As Integer
             Public Property LineName As String
             Public Property LineCss As String
             ''' <summary>Слаг из metro.metro2 (подтверждено пользователем: "arbatskya-fili-line"
@@ -12195,7 +12201,7 @@ namespace HotelsApp
                 "IF OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[metro]', N'U') IS NOT NULL " &
                 "AND OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[vetka]', N'U') IS NOT NULL " &
                 "SELECT [m].[metro_id] AS station_id, [m].[metro] AS station_name, [m].[lat], [m].[lng], " &
-                "[m].[metro2] AS slug, " &
+                "[m].[metro2] AS slug, [m].[vetka_index] AS line_index, " &
                 "[v].[vetka_id] AS line_id, [v].[vetka] AS line_name, [v].[vetka_css] AS line_css " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[metro] AS [m] " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[vetka] AS [v] ON [v].[vetka_id] = [m].[vetka_id] " &
@@ -12228,6 +12234,7 @@ namespace HotelsApp
                                 .Longitude = stationLng,
                                 .Slug = ReadString(reader, "slug"),
                                 .LineId = ReadInt(reader, "line_id"),
+                                .LineIndex = ReadInt(reader, "line_index"),
                                 .LineName = ReadString(reader, "line_name"),
                                 .LineCss = ReadString(reader, "line_css")
                             })
@@ -17489,6 +17496,7 @@ namespace HotelsApp
                                 result.NearestLongitude = ReadNullableDouble(reader, "nearest_lon")
                                 result.NearestPrice = ReadNullableDecimal(reader, "nearest_price")
                                 result.NearestHotelName = ExtractLocalizedValue(serializer, ReadString(reader, "nearest_names_json"), "value")
+                                result.MinPrice3Km = ReadNullableDecimal(reader, "min_price_3km")
                             Catch ex As IndexOutOfRangeException
                                 ' старая версия процедуры без min_price / summary-колонок
                             End Try
@@ -19066,6 +19074,9 @@ namespace HotelsApp
         ' Минимальная цена по всей отфильтрованной выборке (result set 3: total_count, min_price),
         ' не только по текущей странице — для «цены от» в title/meta.
         Public Property MinPrice As Decimal?
+        ' Минимальная цена только в базовой зоне 3 км (result set 3: min_price_3km).
+        ' Для title/description метро: не брать цену дешёвого хостела на краю радиуса 5 км.
+        Public Property MinPrice3Km As Decimal?
         ' Данные для компактной живой сводки под H1 (result set 3 основной bigdata-процедуры).
         Public Property AverageRating As Double?
         Public Property CheapestHotelType As String = ""
