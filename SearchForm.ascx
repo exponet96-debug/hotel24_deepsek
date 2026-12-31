@@ -179,7 +179,7 @@
              Подпись лежит в своём span и НЕ убирается из разметки на компьютере, а
              прячется стилем «только для читалки»: display: none выкинул бы её и из
              доступного имени кнопки, и читалка объявляла бы просто «кнопка». Заодно
-             подпись меняется на «Ищём…» во время поиска (search-form.js), и это слышно
+             подпись меняется на «Ищем…» во время поиска (search-form.js), и это слышно
              тоже.
 
              Значок — svg, а не смайлик 🔍: смайлик рисуется шрифтом системы и на части
@@ -206,7 +206,7 @@
         <span class="ya-preloader-emoji-box"><span class="ya-preloader-emoji" id="yaPreloaderEmoji">🔍</span></span>
     </div>
     <div class="ya-preloader-text">
-        <span id="yaPreloaderMessage">Ищём отели…</span>
+        <span id="yaPreloaderMessage">Ищем отели…</span>
         <span class="ya-preloader-hint">Цены и свободные номера проверяем прямо сейчас — иногда это пара секунд</span>
     </div>
     <div class="ya-preloader-bar" aria-hidden="true"><span></span></div>

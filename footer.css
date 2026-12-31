@@ -1495,6 +1495,9 @@ h1 {
 }
 .landing-seo-text p { margin: 0 0 .5rem; }
 .landing-seo-text p:last-child { margin-bottom: 0; }
+.landing-seo-text a { color: #1d4ed8; text-decoration: underline; text-underline-offset: .14em; }
+.landing-seo-text a:hover { color: #1e40af; }
+.landing-seo-text a.landing-seo-sort-link { font-weight: 600; }
 
 @media (max-width: 640px) {
     .landing-seo-text { font-size: .8125rem; }

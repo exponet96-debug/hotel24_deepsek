@@ -9013,11 +9013,56 @@ Public Class Landing
             "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
         Return _scienceNearbyCollectionsHtml
     End Function
+    ''' <summary>
+    ''' Для улицы/переулка без собственных отелей: объясняем, почему в выдаче соседние
+    ''' кварталы и отели в километрах от адреса. Ближайшие станции метро берём из того же
+    ''' справочника, что и фильтр «Метро» (GetNearbyPlaces, 5 км, первые три).
+    ''' </summary>
+    Private Function BuildNoStreetHotelsIntroHtml() As String
+        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return ""
+        If StreetMatchedHotels Is Nothing OrElse StreetMatchedHotels.Count > 0 Then Return ""
+
+        Dim atPlace As String = ResolvedStreetNamePred.Trim()
+        If atPlace.Length > 0 Then atPlace = Char.ToUpperInvariant(atPlace(0)) & atPlace.Substring(1)
+        Dim text As String = H(atPlace) & " отелей нет — поэтому показаны варианты в соседних кварталах"
+
+        If ResolvedLat <> 0 OrElse ResolvedLng <> 0 Then
+            Dim stations As List(Of HotelsDb.NearbyPlace) = HotelsDb.GetNearbyPlaces("metro", ResolvedLat, ResolvedLng, 5.0, 20).
+                Where(Function(m) m.CityId = ResolvedCityId AndAlso Not String.IsNullOrEmpty(m.PlaceName)).
+                Take(3).ToList()
+            If stations.Count > 0 Then
+                Dim labels As New List(Of String)()
+                For Each station As HotelsDb.NearbyPlace In stations
+                    Dim stationName As String = MetroStationNameWithoutLineSuffix(station.PlaceName.Trim())
+                    Dim parts As String() = stationName.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+                    If parts.Length >= 2 Then
+                        Dim first As String = parts(0).ToLowerInvariant()
+                        If first = "проспект" OrElse first = "улица" OrElse first = "площадь" OrElse
+                           first = "бульвар" OrElse first = "шоссе" OrElse first = "переулок" OrElse
+                           first = "набережная" OrElse first = "линия" OrElse first = "аллея" OrElse
+                           first = "проезд" OrElse first = "тупик" OrElse first = "тракт" OrElse first = "просека" Then
+                            If Char.IsLower(parts(1)(0)) Then
+                                parts(1) = Char.ToUpperInvariant(parts(1)(0)) & parts(1).Substring(1)
+                            End If
+                            stationName = String.Join(" ", parts)
+                        End If
+                    End If
+                    labels.Add("«" & H(stationName) & "»")
+                Next
+                text &= " и у ближайших станций метро: " & JoinWithAnd(labels)
+            End If
+        End If
+        Return text & "."
+    End Function
+
     Private Function BuildLiveSeoSummary() As String
         If IsColumbusMallLanding() Then Return BuildColumbusMallSummary()
         If LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
 
         Dim parts As New List(Of String)
+
+        Dim streetIntro As String = BuildNoStreetHotelsIntroHtml()
+        If streetIntro.Length > 0 Then parts.Add(streetIntro)
 
         If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso
            ResolvedNearestDistanceKm.HasValue AndAlso ResolvedNearestPriceFound.HasValue Then
@@ -9054,12 +9099,24 @@ Public Class Landing
             Dim cheapestOutsideCentre As Boolean = ResolvedMinPrice3KmFound.HasValue AndAlso
                 ResolvedMinPriceFound.Value < ResolvedMinPrice3KmFound.Value
             Dim outsideNote As String = If(cheapestOutsideCentre, " Вариант дешевле, чем в центральной зоне (дальше 3 км от центра).", "")
+            Dim quickSortLink As String = ""
+            Dim cheapestOnPage As Boolean = MailPageItems IsNot Nothing AndAlso
+                MailPageItems.Any(Function(h) h IsNot Nothing AndAlso
+                    String.Equals(h.Name, ResolvedCheapestHotelName, StringComparison.OrdinalIgnoreCase))
+            If Not cheapestOnPage AndAlso CurrentSortKey() <> "price_asc" Then
+                ' Самый дешёвый вариант может быть на следующих страницах (при умолчании
+                ' «Ближе»). Даём быстрый переход к сортировке «Дешевле» и якорю на счётчик
+                ' результатов, не заставляя искать его вручную.
+                Dim sortHref As String = SortOptionUrl("price_asc") & "#lblPageInfo"
+                quickSortLink = " <a class=""landing-seo-sort-link"" rel=""nofollow"" href=""" &
+                                H(sortHref) & """>Показать по сортировке «Дешевле»</a>."
+            End If
             If cheapest.Length > 0 Then
                 parts.Add("Самый бюджетный вариант в подборке — " & cheapest & " от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote)
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote & quickSortLink)
             Else
                 parts.Add("Самый бюджетный вариант в подборке — от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote)
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote & quickSortLink)
             End If
         End If
 
