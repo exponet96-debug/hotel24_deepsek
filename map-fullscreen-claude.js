@@ -2263,6 +2263,15 @@
                 controls: ['zoomControl']
             });
 
+            // 01.01.2027: колесо мыши прокручивали одним движением — карта прыгала
+            // сразу на несколько уровней. ScrollZoom по умолчанию копит до 5 уровней
+            // за одно непрерывное вращение. Ограничиваем шаг одним уровнем и чуть
+            // замедляем анимацию; кнопки +/− и pinch не трогаем.
+            var scrollZoomBehavior = mapInstance.behaviors.get('scrollZoom');
+            if (scrollZoomBehavior && scrollZoomBehavior.options) {
+                scrollZoomBehavior.options.set({ maximumDelta: 1, speed: 3 });
+            }
+
             mapInstance.events.add('click', function () {
                 if (openBalloonPlacemark) openBalloonPlacemark.balloon.close();
             });

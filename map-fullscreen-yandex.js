@@ -679,6 +679,11 @@
 
         if (!mapInstance) {
             mapInstance = new ymaps.Map(mapContainer, { center: referenceCoords, zoom: 16, controls: ['zoomControl'] });
+            // Один жест колеса — максимум один уровень (см. map-fullscreen-claude.js).
+            var scrollZoomBehavior = mapInstance.behaviors.get('scrollZoom');
+            if (scrollZoomBehavior && scrollZoomBehavior.options) {
+                scrollZoomBehavior.options.set({ maximumDelta: 1, speed: 3 });
+            }
             fullscreenControl = new ymaps.control.FullscreenControl();
             mapInstance.controls.add(fullscreenControl);
 
