@@ -1855,7 +1855,7 @@ Public Class Landing
         If SelectedDistrict IsNot Nothing Then
             SearchFormControl.CarriedLocationFields.Add(New KeyValuePair(Of String, String)(
                 "district", SelectedDistrict.AreaId.ToString(CultureInfo.InvariantCulture)))
-            SearchFormControl.DefaultDestinationText = ResolvedCityName & ", район " & SelectedDistrict.AreaName
+                SearchFormControl.DefaultDestinationText = ResolvedCityName & ", " & DistrictNominativeText(SelectedDistrict.AreaName)
         End If
         If SelectedBeach IsNot Nothing Then
             SearchFormControl.CarriedLocationFields.Add(New KeyValuePair(Of String, String)(
@@ -3381,6 +3381,65 @@ Public Class Landing
         Return If(SelectedDistrict IsNot Nothing, SelectedDistrict.AreaName, "")
     End Function
 
+    ''' <summary>
+    ''' Название района в справочнике иногда уже содержит слово-тип: «Приморский район»,
+    ''' «Микрорайон им. Бумагина», «Планировочный район Ново-Александровск», «7-й микрорайон».
+    ''' Нельзя слепо ставить перед таким названием ещё одно «в районе» — получалась
+    ''' тавтология «в районе Приморский район». Возвращаем имя в именительном с одним
+    ''' словом-типом: «район Приморский», «микрорайон им. Бумагина», «7-й микрорайон».
+    ''' </summary>
+    Private Function DistrictNominativeText(value As String) As String
+        Dim text As String = Regex.Replace(If(value, "").Trim(), "\s+", " ")
+        If text.Length = 0 Then Return ""
+
+        Dim numbered As Match = Regex.Match(text, "^(\d+)-й\s+микрорайон$", RegexOptions.IgnoreCase)
+        If numbered.Success Then Return numbered.Groups(1).Value & "-й микрорайон"
+
+        If Regex.IsMatch(text, "^микрорайон\s+", RegexOptions.IgnoreCase) Then
+            Return "микрорайон " & text.Substring("микрорайон ".Length).Trim()
+        End If
+
+        text = Regex.Replace(text, "^планировочный\s+район\s+", "", RegexOptions.IgnoreCase)
+        text = Regex.Replace(text, "^район\s+", "", RegexOptions.IgnoreCase)
+        text = Regex.Replace(text, "\s+район$", "", RegexOptions.IgnoreCase)
+        If text.Length = 0 Then Return value.Trim()
+        Return "район " & text
+    End Function
+
+    ''' <summary>«в районе Приморский» / «в микрорайоне им. Бумагина» / «в 7-м микрорайоне».</summary>
+    Private Function DistrictWhereText(value As String) As String
+        Dim nominative As String = DistrictNominativeText(value)
+        If nominative.Length = 0 Then Return ""
+
+        Dim numbered As Match = Regex.Match(nominative, "^(\d+)-й микрорайон$", RegexOptions.IgnoreCase)
+        If numbered.Success Then Return "в " & numbered.Groups(1).Value & "-м микрорайоне"
+
+        If nominative.StartsWith("микрорайон ", StringComparison.OrdinalIgnoreCase) Then
+            Return "в микрорайоне " & nominative.Substring("микрорайон ".Length)
+        End If
+        If nominative.StartsWith("район ", StringComparison.OrdinalIgnoreCase) Then
+            Return "в районе " & nominative.Substring("район ".Length)
+        End If
+        Return nominative
+    End Function
+
+    ''' <summary>«района Приморский» / «микрорайона им. Бумагина» / «7-го микрорайона».</summary>
+    Private Function DistrictGenitiveText(value As String) As String
+        Dim nominative As String = DistrictNominativeText(value)
+        If nominative.Length = 0 Then Return ""
+
+        Dim numbered As Match = Regex.Match(nominative, "^(\d+)-й микрорайон$", RegexOptions.IgnoreCase)
+        If numbered.Success Then Return numbered.Groups(1).Value & "-го микрорайона"
+
+        If nominative.StartsWith("микрорайон ", StringComparison.OrdinalIgnoreCase) Then
+            Return "микрорайона " & nominative.Substring("микрорайон ".Length)
+        End If
+        If nominative.StartsWith("район ", StringComparison.OrdinalIgnoreCase) Then
+            Return "района " & nominative.Substring("район ".Length)
+        End If
+        Return nominative
+    End Function
+
     ''' <summary>То же самое, что SelectedMetroLabel, но для выбранного пляжа.</summary>
     Protected Function SelectedBeachLabel() As String
         Return If(SelectedBeach IsNot Nothing, SelectedBeach.BeachName, "")
@@ -3398,7 +3457,7 @@ Public Class Landing
             Return "пляж " & SelectedBeach.BeachName
         End If
         If SelectedDistrict IsNot Nothing Then
-            Return "район " & SelectedDistrict.AreaName
+            Return DistrictNominativeText(SelectedDistrict.AreaName)
         End If
         If SelectedMetroStation IsNot Nothing Then
             Return "метро " & SelectedMetroStation.StationName
@@ -5203,7 +5262,7 @@ Public Class Landing
         End If
 
         If ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
-            Return "в районе " & H(ResolvedDistrictName)
+            Return H(DistrictWhereText(ResolvedDistrictName))
         End If
 
         If ResolvedVetkaId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVetkaNamePred) Then
@@ -5999,7 +6058,7 @@ Public Class Landing
         End If
 
         If ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
-            Return "район " & ResolvedDistrictName
+            Return DistrictNominativeText(ResolvedDistrictName)
         End If
 
         Dim refLat As Double = 0
@@ -6054,7 +6113,7 @@ Public Class Landing
         If SelectedDistrict IsNot Nothing AndAlso (SelectedDistrict.Latitude <> 0 OrElse SelectedDistrict.Longitude <> 0) Then
             refLat = SelectedDistrict.Latitude
             refLng = SelectedDistrict.Longitude
-            label = "района " & SelectedDistrict.AreaName
+            label = DistrictGenitiveText(SelectedDistrict.AreaName)
             Return True
         End If
         If SelectedMetroStation IsNot Nothing AndAlso
@@ -6316,7 +6375,7 @@ Public Class Landing
            (ResolvedLat <> 0 OrElse ResolvedLng <> 0) Then
             refLat = ResolvedLat
             refLng = ResolvedLng
-            label = "района " & ResolvedDistrictName
+            label = DistrictGenitiveText(ResolvedDistrictName)
             Return True
         End If
 
@@ -6967,7 +7026,7 @@ Public Class Landing
             Return H(ResolvedVetkaNamePred) & " линии метро"
         End If
         If ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
-            Return "района " & H(ResolvedDistrictName)
+            Return H(DistrictGenitiveText(ResolvedDistrictName))
         End If
         If IsPlainCityLanding() AndAlso Not String.IsNullOrEmpty(ResolvedCityName) Then
             Dim city As String = PlainCityTitleName()
@@ -7376,7 +7435,7 @@ Public Class Landing
         ElseIf ResolvedDistrictId > 0 Then
             ' У района своя формулировка: гостиницы не "рядом с районом", а "в районе"
             ' (так же было и на старой странице, см. csstest_2).
-            baseTitle = "Гостиницы в районе " & H(ResolvedDistrictName) & AreaSuffix()
+            baseTitle = "Гостиницы " & H(DistrictWhereText(ResolvedDistrictName)) & AreaSuffix()
         ElseIf IsPlainCityLanding() AndAlso Not ResolvedAnyHotelInCity Then
             ' Ни один найденный отель реально не в этом городе (см. ResolvedAnyHotelInCity/
             ' BindResults) — usp_GetLandingPageTitle пишет "в {городе}" не глядя на это, поэтому
@@ -8413,8 +8472,8 @@ Public Class Landing
                 Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
                                      HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If links.Any(Function(x) x.Contains(href)) Then Continue For
-                links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
-                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
             Next
         End If
         If links.Count < 6 Then
@@ -8534,7 +8593,7 @@ Public Class Landing
                 Dim area As HotelsDb.CityDistrict = AvailableDistricts.FirstOrDefault(Function(a) a.AreaId = areaId)
                 If area Is Nothing OrElse String.IsNullOrEmpty(area.AreaSlug) OrElse String.IsNullOrEmpty(area.AreaName) Then Continue For
                 Dim areaHref As String = basePath & "/area/" & HotelsFormat.UrlSlug(area.AreaSlug) & "/" & area.AreaId.ToString(CultureInfo.InvariantCulture)
-                districtLinks.Add(CityHubLink(areaHref, "Отели в районе " & area.AreaName, "район", "nearby-city-area"))
+                districtLinks.Add(CityHubLink(areaHref, "Отели " & DistrictWhereText(area.AreaName), "район", "nearby-city-area"))
             Next
         End If
         groups.Add(CityHubGroup("Районы Москвы", districtLinks))
@@ -8708,8 +8767,8 @@ Public Class Landing
                 Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
-                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
-                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
             Next
         Else
             Dim areasShown As Integer = 0
@@ -8719,8 +8778,8 @@ Public Class Landing
                 Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
-                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
-                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
                 areasShown += 1
             Next
         End If
@@ -8833,8 +8892,8 @@ Public Class Landing
                 Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
-                links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
-                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
                 areasShown += 1
             Next
         End If
@@ -9068,7 +9127,7 @@ Public Class Landing
             nearPlace = If(stationCategory.IndexOf("автостанц", StringComparison.OrdinalIgnoreCase) >= 0,
                            "рядом с этой автостанцией", "рядом с этим автовокзалом")
         ElseIf ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
-            place = "в районе " & H(ResolvedDistrictName)
+            place = H(DistrictWhereText(ResolvedDistrictName))
             nearPlace = "в этом районе"
         ElseIf ResolvedVetkaId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVetkaName) Then
             ' Линия метро — как в заголовке: «рядом с … линией метро».
@@ -10547,7 +10606,7 @@ Public Class Landing
             cityPart = ", город " & ResolvedCityName
         End If
 
-        Return "Гостиницы в районе " & ResolvedDistrictName & cityPart &
+        Return "Гостиницы " & DistrictWhereText(ResolvedDistrictName) & cityPart &
             " — подборка по всему району: цены, отзывы и расстояние до центра у каждой. " &
             "Выберите подходящую и забронируйте онлайн."
     End Function
@@ -11113,7 +11172,7 @@ Public Class Landing
         If Not String.IsNullOrEmpty(SelectedMetroLabel()) Then
             parts.Add("у метро " & H(SelectedMetroLabel()))
         ElseIf Not String.IsNullOrEmpty(SelectedDistrictLabel()) Then
-            parts.Add("в районе " & H(SelectedDistrictLabel()))
+            parts.Add(H(DistrictWhereText(SelectedDistrictLabel())))
         ElseIf Not String.IsNullOrEmpty(SelectedBeachLabel()) Then
             parts.Add("у пляжа " & H(SelectedBeachLabel()))
         End If
