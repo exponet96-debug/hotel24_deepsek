@@ -7192,19 +7192,23 @@ Public Class Landing
         Return "ТЦ «" & ResolvedMallName & "»"
     End Function
 
-    Private _mallFaqItems As List(Of KeyValuePair(Of String, String)) = Nothing
+    Private _landingFaqItems As List(Of KeyValuePair(Of String, String)) = Nothing
 
     ''' <summary>
-    ''' FAQ только для mall-лендингов и только из реальных данных текущей выборки.
+    ''' FAQ для mall- и science-лендингов и только из реальных данных текущей выборки.
     ''' Одни и те же пары вопрос-ответ идут в видимый блок и в FAQPage JSON-LD.
     ''' Ответ — одна короткая фраза: без шаблонных вопросов про бронирование.
     ''' </summary>
-    Protected Function MallFaqItems() As List(Of KeyValuePair(Of String, String))
-        If _mallFaqItems IsNot Nothing Then Return _mallFaqItems
-        _mallFaqItems = New List(Of KeyValuePair(Of String, String))
+    Protected Function LandingFaqItems() As List(Of KeyValuePair(Of String, String))
+        If _landingFaqItems IsNot Nothing Then Return _landingFaqItems
+        _landingFaqItems = New List(Of KeyValuePair(Of String, String))
 
-        If ResolvedMallId <= 0 OrElse LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return _mallFaqItems
+        If ResolvedScienceId > 0 Then
+            If Not LandingYandexActive AndAlso ResolvedHotelsFoundCount > 0 Then AppendScienceFaqItems(_landingFaqItems)
+            Return _landingFaqItems
+        End If
 
+        If ResolvedMallId <= 0 OrElse LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return _landingFaqItems
         Dim label As String = MallFaqLabel()
 
         If ResolvedMinPriceFound.HasValue Then
@@ -7217,7 +7221,7 @@ Public Class Landing
                 End If
                 priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
             End If
-            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+            _landingFaqItems.Add(New KeyValuePair(Of String, String)(
                 "Сколько стоит проживание рядом с " & label & "?", priceAnswer))
         End If
 
@@ -7236,16 +7240,16 @@ Public Class Landing
             End If
             nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от ТЦ по прямой, от " &
                 FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
-            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+            _landingFaqItems.Add(New KeyValuePair(Of String, String)(
                 "Какой отель ближе всего к " & label & "?", nearestAnswer))
         End If
 
-        _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+        _landingFaqItems.Add(New KeyValuePair(Of String, String)(
             "Сколько вариантов размещения рядом с " & label & "?",
             "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
 
         If ResolvedAverageRating.HasValue Then
-            _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+            _landingFaqItems.Add(New KeyValuePair(Of String, String)(
                 "Какой средний рейтинг у отелей рядом с " & label & "?",
                 "Средний рейтинг объектов подборки — " &
                 ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
@@ -7256,19 +7260,93 @@ Public Class Landing
                 "metro", ResolvedLat, ResolvedLng, 5.0, 20).
                 FirstOrDefault(Function(m) m.CityId = ResolvedCityId)
             If nearestMetro IsNot Nothing AndAlso Not String.IsNullOrEmpty(nearestMetro.PlaceName) Then
-                _mallFaqItems.Add(New KeyValuePair(Of String, String)(
+                _landingFaqItems.Add(New KeyValuePair(Of String, String)(
                     "Какая станция метро ближе всего к " & label & "?",
                     "Ближайшая станция — «" & nearestMetro.PlaceName & "»."))
             End If
         End If
 
-        Return _mallFaqItems
+        Return _landingFaqItems
     End Function
 
+    Private _scienceFaqItems As List(Of KeyValuePair(Of String, String)) = Nothing
+
+    ''' <summary>
+    ''' Вопросы для лендинга научного центра — из тех же полей выборки, что у ТЦ:
+    ''' минимальная цена, ближайший отель, количество, средний рейтинг. Станция метро
+    ''' берётся из science.metro_near_json (первый существующий id), а не из координат.
+    ''' Название стоит в кавычках, чтобы не зависеть от кривого падежа в name_tvor.
+    ''' </summary>
+    Private Sub AppendScienceFaqItems(ByVal items As List(Of KeyValuePair(Of String, String)))
+        Dim scienceName As String = If(ResolvedScienceName Is Nothing, "", ResolvedScienceName.Trim())
+        If scienceName.Length = 0 Then Return
+        Dim scienceWhere As String = "рядом с научным центром «" & scienceName & "»"
+        Dim scienceTo As String = "к научному центру «" & scienceName & "»"
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim priceAnswer As String = "Минимальная цена в подборке — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                priceAnswer &= " Самый бюджетный вариант — "
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                    priceAnswer &= ResolvedCheapestHotelType.Trim().ToLowerInvariant() & " "
+                End If
+                priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
+            End If
+            items.Add(New KeyValuePair(Of String, String)(
+                "Сколько стоит проживание " & scienceWhere & "?", priceAnswer))
+        End If
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+           ResolvedNearestDistanceKm.HasValue Then
+            Dim distanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(distanceText) Then
+                distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            Dim nearestAnswer As String = "Ближе всех — "
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
+                nearestAnswer &= ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
+            End If
+            nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от научного центра по прямой, от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой вариант размещения ближе всего " & scienceTo & "?", nearestAnswer))
+        End If
+
+        items.Add(New KeyValuePair(Of String, String)(
+            "Сколько вариантов размещения " & scienceWhere & "?",
+            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+
+        If ResolvedAverageRating.HasValue Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой средний рейтинг у отелей " & scienceWhere & "?",
+                "Средний рейтинг объектов подборки — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
+        End If
+
+        Dim nearestMetroName As String = ""
+        If AvailableMetroStations IsNot Nothing Then
+            For Each metroId As Integer In ScienceNearIds(ResolvedScienceMetroNearJson, "metro_id")
+                Dim station As HotelsDb.MetroStation = AvailableMetroStations.FirstOrDefault(Function(s) s.StationId = metroId)
+                If station IsNot Nothing AndAlso Not String.IsNullOrEmpty(station.StationName) Then
+                    nearestMetroName = station.StationName
+                    Exit For
+                End If
+            Next
+        End If
+        If nearestMetroName.Length > 0 Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какая станция метро ближе всего " & scienceTo & "?",
+                "Ближайшая станция — «" & nearestMetroName & "»."))
+        End If
+    End Sub
     ''' <summary>FAQPage JSON-LD из тех же вопросов и ответов, что видит человек.</summary>
-    Protected Function MallFaqJsonLd() As String
+    Protected Function LandingFaqJsonLd() As String
         Dim questions As New List(Of Object)()
-        For Each item As KeyValuePair(Of String, String) In MallFaqItems()
+        For Each item As KeyValuePair(Of String, String) In LandingFaqItems()
             questions.Add(New Dictionary(Of String, Object) From {
                 {"@type", "Question"},
                 {"name", item.Key},

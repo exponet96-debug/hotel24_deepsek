@@ -61,8 +61,8 @@
     <link rel="stylesheet" href="/flaticon/flaticon.css" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="/flaticon/flaticon.css" /></noscript>
     <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
-    <% If MallFaqItems().Count > 0 Then %>
-    <script type="application/ld+json"><%= MallFaqJsonLd() %></script>
+    <% If LandingFaqItems().Count > 0 Then %>
+    <script type="application/ld+json"><%= LandingFaqJsonLd() %></script>
     <% End If %>
 </head>
 <body class="landing-page<%= If(IsOnlineActionRequest(), " action-online", "") %>">
@@ -878,10 +878,10 @@
 
                 <%= NearbyCollectionsHtml() %>
 
-                <% Dim faqItems As List(Of KeyValuePair(Of String, String)) = MallFaqItems() %>
+                <% Dim faqItems As List(Of KeyValuePair(Of String, String)) = LandingFaqItems() %>
                 <% If faqItems.Count > 0 Then %>
-                <section class="geo-faq" aria-labelledby="mallFaqTitle">
-                    <h2 id="mallFaqTitle">Частые вопросы</h2>
+                <section class="geo-faq" aria-labelledby="landingFaqTitle">
+                    <h2 id="landingFaqTitle">Частые вопросы</h2>
                     <% For Each mallFaqItem As KeyValuePair(Of String, String) In faqItems %>
                     <div class="geo-faq-item">
                         <h3><%= H(mallFaqItem.Key) %></h3>
