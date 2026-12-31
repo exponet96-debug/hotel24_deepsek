@@ -10220,7 +10220,7 @@ Public Class Landing
 
     ''' <summary>
     ''' Хлебные крошки (schema.org BreadcrumbList). Полная цепочка — Гостиницы → страна →
-    ''' регион → город(/улица) — те же уровни, что и на Countries.aspx/Parts.aspx/PartCities.aspx
+    ''' регион → город(/улица), кроме Москвы и Санкт-Петербурга: их регион пропускается. Уровни те же, что и на Countries.aspx/Parts.aspx/PartCities.aspx
     ''' (см. HotelsFormat.RenderBreadcrumbs); страна/регион берутся из city.country/city.part
     ''' (см. GetCityCenter/GetStreetCoordinatesWithCity) и пропускаются, если город в БД не
     ''' привязан к стране/региону. Ссылки на город и список улиц — по той же схеме URL, что и
@@ -10242,7 +10242,15 @@ Public Class Landing
             items.Add(New HotelsFormat.BreadcrumbItem("Гостиницы", "/catalog"))
             items.Add(New HotelsFormat.BreadcrumbItem(ResolvedCountryName, countryPath))
 
-            If ResolvedPartId > 0 Then
+            ' 31.12.2026: у городов федерального значения регион дублирует сам город:
+            ' «Регион Москва» перед Москвой и «Санкт-Петербургский регион» перед
+            ' Санкт-Петербургом в крошках не показываем. Микроразметка BreadcrumbList
+            ' строится из того же списка items, поэтому позиции пересчитываются без пропуска.
+            Dim partNameTrimmed As String = ResolvedPartName.Trim()
+            Dim skipRegionCrumb As Boolean =
+                String.Equals(partNameTrimmed, "Регион Москва", StringComparison.OrdinalIgnoreCase) OrElse
+                String.Equals(partNameTrimmed, "Санкт-Петербургский регион", StringComparison.OrdinalIgnoreCase)
+            If ResolvedPartId > 0 AndAlso Not skipRegionCrumb Then
                 Dim partPath As String = countryPath & "/part/" &
                     HttpUtility.UrlPathEncode(HotelsFormat.Slugify(ResolvedPartName)) & "/" & ResolvedPartId
                 items.Add(New HotelsFormat.BreadcrumbItem(ResolvedPartName, partPath))
