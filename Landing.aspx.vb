@@ -8473,7 +8473,7 @@ Public Class Landing
                                      HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If links.Any(Function(x) x.Contains(href)) Then Continue For
                 links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                          H(DistrictWhereText(area.PlaceName)) & "</span></a>")
             Next
         End If
         If links.Count < 6 Then
@@ -8768,7 +8768,7 @@ Public Class Landing
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
                 links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                          H(DistrictWhereText(area.PlaceName)) & "</span></a>")
             Next
         Else
             Dim areasShown As Integer = 0
@@ -8779,7 +8779,7 @@ Public Class Landing
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
                 links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                          H(DistrictWhereText(area.PlaceName)) & "</span></a>")
                 areasShown += 1
             Next
         End If
@@ -8893,7 +8893,7 @@ Public Class Landing
                     HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
                 links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                          H(DistrictWhereText(area.PlaceName)) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                          H(DistrictWhereText(area.PlaceName)) & "</span></a>")
                 areasShown += 1
             Next
         End If
