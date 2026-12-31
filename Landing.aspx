@@ -199,6 +199,7 @@
                     <button type="button" class="btn-close-filters" onclick="closeSortModal()" aria-label="Закрыть">×</button>
                 </div>
                 <div class="sort-panel-list">
+                    <a rel="nofollow" class="<%= If(CurrentSortKey() = "rating_desc", "sort-link active", "sort-link") %>" href="<%= SortOptionUrl("rating_desc") %>">По рейтингу</a>
                     <a rel="nofollow" class="<%= If(CurrentSortKey() = "distance", "sort-link active", "sort-link") %>" href="<%= SortOptionUrl("distance") %>">Ближе</a>
                     <a rel="nofollow" class="<%= If(CurrentSortKey() = "distance_desc", "sort-link active", "sort-link") %>" href="<%= SortOptionUrl("distance_desc") %>">Дальше</a>
                     <a rel="nofollow" class="<%= If(CurrentSortKey() = "price_asc", "sort-link active", "sort-link") %>" href="<%= SortOptionUrl("price_asc") %>">Дешевле</a>
@@ -622,7 +623,7 @@
                                     <div class="hotel-name-row">
                                         <h2 class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></h2>
                                                                         <div class="hotel-distance-row">
-                                        <%# CenterDistanceHtml(Eval("Latitude"), Eval("Longitude")) %>
+                                        <%# CityCardLocationHtml(Eval("Latitude"), Eval("Longitude")) %>
                                         <asp:panel id="pnlYaDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
                                             <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
                                         </asp:panel>
@@ -729,7 +730,7 @@
                                     <div class="hotel-name-row">
                                         <h2 class="hotel-name" itemprop="name"><%# If(String.IsNullOrEmpty(Eval("Name").ToString()), "Без названия", H(Eval("Name"))) %></h2>
                                                                         <div class="hotel-distance-row">
-                                        <%# CenterDistanceHtml(Eval("Latitude"), Eval("Longitude")) %>
+                                        <%# CityCardLocationHtml(Eval("Latitude"), Eval("Longitude")) %>
                                         <asp:panel id="pnlDistance" runat="server" cssclass="hotel-distance-line center-distance" visible='<%# ShowDistanceLine(Eval("DistanceKm")) %>'>
                                             <%# H(FormatDistanceLine(Eval("DistanceKm"))) %>
                                         </asp:panel>

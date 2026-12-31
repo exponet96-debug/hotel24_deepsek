@@ -2461,6 +2461,11 @@ Public Class Landing
         Select Case sortKey
             Case "distance_desc"
                 YandexResults = YandexResults.OrderByDescending(Function(h) h.DistanceKm).ToList()
+            Case "rating_desc"
+                ' Живая ветка не знает orderBy рейтинга: сортируем после склейки
+                ' ступеней. Без оценки — в конце, тай-брейк по расстоянию.
+                YandexResults = YandexResults.OrderByDescending(Function(h) If(h.Rating.HasValue, h.Rating.Value, -1.0)).
+                    ThenBy(Function(h) h.DistanceKm).ToList()
             Case "price_asc"
                 ' Сортировать здесь, а не доверять порядку API: выдача собрана объединением
                 ' НЕСКОЛЬКИХ ступеней радиуса (см. выше liveHotels), и каждый запрос sorted
@@ -3332,9 +3337,11 @@ Public Class Landing
         End If
 
         If IsPlainCityLanding() Then
-            ' Цена по возрастанию — решение владельца 21.12.2026 (до этого — «Вперемешку»,
-            ' случайный порядок от зерна суток, см. RandomSortSeed).
-            Return "price_asc"
+            ' 31.12.2026: городская выдача по умолчанию — по рейтингу, а не «Дешевле».
+            ' Иначе первый экран занимали хостелы за 332–1 600 ₽, а не отели 3–5★.
+            ' SQL-процедура уже умеет rating_desc (fix_usp_LandingHotelSearch_rating_sort.sql);
+            ' без оценки — в конце. «Дешевле» остаётся явным sort=price_asc.
+            Return "rating_desc"
         End If
 
         Return "distance"
@@ -3347,6 +3354,7 @@ Public Class Landing
         Select Case CurrentSortKey()
             Case "random" : Return "Вперемешку"
             Case "distance_desc" : Return "Дальше"
+            Case "rating_desc" : Return "По рейтингу"
             Case "price_asc" : Return "Дешевле"
             Case "price_desc" : Return "Дороже"
             Case Else : Return "Ближе"
@@ -6342,6 +6350,50 @@ Public Class Landing
     ''' просто не показывается.
     ''' </summary>
     ''' <summary>Готовая разметка центральной плашки расстояния; пустое значение не выводится вовсе.</summary>
+    ''' <summary>
+    ''' Подпись места в карточке городской выдачи: вместо расстояния до центра
+    ''' («2,3 км») показываем ближайшую станцию метро («🚇 Маяковская · 450 м»).
+    ''' Считаем по Haversine до станций AvailableMetroStations, без новых запросов;
+    ''' МЦД/МЦК/монорельс не считаем метро. Без координат/станций/на точечном
+    ''' лендинге — прежний CenterDistanceHtml. Если в городской выдаче явно выбран
+    ''' фильтр метро, тоже оставляем расстояние до выбранной станции: оно и есть
+    ''' ориентир фильтра.
+    ''' </summary>
+    Protected Function CityCardLocationHtml(latValue As Object, lngValue As Object) As String
+        If Not IsPlainCityLanding() OrElse SelectedMetroStation IsNot Nothing Then
+            Return CenterDistanceHtml(latValue, lngValue)
+        End If
+        If AvailableMetroStations Is Nothing OrElse AvailableMetroStations.Count = 0 Then
+            Return CenterDistanceHtml(latValue, lngValue)
+        End If
+
+        Dim lat As Double
+        Dim lng As Double
+        Try
+            lat = Convert.ToDouble(latValue, CultureInfo.InvariantCulture)
+            lng = Convert.ToDouble(lngValue, CultureInfo.InvariantCulture)
+        Catch
+            Return CenterDistanceHtml(latValue, lngValue)
+        End Try
+        If lat = 0 AndAlso lng = 0 Then Return CenterDistanceHtml(latValue, lngValue)
+
+        Dim bestKm As Double = -1
+        Dim bestName As String = ""
+        For Each station As HotelsDb.MetroStation In AvailableMetroStations
+            If Not IsMetroInterchangeLine(station) Then Continue For
+            If station.Latitude = 0 AndAlso station.Longitude = 0 Then Continue For
+            Dim km As Double = HotelsDb.HaversineDistanceKm(station.Latitude, station.Longitude, lat, lng)
+            If bestKm < 0 OrElse km < bestKm Then
+                bestKm = km
+                bestName = station.StationName
+            End If
+        Next
+        If bestKm < 0 OrElse String.IsNullOrEmpty(bestName) Then Return CenterDistanceHtml(latValue, lngValue)
+
+        bestName = MetroStationNameWithoutLineSuffix(bestName)
+        Return "<span class=""center-distance center-distance-metro"">🚇 " & H(bestName) & " · " &
+               H(HotelsFormat.FormatDistance(bestKm)) & "</span>"
+    End Function
     Protected Function CenterDistanceHtml(latValue As Object, lngValue As Object) As String
         Dim kmValue As Double? = CenterDistanceKm(latValue, lngValue)
         If Not kmValue.HasValue Then Return ""
@@ -7138,13 +7190,16 @@ Public Class Landing
     ''' выдача чуть ниже, так что расхождений с содержимым страницы нет.
     ''' </summary>
     Private Function BuildPlainCityH1Base() As String
-        Dim leadWord As String = PlainCityH1LeadWord
-
+        ' 31.12.2026: «Гостиницы и отели Москвы — 1 225 вариантов от 332 ₽».
+        ' Раньше было «Гостиницы в Москве — найдено 1 225 гостиниц…»: форма «найдено
+        ' N гостиниц» ломалась на N=281 (нужно «найдена 281 гостиница»). Новая
+        ' формулировка использует существительное «вариант» и не зависит от рода.
+        Dim leadWord As String = "Гостиницы и отели"
         Dim baseText As String
-        ' Ни один из найденных отелей фактически не в этом городе (см. ResolvedAnyHotelInCity/
-        ' BindResults) — честнее "рядом с", а не "в {городе}"/тип населённого пункта.
         If Not ResolvedAnyHotelInCity AndAlso Not String.IsNullOrEmpty(ResolvedCityName) Then
             baseText = leadWord & " рядом с " & H(ResolvedCityName) & AreaSuffix()
+        ElseIf Not String.IsNullOrEmpty(ResolvedCityNameGenitive) Then
+            baseText = leadWord & " " & H(ResolvedCityNameGenitive) & AreaSuffix()
         ElseIf Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
             baseText = leadWord & " " & H(ResolvedCityNamePred) & AreaSuffix()
         ElseIf Not String.IsNullOrEmpty(ResolvedCityName) Then
@@ -7153,12 +7208,12 @@ Public Class Landing
             Return GetPageTitle()
         End If
 
-        Dim details As List(Of String) = SearchResultFacts(True, False)
-
-        If details.Count > 0 Then
-            baseText &= " — " & String.Join(", ", details)
+        If ResolvedHotelsFoundCount > 0 Then
+            baseText &= " — " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант", "варианта", "вариантов")
+            If ResolvedMinPriceFound.HasValue Then
+                baseText &= " от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
+            End If
         End If
-
         Return baseText
     End Function
 
@@ -7744,26 +7799,20 @@ Public Class Landing
         End If
         If AvailableStarCounts IsNot Nothing Then AvailableStarCounts.TryGetValue(5, fiveStarCount)
 
-        Dim firstAnswer As String = "Для первого визита удобнее жить ближе к центру: так проще добираться до достопримечательностей и вокзалов."
-        Dim haveTypes As Boolean = False
+        ' 1. Первый визит — называем центральные районы и реальные размеры типов.
+        Dim firstAnswer As String = "Для первого визита удобнее жить в центре — в районах Тверской, Арбат, Хамовники, Пресненский или Замоскворечье: оттуда проще добираться до достопримечательностей."
         If hotelCount > 0 Then
             firstAnswer &= " В подборке " & HotelsFormat.PluralCount(hotelCount, "отель", "отеля", "отелей")
-            haveTypes = True
-        End If
-        If hostelCount > 0 Then
-            firstAnswer &= If(haveTypes, " и ", " В подборке ") & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов")
-            haveTypes = True
-        End If
-        If fiveStarCount > 0 Then
-            firstAnswer &= If(haveTypes, ", в том числе ", " В том числе ") &
-                           HotelsFormat.PluralCount(fiveStarCount, "пятизвёздочный отель", "пятизвёздочных отеля", "пятизвёздочных отелей")
-        End If
-        If Not haveTypes Then
+            If hostelCount > 0 Then firstAnswer &= " и " & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов")
+        ElseIf hostelCount > 0 Then
+            firstAnswer &= " В подборке " & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов")
+        Else
             firstAnswer &= " В подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения")
         End If
         firstAnswer &= "."
         items.Add(New KeyValuePair(Of String, String)("Где остановиться " & cityIn & " в первый раз?", firstAnswer))
 
+        ' 2. Дешёвый ночлег именно в центре — min_price_3km, не общая минимальная цена.
         If ResolvedMinPrice3KmFound.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
                 "Где дешевле всего ночевать в центре " & cityGenitive & "?",
@@ -7771,24 +7820,14 @@ Public Class Landing
                 FormatPriceWhole(CDbl(ResolvedMinPrice3KmFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."))
         End If
 
-        If hostelCount > 0 Then
-            items.Add(New KeyValuePair(Of String, String)(
-                "Есть ли хостелы " & cityIn & "?",
-                "Да, в подборке " & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов") & "."))
-        Else
-            items.Add(New KeyValuePair(Of String, String)(
-                "Есть ли хостелы " & cityIn & "?", "Нет, хостелов в текущей подборке нет."))
-        End If
-
+        ' 3. Ближайший к центру — конкретный отель, расстояние и цена.
         If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
            ResolvedNearestDistanceKm.HasValue Then
             Dim distanceText As String = ""
             If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
                 distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
             End If
-            If String.IsNullOrEmpty(distanceText) Then
-                distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
-            End If
+            If String.IsNullOrEmpty(distanceText) Then distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
             Dim answer As String = "Ближе всех — "
             If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
                 answer &= ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
@@ -7797,6 +7836,30 @@ Public Class Landing
                       FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
             items.Add(New KeyValuePair(Of String, String)(
                 "Какой отель ближе всего к центру " & cityGenitive & "?", answer))
+        End If
+
+        ' 4. Цена ночи по всей выборке + верхний ориентир (для сравнения с бюджетным).
+        If ResolvedMinPriceFound.HasValue Then
+            Dim priceAnswer As String = "Минимальная цена в подборке — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                priceAnswer &= " Самый бюджетный вариант — "
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then priceAnswer &= ResolvedCheapestHotelType.Trim().ToLowerInvariant() & " "
+                priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
+            End If
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+               Not String.Equals(ResolvedNearestHotelName, ResolvedCheapestHotelName, StringComparison.OrdinalIgnoreCase) Then
+                priceAnswer &= " Для сравнения: ближайший к центру " & ResolvedNearestHotelName & " — от " &
+                    FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            End If
+            items.Add(New KeyValuePair(Of String, String)("Сколько стоит ночь " & cityIn & "?", priceAnswer))
+        End If
+
+        ' 5. Пятизвёздочные отели — число из счётчика звёздности всей выборки.
+        If fiveStarCount > 0 Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Сколько " & cityIn & " пятизвёздочных отелей?",
+                "В подборке " & HotelsFormat.PluralCount(fiveStarCount, "пятизвёздочный отель", "пятизвёздочных отеля", "пятизвёздочных отелей") & "."))
         End If
     End Sub
     ''' <summary>FAQPage JSON-LD из тех же вопросов и ответов, что видит человек.</summary>
@@ -7871,26 +7934,106 @@ Public Class Landing
     End Function
     Private _cityPopularDirectionsHtml As String = Nothing
 
+    Private Function CityHubLink(href As String, linkName As String, meta As String, cssClass As String) As String
+        Return "<a class=""nearby-city " & cssClass & """ href=""" & H(href) & """><span class=""nearby-city-name"">" &
+               H(linkName) & "</span><span class=""nearby-city-meta"">" & H(meta) & "</span></a>"
+    End Function
+
+    Private Function CityHubGroup(title As String, links As List(Of String)) As String
+        If links Is Nothing OrElse links.Count = 0 Then Return ""
+        Return "<div class=""city-hub-group""><h3 class=""city-hub-group-title"">" & H(title) &
+               "</h3><div class=""nearby-cities-list"">" & String.Join("", links) & "</div></div>"
+    End Function
+
     ''' <summary>
-    ''' «Популярные направления» на городской странице — входы в ключевые кластеры
-    ''' сайта. Для Москвы закреплены по SEO-аудиту 31.12.2026: Киевский вокзал,
-    ''' Новый Арбат, ТРЦ Columbus и метро Пражская. Это только проверенные живые
-    ''' страницы своего города. Для остальных городов блок пока не выводится.
+    ''' «Популярные направления» на московской городской странице — разводящий хаб
+    ''' на существующие метро-, районные, вокзальные, аэропортовые и фильтровые
+    ''' страницы. Метро и районы берём из уже загруженных AvailableMetroStations/
+    ''' AvailableDistricts; станции и аэропорты — из GetVokzalsForCity. Для остальных
+    ''' городов блок пока не выводится.
     ''' </summary>
     Protected Function CityPopularDirectionsHtml() As String
         If _cityPopularDirectionsHtml IsNot Nothing Then Return _cityPopularDirectionsHtml
         _cityPopularDirectionsHtml = ""
         If ResolvedCityId <> 1 OrElse Not IsPlainCityLanding() Then Return ""
 
-        Dim links As New List(Of String)()
-        links.Add("<a class=""nearby-city nearby-city-vokzal"" href=""" & H("/moskva/1/vokzal/kievskij/6") & """><span class=""nearby-city-name"">Отели у Киевского вокзала</span><span class=""nearby-city-meta"">вокзал</span></a>")
-        links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H("/moskva/1/street/novyj_arbat_ulitsa/2059") & """><span class=""nearby-city-name"">Отели на Новом Арбате</span><span class=""nearby-city-meta"">улица</span></a>")
-        links.Add("<a class=""nearby-city nearby-city-mall"" href=""" & H("/moskva/1/malls/hotels-near-mall/107813") & """><span class=""nearby-city-name"">Отели рядом с ТРЦ «Колумбус» (Columbus)</span><span class=""nearby-city-meta"">торговый центр</span></a>")
-        links.Add("<a class=""nearby-city nearby-city-metro"" href=""" & H("/moskva/1/metro/prazhskaya/60") & """><span class=""nearby-city-name"">Отели у метро Пражская</span><span class=""nearby-city-meta"">метро</span></a>")
+        Dim citySlug As String = HotelsFormat.UrlSlug(ResolvedCityUrl)
+        Dim cityIdText As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+        Dim basePath As String = "/" & citySlug & "/" & cityIdText
+        Dim groups As New List(Of String)()
 
-        _cityPopularDirectionsHtml = "<section class=""nearby-cities nearby-collections city-popular-directions"" aria-labelledby=""popularDirectionsTitle"">" &
-            "<h2 class=""nearby-cities-title"" id=""popularDirectionsTitle"">Популярные направления</h2>" &
-            "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
+        ' Популярные места — прежние закреплённые поводы (Новый Арбат и Columbus).
+        Dim places As New List(Of String)()
+        places.Add(CityHubLink(basePath & "/street/novyj_arbat_ulitsa/2059", "Отели на Новом Арбате", "улица", "nearby-city-street"))
+        places.Add(CityHubLink(basePath & "/malls/hotels-near-mall/107813", "Отели рядом с ТРЦ «Колумбус» (Columbus)", "торговый центр", "nearby-city-mall"))
+        groups.Add(CityHubGroup("Популярные места", places))
+
+        ' Станции метро: узнаваемые центральные и транспортные узлы Москвы.
+        Dim metroLinks As New List(Of String)()
+        If AvailableMetroStations IsNot Nothing Then
+            For Each stationId As Integer In New Integer() {183, 238, 5, 81, 170, 26, 60, 46, 141}
+                Dim station As HotelsDb.MetroStation = AvailableMetroStations.FirstOrDefault(Function(s) s.StationId = stationId)
+                If station Is Nothing OrElse String.IsNullOrEmpty(station.StationName) Then Continue For
+                Dim stationName As String = MetroStationNameWithoutLineSuffix(station.StationName)
+                metroLinks.Add(CityHubLink(MetroStationHref(station), "Отели у метро " & stationName, "метро", "nearby-city-metro"))
+            Next
+        End If
+        groups.Add(CityHubGroup("Популярные станции метро", metroLinks))
+
+        ' Районы Москвы — существующие районные лендинги (не выдумываем ЦАО-страниц).
+        Dim districtLinks As New List(Of String)()
+        If AvailableDistricts IsNot Nothing Then
+            For Each areaId As Integer In New Integer() {3, 101, 108, 80, 6, 29, 57, 28}
+                Dim area As HotelsDb.CityDistrict = AvailableDistricts.FirstOrDefault(Function(a) a.AreaId = areaId)
+                If area Is Nothing OrElse String.IsNullOrEmpty(area.AreaSlug) OrElse String.IsNullOrEmpty(area.AreaName) Then Continue For
+                Dim areaHref As String = basePath & "/area/" & HotelsFormat.UrlSlug(area.AreaSlug) & "/" & area.AreaId.ToString(CultureInfo.InvariantCulture)
+                districtLinks.Add(CityHubLink(areaHref, "Отели в районе " & area.AreaName, "район", "nearby-city-area"))
+            Next
+        End If
+        groups.Add(CityHubGroup("Районы Москвы", districtLinks))
+
+        ' Вокзалы (все действующие записи города) и три основных аэропорта.
+        Dim transportLinks As New List(Of String)()
+        For Each station As HotelsDb.VokzalListItem In HotelsDb.GetVokzalsForCity(ResolvedCityId, 1)
+            Dim stationLabel As String = If(station.VokName, "").Trim()
+            If stationLabel.Length = 0 Then Continue For
+            If Not stationLabel.EndsWith("вокзал", StringComparison.OrdinalIgnoreCase) Then stationLabel &= " вокзал"
+            Dim stationHref As String = basePath & "/vokzal/" & HotelsFormat.UrlSlug(station.VokUrl) & "/" & station.VokId.ToString(CultureInfo.InvariantCulture)
+            transportLinks.Add(CityHubLink(stationHref, stationLabel, "отели рядом", "nearby-city-vokzal"))
+        Next
+        Dim majorAirports As String() = {"Шереметьево", "Внуково", "Домодедово"}
+        For Each airport As HotelsDb.VokzalListItem In HotelsDb.GetVokzalsForCity(ResolvedCityId, 2)
+            Dim airportLabel As String = If(airport.VokName, "").Trim()
+            If airportLabel.Length = 0 Then Continue For
+            Dim isMajor As Boolean = False
+            For Each airportName As String In majorAirports
+                If airportLabel.IndexOf(airportName, StringComparison.OrdinalIgnoreCase) >= 0 Then isMajor = True
+            Next
+            If Not isMajor Then Continue For
+            Dim airportHref As String = basePath & "/aeroport/" & HotelsFormat.UrlSlug(airport.VokUrl) & "/" & airport.VokId.ToString(CultureInfo.InvariantCulture)
+            transportLinks.Add(CityHubLink(airportHref, airportLabel, "отели рядом", "nearby-city-aeroport"))
+        Next
+        groups.Add(CityHubGroup("Вокзалы и аэропорты", transportLinks))
+
+        ' Подборки по звёздности/типу/цене. Количество показываем там, где оно уже есть
+        ' в фасетах; для апартаментов отдельный счётчик не врём.
+        Dim collectionLinks As New List(Of String)()
+        Dim fourFiveCount As Integer = StarHotelCount(4) + StarHotelCount(5)
+        If fourFiveCount > 0 Then
+            collectionLinks.Add(CityHubLink(basePath & "?stars=4&stars=5", "Отели 4–5★",
+                HotelsFormat.PluralCount(fourFiveCount, "вариант", "варианта", "вариантов"), "nearby-city-collection"))
+        End If
+        Dim cityHostelCount As Integer = TypeHotelCount("Хостел")
+        If cityHostelCount > 0 Then
+            collectionLinks.Add(CityHubLink(basePath & "?ytype=" & Uri.EscapeDataString("Хостел"), "Хостелы",
+                HotelsFormat.PluralCount(cityHostelCount, "вариант", "варианта", "вариантов"), "nearby-city-collection"))
+        End If
+        collectionLinks.Add(CityHubLink(basePath & "?ytype=" & Uri.EscapeDataString("Апартаменты"), "Апартаменты", "тип размещения", "nearby-city-collection"))
+        collectionLinks.Add(CityHubLink(basePath & "?pricemax=3000&ytype=" & Uri.EscapeDataString("Отель"), "Недорогие отели до 3 000 ₽", "подборка по цене", "nearby-city-collection"))
+        groups.Add(CityHubGroup("Подборки отелей", collectionLinks))
+
+        _cityPopularDirectionsHtml = "<section class=""nearby-cities nearby-collections city-hub"" aria-labelledby=""popularDirectionsTitle"">" &
+            "<h2 class=""nearby-cities-title"" id=""popularDirectionsTitle"">Популярные направления</h2>" & String.Join("", groups) & "</section>"
         Return _cityPopularDirectionsHtml
     End Function
     Private _vokzalNearbyCollectionsHtml As String = Nothing
@@ -10868,7 +11011,7 @@ Public Class Landing
             text &= " Средний рейтинг — " &
                     ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."
         End If
-        text &= " Фото, отзывы, бронирование онлайн."
+        text &= " Фото, рейтинг, ближайшее метро и бронирование онлайн."
         Return text
     End Function
 

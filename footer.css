@@ -1666,6 +1666,11 @@ h1 {
 .nearby-city-name { font-size: .9375rem; font-weight: 600; color: #4338CA; }
 .nearby-city-meta { font-size: .8125rem; color: #64748B; }
 
+/* Городской хаб «Популярные направления»: несколько групп ссылок под одним
+   заголовком. Сетку и карточки наследуем от .nearby-cities-list/.nearby-city. */
+.city-hub-group { margin-top: 1rem; }
+.city-hub-group-title { font-size: .875rem; font-weight: 700; color: #334155; margin: 0 0 .5rem; }
+
 /* Кнопка "Искать рядом со мной" под пустой выдачей (Landing.aspx, searchNearMe в
    landing.js). Главное действие на такой странице, поэтому заливкой, а не обводкой: всё
    остальное на экране — ссылки и подсказки. */
