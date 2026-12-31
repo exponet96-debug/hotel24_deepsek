@@ -6783,8 +6783,8 @@ Public Class Landing
         Public Property UpperMinutes As Integer
         Public Property ZoneHotelCount As Integer
         Public Property ZoneMinPrice As Decimal?
-        Public Property ZoneFreeParkingCount As Integer
-        Public Property ZoneParkingCount As Integer
+        Public Property FreeParkingCount As Integer
+        Public Property ParkingCount As Integer
         Public Property NearestDistanceKm As Double
     End Class
 
@@ -6803,7 +6803,7 @@ Public Class Landing
         _driveTimeChecked = True
         _driveTimeInfo = Nothing
 
-        If LandingYandexActive OrElse ResolvedStreetId <= 0 Then Return
+        If LandingYandexActive OrElse ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return
         If ResolvedHotelsFoundCount <= 0 OrElse CurrentPageNumber <> 1 Then Return
         If Not ResolvedNearestDistanceKm.HasValue OrElse ResolvedNearestDistanceKm.Value < 2.5 Then Return
         If MailPageItems Is Nothing OrElse MailPageItems.Count = 0 Then Return
@@ -6840,7 +6840,6 @@ Public Class Landing
             .UpperMinutes = upperMinutes,
             .NearestDistanceKm = ResolvedNearestDistanceKm.Value
         }
-        Dim zoneIds As New List(Of String)()
         For i As Integer = 0 To estimates.Count - 1
             Dim estimate As DriveRouteEstimate = estimates(i)
             If estimate Is Nothing OrElse estimate.Minutes < minMinutes OrElse estimate.Minutes > upperMinutes Then Continue For
@@ -6848,21 +6847,28 @@ Public Class Landing
             Dim hotel As BigDataHotel = MailPageItems(i)
             If hotel Is Nothing Then Continue For
             If hotel.Price.HasValue AndAlso
-               (Not info.ZoneMinPrice.HasValue OrElse hotel.Price.Value < info.ZoneMinPrice.Value) Then
+                (Not info.ZoneMinPrice.HasValue OrElse hotel.Price.Value < info.ZoneMinPrice.Value) Then
                 info.ZoneMinPrice = hotel.Price.Value
             End If
-            If hotel.Amenities IsNot Nothing AndAlso
-               hotel.Amenities.Any(Function(a) String.Equals(a, "car_park", StringComparison.OrdinalIgnoreCase) OrElse
-                                             String.Equals(a, "has_parking", StringComparison.OrdinalIgnoreCase)) Then
-                info.ZoneParkingCount += 1
-            End If
-            If Not String.IsNullOrEmpty(hotel.HotelId) Then zoneIds.Add(hotel.HotelId)
         Next
         If info.ZoneHotelCount = 0 Then Return
 
-        Dim freeParking As HashSet(Of String) = DrivingRoutes.GetFreeParkingHotelIds(zoneIds)
-        For Each id As String In zoneIds
-            If freeParking.Contains(id) Then info.ZoneFreeParkingCount += 1
+        ' «Бесплатная парковка у большинства» в description относится ко всей
+        ' выборке (13 вариантов), а не к узкой маршрутной зоне для цены title.
+        ' Иначе счётчик парковки расходится с числом вариантов на странице.
+        Dim allIds As New List(Of String)()
+        For Each hotel As BigDataHotel In MailPageItems
+            If hotel Is Nothing Then Continue For
+            If hotel.Amenities IsNot Nothing AndAlso
+               hotel.Amenities.Any(Function(a) String.Equals(a, "car_park", StringComparison.OrdinalIgnoreCase) OrElse
+                                             String.Equals(a, "has_parking", StringComparison.OrdinalIgnoreCase)) Then
+                info.ParkingCount += 1
+            End If
+            If Not String.IsNullOrEmpty(hotel.HotelId) Then allIds.Add(hotel.HotelId)
+        Next
+        Dim freeParking As HashSet(Of String) = DrivingRoutes.GetFreeParkingHotelIds(allIds)
+        For Each id As String In allIds
+            If freeParking.Contains(id) Then info.FreeParkingCount += 1
         Next
         _driveTimeInfo = info
     End Sub
@@ -6946,16 +6952,16 @@ Public Class Landing
     End Function
 
     Private Function DriveTimeParkingPhrase(info As DriveTimeLandingInfo) As String
-        If info Is Nothing OrElse info.ZoneHotelCount <= 0 Then Return ""
-        If info.ZoneFreeParkingCount * 2 > info.ZoneHotelCount Then Return "бесплатная парковка у большинства"
-        If info.ZoneFreeParkingCount > 0 Then
-            Return "бесплатная парковка у " & info.ZoneFreeParkingCount.ToString(CultureInfo.InvariantCulture) &
-                   " из " & info.ZoneHotelCount.ToString(CultureInfo.InvariantCulture)
+        If info Is Nothing OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
+        If info.FreeParkingCount * 2 > ResolvedHotelsFoundCount Then Return "бесплатная парковка у большинства"
+        If info.FreeParkingCount > 0 Then
+            Return "бесплатная парковка у " & info.FreeParkingCount.ToString(CultureInfo.InvariantCulture) &
+                   " из " & ResolvedHotelsFoundCount.ToString(CultureInfo.InvariantCulture)
         End If
-        If info.ZoneParkingCount * 2 > info.ZoneHotelCount Then Return "парковка есть у большинства"
-        If info.ZoneParkingCount > 0 Then
-            Return "парковка есть у " & info.ZoneParkingCount.ToString(CultureInfo.InvariantCulture) &
-                   " из " & info.ZoneHotelCount.ToString(CultureInfo.InvariantCulture)
+        If info.ParkingCount * 2 > ResolvedHotelsFoundCount Then Return "парковка есть у большинства"
+        If info.ParkingCount > 0 Then
+            Return "парковка есть у " & info.ParkingCount.ToString(CultureInfo.InvariantCulture) &
+                   " из " & ResolvedHotelsFoundCount.ToString(CultureInfo.InvariantCulture)
         End If
         Return ""
     End Function
@@ -6987,20 +6993,23 @@ Public Class Landing
         If _driveTimeInfo Is Nothing Then Return ""
         Dim subject As String = DriveTimeStreetNameGenitive()
         If subject.Length = 0 Then Return ""
-        Dim text As String = HotelsFormat.PluralCount(_driveTimeInfo.ZoneHotelCount, "отель", "отеля", "отелей") &
-                             " в " & DriveTimeMinuteRange(_driveTimeInfo.NearestMinutes, _driveTimeInfo.UpperMinutes) &
-                             " езды от " & H(subject)
+        ' Счётчик — вся выборка, ровно как «Всего найдено» на странице. Маршрутная
+        ' зона остаётся только для цены title (и для расчёта ниже), а не для числа
+        ' вариантов в сниппете: иначе 5 против 13.
+        Dim text As String = HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
+                             " " & H(ResolvedStreetNamePred)
         Dim details As New List(Of String)()
         Dim parking As String = DriveTimeParkingPhrase(_driveTimeInfo)
         If Not String.IsNullOrEmpty(parking) Then details.Add(parking)
-        If _driveTimeInfo.ZoneMinPrice.HasValue Then
-            details.Add("цены от " & FormatPriceWhole(CDbl(_driveTimeInfo.ZoneMinPrice.Value)) & " " &
+        If ResolvedMinPriceFound.HasValue Then
+            details.Add("цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " &
                         PriceFilterCurrencySymbol())
         End If
         If details.Count > 0 Then text &= ": " & String.Join(", ", details)
         text &= "."
         If _driveTimeInfo.NearestDistanceKm > 0 Then
-            text &= " Для пешеходов — ближайший в " & HotelsFormat.FormatDistance(_driveTimeInfo.NearestDistanceKm) &
+            text &= " Ближайший — в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
+                    " езды; пешеходам — " & HotelsFormat.FormatDistance(_driveTimeInfo.NearestDistanceKm) &
                     " по прямой."
         End If
         Return text
