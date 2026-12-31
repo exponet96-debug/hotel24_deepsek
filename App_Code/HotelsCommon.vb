@@ -17327,7 +17327,8 @@ namespace HotelsApp
                                                          freshPriceDays as integer?,
                                                          sortBy as string, pageNumber as integer, pageSize as integer,
                                                          Optional requireFreshPriceStamp as boolean = False,
-                                                         Optional randomSeed as integer? = Nothing) as LandingSearchResult
+                                                         Optional randomSeed as integer? = Nothing,
+                                                         Optional targetCount as integer? = Nothing) as LandingSearchResult
             ' Первая попытка — к самой свежей версии процедуры: с обязательной отметкой
             ' времени у цены (@freshPriceRequireStamp) и с зерном перемешивания
             ' (@randomSeed). Если процедура этих параметров ещё не знает, повторяем так,
@@ -17346,7 +17347,7 @@ namespace HotelsApp
                                                        starsCsv, typesCsv, amenitiesCsv,
                                                        priceMin, priceMax, minRating, freshPriceDays,
                                                        sortBy, pageNumber, pageSize,
-                                                       requireFreshPriceStamp, randomSeed)
+                                                       requireFreshPriceStamp, randomSeed, targetCount)
                 Catch ex as SqlException when ex.Number = 8145 orelse ex.Number = 8144
                     _strictFreshDisabledUntil = DateTime.UtcNow.AddMinutes(StrictFreshRetryMinutes)
                 Catch ex as SqlException when ex.Number = 2627 orelse ex.Number = 2601
@@ -17366,7 +17367,7 @@ namespace HotelsApp
                     return SearchLandingHotelsPageCore(centerLat, centerLng, maxRadiusKm, cityId,
                                                        starsCsv, typesCsv, amenitiesCsv,
                                                        priceMin, priceMax, minRating, freshPriceDays,
-                                                       legacySort, pageNumber, pageSize, False, Nothing)
+                                                       legacySort, pageNumber, pageSize, False, Nothing, targetCount)
                 Catch ex as SqlException when ex.Number = 8145 orelse ex.Number = 8144 orelse
                                               ex.Number = 2627 orelse ex.Number = 2601
                     ' Повторяем вызов без @freshPriceDays — лучше выдача без фильтра свежести,
@@ -17402,7 +17403,7 @@ namespace HotelsApp
             return SearchLandingHotelsPageCore(centerLat, centerLng, maxRadiusKm, cityId,
                                                starsCsv, typesCsv, amenitiesCsv,
                                                priceMin, priceMax, minRating, CType(Nothing, integer?),
-                                               legacySort, pageNumber, pageSize, False, Nothing)
+                                               legacySort, pageNumber, pageSize, False, Nothing, targetCount)
         End Function
 
         ''' <summary>
@@ -17416,7 +17417,8 @@ namespace HotelsApp
                                                          freshPriceDays as integer?,
                                                          sortBy as string, pageNumber as integer, pageSize as integer,
                                                          requireFreshPriceStamp as boolean,
-                                                         randomSeed as integer?) as LandingSearchResult
+                                                         randomSeed as integer?,
+                                                         Optional targetCount as integer? = Nothing) as LandingSearchResult
             dim result as new LandingSearchResult()
 
             dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
@@ -17441,6 +17443,12 @@ namespace HotelsApp
                     ' захардкожена на 'RU' — чтобы Landing.aspx корректно работал и для городов
                     ' других стран.
                     cmd.Parameters.Add("@cityId", SqlDbType.Int).Value = cityId
+                    ' Городская страница передаёт большой target, чтобы процедура не
+                    ' останавливалась на 3 км после первых 80 отелей. Для всех остальных
+                    ' лендингов параметр не передаётся — действует серверный default 80.
+                    If targetCount.HasValue Then
+                        cmd.Parameters.Add("@targetCount", SqlDbType.Int).Value = targetCount.Value
+                    End If
                     cmd.Parameters.Add("@starsCsv", SqlDbType.NVarChar, 50).Value =
                         If(String.IsNullOrEmpty(starsCsv), CType(DBNull.Value, Object), starsCsv)
                     cmd.Parameters.Add("@typesCsv", SqlDbType.NVarChar, -1).Value =
@@ -17514,6 +17522,7 @@ namespace HotelsApp
                                 result.NearestLongitude = ReadNullableDouble(reader, "nearest_lon")
                                 result.NearestPrice = ReadNullableDecimal(reader, "nearest_price")
                                 result.NearestHotelName = ExtractLocalizedValue(serializer, ReadString(reader, "nearest_names_json"), "value")
+                                result.MinPrice3Km = ReadNullableDecimal(reader, "min_price_3km")
                             Catch ex As IndexOutOfRangeException
                                 ' старая версия процедуры без min_price / summary-колонок
                             End Try
@@ -19091,6 +19100,10 @@ namespace HotelsApp
         ' Минимальная цена по всей отфильтрованной выборке (result set 3: total_count, min_price),
         ' не только по текущей странице — для «цены от» в title/meta.
         Public Property MinPrice As Decimal?
+        ' Минимальная цена в центральной зоне до 3 км (result set 3: min_price_3km).
+        ' Используется ТОЛЬКО в FAQ городского лендинга про дешёвый ночлег в центре;
+        ' в title/description публичная цена — общий MinPrice всей выборки.
+        Public Property MinPrice3Km As Decimal?
         ' Данные для компактной живой сводки под H1 (result set 3 основной bigdata-процедуры).
         Public Property AverageRating As Double?
         Public Property CheapestHotelType As String = ""
