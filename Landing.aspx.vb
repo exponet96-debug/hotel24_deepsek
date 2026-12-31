@@ -6775,9 +6775,11 @@ Public Class Landing
     ' База H1 объектного лендинга без цены (title получает « — от N ₽»).
     Private _genericPlaceH1Base As String = Nothing
 
-    ' 01.01.2027: ветка «в N минутах езды» для уличных лендингов, где ближайший
-    ' отель далеко от самой улицы. Считается лениво, один раз на запрос, только после
-    ' BindResults; при недоступности маршрутного сервиса остаётся прежний title.
+    ' 01.01.2027: ветка «в N минутах езды» для всех точечных лендингов (улица,
+    ' метро, вокзал/аэропорт, район, линия метро и все объектные категории), а также
+    ' городского лендинга (от центра города), где ближайший отель далеко от геообъекта.
+    ' Считается лениво, один раз на запрос, только после BindResults; при недоступности
+    ' маршрутного сервиса остаётся прежний title.
     Private Class DriveTimeLandingInfo
         Public Property NearestMinutes As Integer
         Public Property UpperMinutes As Integer
@@ -6792,9 +6794,9 @@ Public Class Landing
     Private _driveTimeChecked As Boolean = False
 
     ''' <summary>
-    ''' Ветка «минуты на авто»: только уличный лендинг, первая страница без фильтров,
+    ''' Ветка «минуты на авто»: все типы лендингов, первая страница без фильтров,
     ''' вся выдача помещается на странице (чтобы цена была именно по зоне, а не по
-    ''' обрезанному первому десятку). Сначала отсекаем близкие улицы по прямой — это
+    ''' обрезанному первому десятку). Сначала отсекаем близкие объекты по прямой — это
     ''' бесплатно; маршрут OSRM спрашиваем только там, где он вообще может дать >3,5 км.
     ''' </summary>
     Private Sub EnsureDriveTimeInfo()
@@ -6803,7 +6805,8 @@ Public Class Landing
         _driveTimeChecked = True
         _driveTimeInfo = Nothing
 
-        If LandingYandexActive OrElse ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return
+        If LandingYandexActive Then Return
+        If String.IsNullOrEmpty(DriveTimeSubjectHtml()) Then Return
         If ResolvedHotelsFoundCount <= 0 OrElse CurrentPageNumber <> 1 Then Return
         If Not ResolvedNearestDistanceKm.HasValue OrElse ResolvedNearestDistanceKm.Value < 2.5 Then Return
         If MailPageItems Is Nothing OrElse MailPageItems.Count = 0 Then Return
@@ -6941,6 +6944,110 @@ Public Class Landing
         Return String.Join(" ", words)
     End Function
 
+    ''' <summary>
+    ''' «От чего» считаются минуты на авто — для всех типов лендингов.
+    ''' Улица — свой родительный («улицы Большевиков»); метро не склоняется;
+    ''' вокзал/аэропорт — свои короткие формы; остальные объектные категории —
+    ''' «родительный типа + название в кавычках» («от музея «Эрмитаж»»).
+    ''' Городской лендинг — от центра города. Возвращает уже HTML-безопасный текст.
+    ''' </summary>
+    Private Function DriveTimeSubjectHtml() As String
+        If ResolvedStreetId > 0 Then
+            Dim street As String = DriveTimeStreetNameGenitive()
+            Return If(street.Length > 0, H(street), "")
+        End If
+        If ResolvedMetroId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedMetroName) Then
+            Return "метро " & H(MetroStationNameWithoutLineSuffix(ResolvedMetroName))
+        End If
+        If ResolvedVokId > 0 Then
+            Dim vokzal As String = DriveTimeVokzalSubjectHtml()
+            If vokzal.Length > 0 Then Return vokzal
+        End If
+        If ResolvedVetkaId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVetkaNamePred) Then
+            Return H(ResolvedVetkaNamePred) & " линии метро"
+        End If
+        If ResolvedDistrictId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedDistrictName) Then
+            Return "района " & H(ResolvedDistrictName)
+        End If
+        If IsPlainCityLanding() AndAlso Not String.IsNullOrEmpty(ResolvedCityName) Then
+            Dim city As String = PlainCityTitleName()
+            If city.Length > 0 Then Return "центра " & H(city)
+        End If
+
+        If Not String.IsNullOrEmpty(ResolvedPlaceKindGenitive) Then
+            ' Порядок тот же, что у PlaceNearPhrase/GeoPlacePhrase: у какого типа
+            ' заполнены название и категория, тот и есть текущий объект.
+            Dim rows As String()() = {
+                New String() {ResolvedScienceName, ResolvedScienceCategory},
+                New String() {ResolvedMuseumName, ResolvedMuseumCategory},
+                New String() {ResolvedHospitalName, ResolvedHospitalCategory},
+                New String() {ResolvedMallName, ResolvedMallCategory},
+                New String() {ResolvedHallName, ResolvedHallCategory},
+                New String() {ResolvedAgencyName, ResolvedAgencyCategory},
+                New String() {ResolvedEduName, ResolvedEduCategory},
+                New String() {ResolvedStationName, ResolvedStationCategory},
+                New String() {ResolvedVoenkomatName, ResolvedVoenkomatCategory},
+                New String() {ResolvedComplexName, ResolvedComplexCategory},
+                New String() {ResolvedBathhouseName, ResolvedBathhouseCategory},
+                New String() {ResolvedCourtName, ResolvedCourtCategory},
+                New String() {ResolvedRestaurantName, ResolvedRestaurantCategory},
+                New String() {ResolvedChurchName, ResolvedChurchCategory},
+                New String() {ResolvedZagsName, ResolvedZagsCategory},
+                New String() {ResolvedExpoName, ResolvedExpoCategory},
+                New String() {ResolvedStadiumName, ResolvedStadiumCategory},
+                New String() {ResolvedTheaterName, ResolvedTheaterCategory},
+                New String() {ResolvedNightClubName, ResolvedNightClubCategory},
+                New String() {ResolvedEmbassyName, ResolvedEmbassyCategory},
+                New String() {ResolvedZooName, ResolvedZooCategory},
+                New String() {ResolvedFsinName, ResolvedFsinCategory},
+                New String() {ResolvedFactoryName, ResolvedFactoryCategory},
+                New String() {ResolvedMfcName, ResolvedMfcCategory},
+                New String() {ResolvedMosqueName, ResolvedMosqueCategory},
+                New String() {ResolvedParkName, ResolvedParkCategory},
+                New String() {ResolvedAquaParkName, ResolvedAquaParkCategory},
+                New String() {ResolvedBeachName, ResolvedBeachCategory}
+            }
+            For Each row As String() In rows
+                If String.IsNullOrEmpty(row(0)) Then Continue For
+                Dim shortName As String = NameWithoutCategoryPrefix(row(0), row(1))
+                Dim namePart As String = If(shortName.Length = 0, "", " " & QuotedPlaceName(shortName, True))
+                Return H(ResolvedPlaceKindGenitive) & namePart
+            Next
+        End If
+        Return ""
+    End Function
+
+    ''' <summary>Вокзал/аэропорт для «в N минутах езды от …».</summary>
+    Private Function DriveTimeVokzalSubjectHtml() As String
+        If String.IsNullOrEmpty(ResolvedVokName) Then Return ""
+        Dim name As String = ResolvedVokName.Trim()
+
+        If ResolvedVokType = 2 Then
+            Dim low As String = name.ToLowerInvariant()
+            If low = "аэропорты" Then Return "аэропортов"
+            Dim word As String = "аэропорт"
+            Dim idx As Integer = name.IndexOf(word, StringComparison.OrdinalIgnoreCase)
+            If idx >= 0 Then
+                Dim rest As String = name.Substring(idx + word.Length).Trim()
+                ' «Пхукет Международный Аэропорт» — слово в конце, отдельного имени
+                ' после него нет; такое название безопаснее оставить целиком в кавычках.
+                If rest.Length = 0 Then rest = name
+                Return "аэропорта " & QuotedPlaceName(rest.Trim(), True)
+            End If
+            Return "аэропорта " & QuotedPlaceName(name, True)
+        End If
+        If ResolvedVokType = 3 Then
+            ' В этой таблице vok_type=3 — административные округа города.
+            Return "района " & H(name)
+        End If
+
+        ' У железнодорожных вокзалов vok_back — короткое прилагательное
+        ' («Киевский»), а не полное название. Склоняем его и добавляем «вокзала».
+        Dim adjectiveGenitive As String = AdjectiveInGenitive(name)
+        If adjectiveGenitive.Length > 0 Then Return H(adjectiveGenitive & " вокзала")
+        Return H(VokDistanceLabel())
+    End Function
+
     Private Function DriveTimeMinutePhrase(minutes As Integer) As String
         Return HotelsFormat.PluralCount(minutes, "минуте", "минутах", "минутах")
     End Function
@@ -6969,10 +7076,10 @@ Public Class Landing
     Private Function BuildDriveTimeTitle() As String
         EnsureDriveTimeInfo()
         If _driveTimeInfo Is Nothing Then Return ""
-        Dim subject As String = DriveTimeStreetNameGenitive()
-        If subject.Length = 0 Then Return ""
+        Dim subjectHtml As String = DriveTimeSubjectHtml()
+        If subjectHtml.Length = 0 Then Return ""
         Dim text As String = "Отели в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
-                             " езды от " & H(subject)
+                             " езды от " & subjectHtml
         If _driveTimeInfo.ZoneMinPrice.HasValue Then
             text &= " — от " & FormatPriceWhole(CDbl(_driveTimeInfo.ZoneMinPrice.Value)) & " " & PriceFilterCurrencySymbol()
         End If
@@ -6982,22 +7089,30 @@ Public Class Landing
     Private Function BuildDriveTimeH1() As String
         EnsureDriveTimeInfo()
         If _driveTimeInfo Is Nothing Then Return ""
-        Dim subject As String = DriveTimeStreetNameGenitive()
-        If subject.Length = 0 Then Return ""
+        Dim subjectHtml As String = DriveTimeSubjectHtml()
+        If subjectHtml.Length = 0 Then Return ""
+        ' У городского лендинга субъект — уже «центра Москвы», город в хвосте не нужен.
+        Dim cityTail As String = If(IsPlainCityLanding(), "", CityInPrepositional(True))
         Return "Гостиницы в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
-               " езды от " & H(subject) & CityInPrepositional(True)
+               " езды от " & subjectHtml & cityTail
     End Function
 
     Private Function BuildDriveTimeDescription() As String
         EnsureDriveTimeInfo()
         If _driveTimeInfo Is Nothing Then Return ""
-        Dim subject As String = DriveTimeStreetNameGenitive()
-        If subject.Length = 0 Then Return ""
+        Dim subjectHtml As String = DriveTimeSubjectHtml()
+        If subjectHtml.Length = 0 Then Return ""
         ' Счётчик — вся выборка, ровно как «Всего найдено» на странице. Маршрутная
         ' зона остаётся только для цены title (и для расчёта ниже), а не для числа
         ' вариантов в сниппете: иначе 5 против 13.
-        Dim text As String = HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
-                             " " & H(ResolvedStreetNamePred)
+        Dim text As String = HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения")
+        If ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
+            text &= " " & H(ResolvedStreetNamePred)
+        Else
+            ' Для остальных категорий родительный субъект уже готов: «недалеко от
+            ' музея «Эрмитаж»», «недалеко от метро Пражская» и т. п.
+            text &= " недалеко от " & subjectHtml
+        End If
         Dim details As New List(Of String)()
         Dim parking As String = DriveTimeParkingPhrase(_driveTimeInfo)
         If Not String.IsNullOrEmpty(parking) Then details.Add(parking)
