@@ -3698,6 +3698,11 @@ Public Class Landing
     ' ---- Поиск и привязка данных (bigdata.dbo.Hotels) ----
 
     Private Sub BindResults(lat As Double, lng As Double, radius As Double, pageNumber As Integer)
+        ' Результаты могли пересобраться (второй радиус метро/ТЦ) — маршрутную
+        ' зону для title/description потом посчитаем заново по новому списку.
+        _driveTimeInfo = Nothing
+        _driveTimeChecked = False
+
         Dim starsCsv As String = String.Join(",", ReadSelectedStars())
         Dim typesCsv As String = String.Join(",", ReadSelectedTypes())
         Dim amenitiesCsv As String = String.Join(",", ReadSelectedAmenities())
@@ -6770,6 +6775,237 @@ Public Class Landing
     ' База H1 объектного лендинга без цены (title получает « — от N ₽»).
     Private _genericPlaceH1Base As String = Nothing
 
+    ' 01.01.2027: ветка «в N минутах езды» для уличных лендингов, где ближайший
+    ' отель далеко от самой улицы. Считается лениво, один раз на запрос, только после
+    ' BindResults; при недоступности маршрутного сервиса остаётся прежний title.
+    Private Class DriveTimeLandingInfo
+        Public Property NearestMinutes As Integer
+        Public Property UpperMinutes As Integer
+        Public Property ZoneHotelCount As Integer
+        Public Property ZoneMinPrice As Decimal?
+        Public Property ZoneFreeParkingCount As Integer
+        Public Property ZoneParkingCount As Integer
+        Public Property NearestDistanceKm As Double
+    End Class
+
+    Private _driveTimeInfo As DriveTimeLandingInfo = Nothing
+    Private _driveTimeChecked As Boolean = False
+
+    ''' <summary>
+    ''' Ветка «минуты на авто»: только уличный лендинг, первая страница без фильтров,
+    ''' вся выдача помещается на странице (чтобы цена была именно по зоне, а не по
+    ''' обрезанному первому десятку). Сначала отсекаем близкие улицы по прямой — это
+    ''' бесплатно; маршрут OSRM спрашиваем только там, где он вообще может дать >3,5 км.
+    ''' </summary>
+    Private Sub EnsureDriveTimeInfo()
+        If _driveTimeChecked Then Return
+        If Not HasSearched Then Return
+        _driveTimeChecked = True
+        _driveTimeInfo = Nothing
+
+        If LandingYandexActive OrElse ResolvedStreetId <= 0 Then Return
+        If ResolvedHotelsFoundCount <= 0 OrElse CurrentPageNumber <> 1 Then Return
+        If Not ResolvedNearestDistanceKm.HasValue OrElse ResolvedNearestDistanceKm.Value < 2.5 Then Return
+        If MailPageItems Is Nothing OrElse MailPageItems.Count = 0 Then Return
+        If ResolvedHotelsFoundCount > MailPageItems.Count Then Return
+        ' С фильтрами у заголовка своя логика: не подменяем её «минутами».
+        If Not String.IsNullOrEmpty(AppendFilterSummary("")) Then Return
+
+        Dim estimates As List(Of DriveRouteEstimate) =
+            DrivingRoutes.GetFrom(ResolvedLat, ResolvedLng, MailPageItems)
+        If estimates Is Nothing OrElse estimates.Count <> MailPageItems.Count Then Return
+
+        Dim minMinutes As Integer = Integer.MaxValue
+        Dim nearestRouteDistance As Double = 0
+        For i As Integer = 0 To estimates.Count - 1
+            Dim estimate As DriveRouteEstimate = estimates(i)
+            If estimate Is Nothing OrElse estimate.Minutes <= 0 Then Continue For
+            If estimate.Minutes < minMinutes Then
+                minMinutes = estimate.Minutes
+                nearestRouteDistance = estimate.DistanceMeters
+            ElseIf estimate.Minutes = minMinutes AndAlso
+                   (nearestRouteDistance <= 0 OrElse estimate.DistanceMeters < nearestRouteDistance) Then
+                nearestRouteDistance = estimate.DistanceMeters
+            End If
+        Next
+
+        ' Минуты на авто теряют смысл дальше 15 минут; маршрут, а не прямая, должен
+        ' подтвердить, что ближайший отель действительно дальше 3,5 км.
+        If minMinutes = Integer.MaxValue OrElse minMinutes > 15 OrElse nearestRouteDistance <= 3500 Then Return
+
+        ' Зона тех же минут: от ближайшего маршрута и ещё +5 минут, но не дальше 15.
+        Dim upperMinutes As Integer = Math.Min(minMinutes + 5, 15)
+        Dim info As New DriveTimeLandingInfo With {
+            .NearestMinutes = minMinutes,
+            .UpperMinutes = upperMinutes,
+            .NearestDistanceKm = ResolvedNearestDistanceKm.Value
+        }
+        Dim zoneIds As New List(Of String)()
+        For i As Integer = 0 To estimates.Count - 1
+            Dim estimate As DriveRouteEstimate = estimates(i)
+            If estimate Is Nothing OrElse estimate.Minutes < minMinutes OrElse estimate.Minutes > upperMinutes Then Continue For
+            info.ZoneHotelCount += 1
+            Dim hotel As BigDataHotel = MailPageItems(i)
+            If hotel Is Nothing Then Continue For
+            If hotel.Price.HasValue AndAlso
+               (Not info.ZoneMinPrice.HasValue OrElse hotel.Price.Value < info.ZoneMinPrice.Value) Then
+                info.ZoneMinPrice = hotel.Price.Value
+            End If
+            If hotel.Amenities IsNot Nothing AndAlso
+               hotel.Amenities.Any(Function(a) String.Equals(a, "car_park", StringComparison.OrdinalIgnoreCase) OrElse
+                                             String.Equals(a, "has_parking", StringComparison.OrdinalIgnoreCase)) Then
+                info.ZoneParkingCount += 1
+            End If
+            If Not String.IsNullOrEmpty(hotel.HotelId) Then zoneIds.Add(hotel.HotelId)
+        Next
+        If info.ZoneHotelCount = 0 Then Return
+
+        Dim freeParking As HashSet(Of String) = DrivingRoutes.GetFreeParkingHotelIds(zoneIds)
+        For Each id As String In zoneIds
+            If freeParking.Contains(id) Then info.ZoneFreeParkingCount += 1
+        Next
+        _driveTimeInfo = info
+    End Sub
+
+    ''' <summary>
+    ''' Родительный падеж названия улицы для «в N минутах езды от улицы Большевиков».
+    ''' Источник — street_pred («на улице Большевиков»): снимаем предлог, слово-тип
+    ''' переводим в родительный, у прилагательных мужского рода -ом/-ем → -ого/-его.
+    ''' </summary>
+    Private Function DriveTimeStreetNameGenitive() As String
+        Dim phrase As String = If(ResolvedStreetNamePred, "").Trim()
+        If phrase.Length = 0 Then Return If(ResolvedStreetName, "").Trim()
+
+        Dim low As String = phrase.ToLowerInvariant()
+        If low.StartsWith("на ") OrElse low.StartsWith("во ") Then
+            phrase = phrase.Substring(3)
+        ElseIf low.StartsWith("в ") Then
+            phrase = phrase.Substring(2)
+        End If
+
+        Dim words As String() = phrase.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+        Dim typeIndex As Integer = -1
+        Dim masculineType As Boolean = False
+        For i As Integer = 0 To words.Length - 1
+            Dim w As String = words(i)
+            Dim wl As String = w.ToLowerInvariant()
+            Dim isType As Boolean = True
+            Select Case wl
+                Case "улице"
+                    words(i) = w.Substring(0, w.Length - 1) & "ы"
+                Case "переулке"
+                    words(i) = w.Substring(0, w.Length - 1) & "а" : masculineType = True
+                Case "проезде", "проспекте", "бульваре", "тракте", "тупике", "микрорайоне", "квартале"
+                    words(i) = w.Substring(0, w.Length - 1) & "а" : masculineType = True
+                Case "шоссе"
+                    masculineType = True
+                Case "площади", "линии", "набережной"
+                    ' Родительный совпадает с предложным.
+                Case "аллее"
+                    words(i) = w.Substring(0, w.Length - 1) & "и"
+                Case "дороге"
+                    words(i) = w.Substring(0, w.Length - 1) & "и"
+                Case "просеке"
+                    words(i) = w.Substring(0, w.Length - 1) & "и"
+                Case Else
+                    isType = False
+            End Select
+            If isType Then
+                typeIndex = i
+                Exit For
+            End If
+        Next
+
+        If typeIndex < 0 Then Return If(ResolvedStreetName, phrase).Trim()
+        If masculineType Then
+            Dim j As Integer = typeIndex - 1
+            While j >= 0
+                Dim w As String = words(j)
+                Dim wl As String = w.ToLowerInvariant()
+                If wl.EndsWith("ом") AndAlso w.Length > 2 Then
+                    words(j) = w.Substring(0, w.Length - 2) & "ого"
+                ElseIf wl.EndsWith("ем") AndAlso w.Length > 2 Then
+                    words(j) = w.Substring(0, w.Length - 2) & "его"
+                Else
+                    Exit While
+                End If
+                j -= 1
+            End While
+        End If
+        Return String.Join(" ", words)
+    End Function
+
+    Private Function DriveTimeMinutePhrase(minutes As Integer) As String
+        Return HotelsFormat.PluralCount(minutes, "минуте", "минутах", "минутах")
+    End Function
+
+    Private Function DriveTimeMinuteRange(lower As Integer, upper As Integer) As String
+        If upper <= lower Then Return DriveTimeMinutePhrase(lower)
+        Return lower.ToString(CultureInfo.InvariantCulture) & "–" &
+               upper.ToString(CultureInfo.InvariantCulture) & " минутах"
+    End Function
+
+    Private Function DriveTimeParkingPhrase(info As DriveTimeLandingInfo) As String
+        If info Is Nothing OrElse info.ZoneHotelCount <= 0 Then Return ""
+        If info.ZoneFreeParkingCount * 2 > info.ZoneHotelCount Then Return "бесплатная парковка у большинства"
+        If info.ZoneFreeParkingCount > 0 Then
+            Return "бесплатная парковка у " & info.ZoneFreeParkingCount.ToString(CultureInfo.InvariantCulture) &
+                   " из " & info.ZoneHotelCount.ToString(CultureInfo.InvariantCulture)
+        End If
+        If info.ZoneParkingCount * 2 > info.ZoneHotelCount Then Return "парковка есть у большинства"
+        If info.ZoneParkingCount > 0 Then
+            Return "парковка есть у " & info.ZoneParkingCount.ToString(CultureInfo.InvariantCulture) &
+                   " из " & info.ZoneHotelCount.ToString(CultureInfo.InvariantCulture)
+        End If
+        Return ""
+    End Function
+
+    Private Function BuildDriveTimeTitle() As String
+        EnsureDriveTimeInfo()
+        If _driveTimeInfo Is Nothing Then Return ""
+        Dim subject As String = DriveTimeStreetNameGenitive()
+        If subject.Length = 0 Then Return ""
+        Dim text As String = "Отели в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
+                             " езды от " & H(subject)
+        If _driveTimeInfo.ZoneMinPrice.HasValue Then
+            text &= " — от " & FormatPriceWhole(CDbl(_driveTimeInfo.ZoneMinPrice.Value)) & " " & PriceFilterCurrencySymbol()
+        End If
+        Return text
+    End Function
+
+    Private Function BuildDriveTimeH1() As String
+        EnsureDriveTimeInfo()
+        If _driveTimeInfo Is Nothing Then Return ""
+        Dim subject As String = DriveTimeStreetNameGenitive()
+        If subject.Length = 0 Then Return ""
+        Return "Гостиницы в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
+               " езды от " & H(subject) & CityInPrepositional(True)
+    End Function
+
+    Private Function BuildDriveTimeDescription() As String
+        EnsureDriveTimeInfo()
+        If _driveTimeInfo Is Nothing Then Return ""
+        Dim subject As String = DriveTimeStreetNameGenitive()
+        If subject.Length = 0 Then Return ""
+        Dim text As String = HotelsFormat.PluralCount(_driveTimeInfo.ZoneHotelCount, "отель", "отеля", "отелей") &
+                             " в " & DriveTimeMinuteRange(_driveTimeInfo.NearestMinutes, _driveTimeInfo.UpperMinutes) &
+                             " езды от " & H(subject)
+        Dim details As New List(Of String)()
+        Dim parking As String = DriveTimeParkingPhrase(_driveTimeInfo)
+        If Not String.IsNullOrEmpty(parking) Then details.Add(parking)
+        If _driveTimeInfo.ZoneMinPrice.HasValue Then
+            details.Add("цены от " & FormatPriceWhole(CDbl(_driveTimeInfo.ZoneMinPrice.Value)) & " " &
+                        PriceFilterCurrencySymbol())
+        End If
+        If details.Count > 0 Then text &= ": " & String.Join(", ", details)
+        text &= "."
+        If _driveTimeInfo.NearestDistanceKm > 0 Then
+            text &= " Для пешеходов — ближайший в " & HotelsFormat.FormatDistance(_driveTimeInfo.NearestDistanceKm) &
+                    " по прямой."
+        End If
+        Return text
+    End Function
+
     ''' <summary>
     ''' Заголовок теперь строит хранимая процедура usp_GetLandingPageTitle (база z217499) —
     ''' см. HotelsDb.GetLandingPageTitle. BuildPageTitleFallback ниже — тот же расчёт в VB,
@@ -6779,6 +7015,12 @@ Public Class Landing
     ''' </summary>
     Protected Function GetPageTitle() As String
         If _pageTitleCache IsNot Nothing Then
+            Return _pageTitleCache
+        End If
+
+        Dim driveTimeTitle As String = BuildDriveTimeTitle()
+        If driveTimeTitle.Length > 0 Then
+            _pageTitleCache = driveTimeTitle
             Return _pageTitleCache
         End If
 
@@ -7127,6 +7369,9 @@ Public Class Landing
         If IsOnlineActionRequest() Then
             Return BuildOnlineActionH1()
         End If
+
+        Dim driveTimeH1 As String = BuildDriveTimeH1()
+        If driveTimeH1.Length > 0 Then Return driveTimeH1
 
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedVokNamePred) Then
             ' 31.12.2026: H1 вокзала и аэропорта — единая формулировка с ценой только в title.
@@ -11159,6 +11404,9 @@ Public Class Landing
         Return text
     End Function
     Protected Function GetPageDescription() As String
+        Dim driveTimeDescription As String = BuildDriveTimeDescription()
+        If driveTimeDescription.Length > 0 Then Return driveTimeDescription
+
         If IsPlainCityLanding() AndAlso
            (Not String.IsNullOrEmpty(CityPageDescription) OrElse Not String.IsNullOrEmpty(ResolvedCityName)) Then
             Return BuildPlainCityDescription()
