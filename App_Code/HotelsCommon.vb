@@ -17468,8 +17468,17 @@ namespace HotelsApp
                             result.TotalCount = ReadInt(reader, "total_count")
                             Try
                                 result.MinPrice = ReadNullableDecimal(reader, "min_price")
+                                result.AverageRating = ReadNullableDouble(reader, "avg_rating")
+                                result.CheapestHotelType = ReadString(reader, "cheapest_type")
+                                result.CheapestHotelName = ExtractLocalizedValue(serializer, ReadString(reader, "cheapest_names_json"), "value")
+                                result.NearestHotelType = ReadString(reader, "nearest_type_hotel")
+                                result.NearestDistanceKm = ReadNullableDouble(reader, "nearest_distance_km")
+                                result.NearestLatitude = ReadNullableDouble(reader, "nearest_lat")
+                                result.NearestLongitude = ReadNullableDouble(reader, "nearest_lon")
+                                result.NearestPrice = ReadNullableDecimal(reader, "nearest_price")
+                                result.NearestHotelName = ExtractLocalizedValue(serializer, ReadString(reader, "nearest_names_json"), "value")
                             Catch ex As IndexOutOfRangeException
-                                ' старая версия процедуры без min_price
+                                ' старая версия процедуры без min_price / summary-колонок
                             End Try
                         end if
 
@@ -19045,6 +19054,16 @@ namespace HotelsApp
         ' Минимальная цена по всей отфильтрованной выборке (result set 3: total_count, min_price),
         ' не только по текущей странице — для «цены от» в title/meta.
         Public Property MinPrice As Decimal?
+        ' Данные для компактной живой сводки под H1 (result set 3 основной bigdata-процедуры).
+        Public Property AverageRating As Double?
+        Public Property CheapestHotelType As String = ""
+        Public Property CheapestHotelName As String = ""
+        Public Property NearestHotelType As String = ""
+        Public Property NearestHotelName As String = ""
+        Public Property NearestDistanceKm As Double?
+        Public Property NearestLatitude As Double?
+        Public Property NearestLongitude As Double?
+        Public Property NearestPrice As Decimal?
         Public Property PageItems As New List(Of BigDataHotel)
         ' Ключи удобств (как в AmenityLabels), реально встречающиеся хотя бы у одного отеля
         ' в текущем радиусе поиска — до применения самого фильтра удобств.

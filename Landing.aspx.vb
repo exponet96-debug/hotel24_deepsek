@@ -702,6 +702,17 @@ Public Class Landing
     Protected ResolvedEffectiveRadiusKm As Double = 0
     Protected ResolvedHotelsFoundCount As Integer = 0
     Protected ResolvedMinPriceFound As Decimal? = Nothing
+    ' Глобальные агрегаты из result set 3 usp_LandingHotelSearch — для живой сводки под H1
+    ' на bigdata-выдаче. Это вся отфильтрованная выборка, а не только текущая страница.
+    Protected ResolvedAverageRating As Double? = Nothing
+    Protected ResolvedCheapestHotelType As String = ""
+    Protected ResolvedCheapestHotelName As String = ""
+    Protected ResolvedNearestHotelType As String = ""
+    Protected ResolvedNearestHotelName As String = ""
+    Protected ResolvedNearestDistanceKm As Double? = Nothing
+    Protected ResolvedNearestLatitude As Double? = Nothing
+    Protected ResolvedNearestLongitude As Double? = Nothing
+    Protected ResolvedNearestPriceFound As Decimal? = Nothing
     ' Есть ли среди отелей текущей страницы выдачи хотя бы один, чей адрес (BigDataHotel.Address —
     ' "formatted" из addresses_json, содержит город как подстроку, если отель реально в нём
     ' находится, см. пример адреса "Свердловская область, Екатеринбург, ...") реально содержит
@@ -3704,6 +3715,15 @@ Public Class Landing
             ResolvedMinPriceFound = searchResult.MinPrice
         End If
 
+        ResolvedAverageRating = searchResult.AverageRating
+        ResolvedCheapestHotelType = searchResult.CheapestHotelType
+        ResolvedCheapestHotelName = searchResult.CheapestHotelName
+        ResolvedNearestHotelType = searchResult.NearestHotelType
+        ResolvedNearestHotelName = searchResult.NearestHotelName
+        ResolvedNearestDistanceKm = searchResult.NearestDistanceKm
+        ResolvedNearestLatitude = searchResult.NearestLatitude
+        ResolvedNearestLongitude = searchResult.NearestLongitude
+        ResolvedNearestPriceFound = searchResult.NearestPrice
         Dim pagePrices As List(Of Decimal) = pageItems.Where(Function(h) h.Price.HasValue).Select(Function(h) h.Price.Value).ToList()
         If pagePrices.Count > 0 Then
             If Not ResolvedMinPriceFound.HasValue Then ResolvedMinPriceFound = pagePrices.Min()
@@ -6551,6 +6571,17 @@ Public Class Landing
     ''' GetCityCenter, так что при незаполненной колонке приедет именительный; пустую строку
     ''' подстраховываем здесь же — заголовок "Гостиницы " без города не нужен никому.
     ''' </summary>
+    ''' <summary>
+    ''' Один конкретный ТЦ, для которого SEO-аудит дал отдельную семантику: Columbus
+    ''' в Москве (у метро Пражская) пользователи ищут также как «Колумбус», «ТРЦ»,
+    ''' «ТЦ». Остальные торговые центры сохраняют общий шаблон.
+    ''' </summary>
+    Private Const ColumbusMallId As Integer = 107813
+
+    Private Function IsColumbusMallLanding() As Boolean
+        Return ResolvedMallId = ColumbusMallId
+    End Function
+
     Private Function PlainCityTitleName() As String
         If Not String.IsNullOrEmpty(ResolvedCityNameGenitive) Then
             Return ResolvedCityNameGenitive
@@ -6658,9 +6689,19 @@ Public Class Landing
             baseTitle = BuildPlaceTitleBaseWithCategory(ResolvedHospitalName, ResolvedHospitalNameInstr,
                                                         ResolvedHospitalCategory)
         ElseIf ResolvedMallId > 0 Then
-            ' То же, что у музея, плюс категория объекта из справочника.
-            baseTitle = BuildPlaceTitleBaseWithCategory(ResolvedMallName, ResolvedMallNameInstr,
-                                                        ResolvedMallCategory)
+            If IsColumbusMallLanding() Then
+                ' SEO-аудит 31.12.2026: добавляем синонимы ТРЦ/Колумбус и живую цену
+                ' в <title>. H1 строится отдельно ниже (GetPageH1), без ценового хвоста.
+                baseTitle = "Гостиницы и отели рядом с ТРЦ Columbus (Колумбус)" & CityInPrepositional(True)
+                If ResolvedMinPriceFound.HasValue Then
+                    baseTitle &= " — цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                                 " " & PriceFilterCurrencySymbol()
+                End If
+            Else
+                ' То же, что у музея, плюс категория объекта из справочника.
+                baseTitle = BuildPlaceTitleBaseWithCategory(ResolvedMallName, ResolvedMallNameInstr,
+                                                            ResolvedMallCategory)
+            End If
         ElseIf ResolvedHallId > 0 Then
             ' К названию дописывается категория из справочника — решение владельца,
             ' см. BuildPlaceTitleBaseWithCategory.
@@ -6874,6 +6915,11 @@ Public Class Landing
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
             Return AppendFilterSummary(H(GetVokH1Text()))
         End If
+        If IsColumbusMallLanding() Then
+            ' Синоним «Колумбус» уже в title; H1 добавляет станцию метро, у выхода
+            ' которой находится ТЦ (пользователи ищут «возле метро Пражская»).
+            Return AppendFilterSummary("Гостиницы и отели рядом с ТРЦ Columbus (Колумбус) у метро Пражская" & CityInPrepositional(True))
+        End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
         End If
@@ -7009,12 +7055,80 @@ Public Class Landing
     ''' </summary>
     Private _landingSeoParagraphs As List(Of String) = Nothing
 
+    ''' <summary>
+    ''' Компактная сводка под H1 по РЕАЛЬНЫМ данным всей отфильтрованной выборки:
+    ''' ближайший отель с расстоянием и ценой, самый бюджетный вариант с типом и
+    ''' названием, средний рейтинг. Поля приходят из result set 3 usp_LandingHotelSearch
+    ''' (bigdata); для живой Яндекса и Островка, где их нет, возвращаем пустую строку —
+    ''' тогда остаётся прежний текстовый шаблон.
+    ''' </summary>
+    Private Function BuildLiveSeoSummary() As String
+        If LandingYandexActive OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
+
+        Dim parts As New List(Of String)
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso
+           ResolvedNearestDistanceKm.HasValue AndAlso ResolvedNearestPriceFound.HasValue Then
+            Dim lead As String = "Ближайший вариант"
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) AndAlso
+               ResolvedNearestHotelType.IndexOf("отель", StringComparison.OrdinalIgnoreCase) >= 0 Then
+                lead = "Ближайший отель"
+            End If
+            ' То же расстояние, что видно в карточке: от ориентира страницы по Haversine,
+            ' а не distance_km из SQL (он может отличаться на метр из-за округления).
+            Dim nearestDistanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                nearestDistanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(nearestDistanceText) Then
+                nearestDistanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            parts.Add(lead & " — " & H(ResolvedNearestHotelName) & " (" &
+                H(nearestDistanceText) & ", от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ").")
+        End If
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim cheapest As String = ""
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                cheapest = H(ResolvedCheapestHotelType.ToLowerInvariant())
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                    cheapest &= " «" & H(ResolvedCheapestHotelName) & "»"
+                End If
+            ElseIf Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                cheapest = "«" & H(ResolvedCheapestHotelName) & "»"
+            End If
+
+            If cheapest.Length > 0 Then
+                parts.Add("Самый бюджетный вариант в подборке — " & cheapest & " от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ".")
+            Else
+                parts.Add("Самый бюджетный вариант в подборке — от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ".")
+            End If
+        End If
+
+        If ResolvedAverageRating.HasValue Then
+            parts.Add("Средний рейтинг объектов " &
+                If(ResolvedMallId > 0, "рядом с ТЦ", "в подборке") & " — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5.")
+        End If
+
+        Return String.Join(" ", parts)
+    End Function
+
     Protected Function LandingSeoParagraphs() As List(Of String)
         If _landingSeoParagraphs IsNot Nothing Then
             Return _landingSeoParagraphs
         End If
 
         _landingSeoParagraphs = New List(Of String)
+
+        Dim liveSummary As String = BuildLiveSeoSummary()
+        If liveSummary.Length > 0 Then
+            _landingSeoParagraphs.Add(liveSummary)
+            Return _landingSeoParagraphs
+        End If
 
         Dim place As String = ""
         Dim nearPlace As String = ""
@@ -9212,6 +9326,20 @@ Public Class Landing
         Return HotelsFormat.WithChatSentence(baseTitle & ": фото, " & String.Join(", ", facts) & radiusSuffix & ".")
     End Function
 
+    ''' <summary>
+    ''' Description лендинга ТРЦ Columbus: без «в радиусе 10 км» (для Москвы это почти
+    ''' полгорода, а не пешая доступность). Число отелей и цена — из всей отфильтрованной
+    ''' выборки (ResolvedHotelsFoundCount / ResolvedMinPriceFound), метро — ближайшее к ТЦ.
+    ''' </summary>
+    Private Function BuildColumbusMallDescription() As String
+        If Not IsColumbusMallLanding() Then Return ""
+        If ResolvedHotelsFoundCount <= 0 OrElse Not ResolvedMinPriceFound.HasValue Then Return ""
+
+        Return "Подборка из " & N(ResolvedHotelsFoundCount) & " отелей и хостелов рядом с ТРЦ Columbus (м. Пражская) в Москве: " &
+               "цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() &
+               " за ночь, фото, рейтинг и отзывы. Бронирование онлайн."
+    End Function
+
     Protected Function GetPageDescription() As String
         If IsPlainCityLanding() AndAlso
            (Not String.IsNullOrEmpty(CityPageDescription) OrElse Not String.IsNullOrEmpty(ResolvedCityName)) Then
@@ -9236,6 +9364,11 @@ Public Class Landing
         If ResolvedVokId > 0 Then
             Dim vokDescription As String = BuildVokDescription()
             If Not String.IsNullOrEmpty(vokDescription) Then Return vokDescription
+        End If
+
+        If ResolvedMallId > 0 Then
+            Dim mallDescription As String = BuildColumbusMallDescription()
+            If Not String.IsNullOrEmpty(mallDescription) Then Return mallDescription
         End If
 
         Dim facts As List(Of String) = SearchResultFacts(False)
