@@ -683,6 +683,7 @@
                                 </div>
                             </div>
                         </div>
+                        <%# WalkZoneDividerHtml(Container.ItemIndex) %>
                     </itemtemplate>
                     <footertemplate></div></footertemplate>
                 </asp:repeater>
@@ -775,6 +776,7 @@
                                 </div>
                             </div>
                         </div>
+                        <%# WalkZoneDividerHtml(Container.ItemIndex) %>
                     </itemtemplate>
                     <footertemplate></div></footertemplate>
                 </asp:repeater>

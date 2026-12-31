@@ -7344,3 +7344,31 @@ html[data-theme='dark'] #landingLayout .street-matched .hotel-card .hotel-city {
     font-weight: 700;
     color: #475569;
 }
+
+/* ---- Разделитель после зоны пешей доступности в списке отелей (31.12.2026) ---- */
+.hotel-walk-divider {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: .125rem 0;
+    color: #64748b;
+    font-size: .8125rem;
+    line-height: 1.3;
+}
+.hotel-walk-divider::before,
+.hotel-walk-divider::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 1px;
+    background: #dbe3ee;
+}
+html[data-theme='dark'] .hotel-walk-divider { color: #94a3b8; }
+html[data-theme='dark'] .hotel-walk-divider::before,
+html[data-theme='dark'] .hotel-walk-divider::after { background: #334155; }
+/* В карточке плашка с временем пешком может быть длиннее: не обрезаем её многоточием. */
+#landingLayout .hotel-card .hotel-name-row > .hotel-distance-row .center-distance.center-distance-walk {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}

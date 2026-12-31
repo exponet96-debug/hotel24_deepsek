@@ -1917,7 +1917,10 @@ Public Class Landing
         ' /vladikavkaz/65). На лендинге конкретной точки он должен быть точечным: вокруг
         ' станции метро человек ищет гостиницу рядом, а не в другом конце города —
         ' иначе на /moskva/1/metro/beskudnikovo/986 в выдаче были отели за 13–50 км.
-        Dim defaultRadius As Double = If(isSpecificPoint, 10, 50)
+        ' 31.12.2026: для метро и ТЦ базовый максимум — 3 км, а если там меньше 15
+        ' объектов — 5 км (см. повторный BindResults ниже). Остальные точки — 10 км.
+        Dim usesMetroOrMallRadius As Boolean = hasMetroId OrElse hasMallId
+        Dim defaultRadius As Double = If(usesMetroOrMallRadius, 3, If(isSpecificPoint, 10, 50))
         ' Для формы поиска выбранное метро/район/пляж — такая же конкретная точка, как улица
         ' или вокзал: городской радиус вокруг станции метро увёл бы выдачу /online в соседние
         ' районы, и от переданного фильтра остался бы один чип. Радиус самой этой страницы не
@@ -1992,7 +1995,8 @@ Public Class Landing
         ResolvedLng = lng
 
         Dim radius As Double
-        If Not HotelsDb.TryParseInvariant(Q("radius"), radius) OrElse radius <= 0 Then
+        Dim radiusFromQuery As Boolean = HotelsDb.TryParseInvariant(Q("radius"), radius) AndAlso radius > 0
+        If Not radiusFromQuery Then
             radius = defaultRadius
         End If
         ' Потолок — и для ?radius= из адреса: иначе ссылка с radius=100 обходила бы
@@ -2012,6 +2016,14 @@ Public Class Landing
         ' какой список сейчас показывается (см. ниже про LandingYandexActive).
         BindResults(lat, lng, radius, pageNumber)
 
+        ' 31.12.2026: для метро и ТЦ базовый максимум 3 км. Если на этом радиусе нашлось
+        ' меньше 15 объектов — один раз повторяем поиск с максимумом 5 км. Явно
+        ' переданный ?radius= уважаем и не расширяем.
+        If usesMetroOrMallRadius AndAlso Not radiusFromQuery AndAlso radius < 5.0 AndAlso
+           ResolvedHotelsFoundCount < 15 Then
+            radius = 5.0
+            BindResults(lat, lng, radius, pageNumber)
+        End If
 
         If ShouldUseLiveYandexSearch() Then
             LandingYandexActive = True
@@ -2543,6 +2555,7 @@ Public Class Landing
             OwnHotelPageKnownIds = New HashSet(Of String)(knownById.Keys, StringComparer.OrdinalIgnoreCase)
         End If
 
+        SetWalkZoneDividerIndex(pageItems.Select(Function(h) h.DistanceKm))
         rptYandexHotels.DataSource = pageItems
         rptYandexHotels.DataBind()
 
@@ -3745,6 +3758,7 @@ Public Class Landing
         ' Тот же список — для письма «отправить подборку», см. HandleMailRequest.
         MailPageItems = pageItems
 
+        SetWalkZoneDividerIndex(pageItems.Select(Function(h) h.DistanceKm))
         rptHotels.DataSource = pageItems
         rptHotels.DataBind()
 
@@ -6276,30 +6290,55 @@ Public Class Landing
     ''' </summary>
     ''' <summary>Готовая разметка центральной плашки расстояния; пустое значение не выводится вовсе.</summary>
     Protected Function CenterDistanceHtml(latValue As Object, lngValue As Object) As String
-        Dim text As String = FormatCenterDistance(latValue, lngValue)
-        If String.IsNullOrEmpty(text) Then Return ""
-        Return "<span class=""center-distance"">" & H(text) & "</span>"
+        Dim kmValue As Double? = CenterDistanceKm(latValue, lngValue)
+        If Not kmValue.HasValue Then Return ""
+        Dim text As String = HotelsFormat.FormatDistance(kmValue.Value)
+        Dim walkClass As String = ""
+        If kmValue.Value <= WalkingZoneKm Then
+            ' Оценка по прямой: 13 минут на километр (середина диапазона 12–13 из
+            ' SEO-аудита). Это не маршрут, поэтому подписано «~».
+            Dim minutes As Integer = Math.Max(1, CInt(Math.Round(kmValue.Value * 13.0, MidpointRounding.AwayFromZero)))
+            text &= " (~" & minutes.ToString(CultureInfo.InvariantCulture) & " мин пешком)"
+            walkClass = " center-distance-walk"
+        End If
+        Return "<span class=""center-distance" & walkClass & """>" & H(text) & "</span>"
     End Function
 
     Protected Function FormatCenterDistance(latValue As Object, lngValue As Object) As String
-        If latValue Is Nothing OrElse lngValue Is Nothing Then
-            Return ""
-        End If
+        Dim kmValue As Double? = CenterDistanceKm(latValue, lngValue)
+        If Not kmValue.HasValue Then Return ""
+        Return HotelsFormat.FormatDistance(kmValue.Value)
+    End Function
 
-        ' Лендинг ветки метро: ориентир — ближайшая станция ЭТОЙ линии. До самой линии
-        ' расстояние не меряют, она не точка, а до центра города мерить на странице, которая
-        ' вся про линию, бессмысленно: карточка писала бы "3,1 км до центра" и ни словом не
-        ' поминала ветку. Станция — то, чем человек и пользуется, добираясь до гостиницы.
-        If ResolvedVetkaId > 0 Then
-            Return FormatNearestLineStationDistance(latValue, lngValue)
-        End If
+    ''' <summary>Расстояние до ориентира страницы в километрах (Haversine). Для ветки — до ближайшей станции этой линии.</summary>
+    Private Const WalkingZoneKm As Double = 1.5
+    Private WalkZoneDividerIndex As Integer = -1
 
-        Dim refLat As Double
-        Dim refLng As Double
-        Dim placeLabel As String = ""
-        If Not TryGetReferencePoint(refLat, refLng, placeLabel) Then
-            Return ""
-        End If
+    ''' <summary>
+    ''' Запоминает индекс последней карточки в зоне пешей доступности (<=1.5 км) для
+    ''' разделителя после неё. Только когда список реально идёт от ближних к дальним;
+    ''' при сортировке по цене «зоны» нет, разделитель не ставится.
+    ''' </summary>
+    Private Sub SetWalkZoneDividerIndex(distances As IEnumerable(Of Double?))
+        WalkZoneDividerIndex = -1
+        If Not String.Equals(CurrentSortKey(), "distance", StringComparison.OrdinalIgnoreCase) Then Return
+
+        Dim idx As Integer = 0
+        Dim lastWalkable As Integer = -1
+        For Each distanceKm As Double? In distances
+            If distanceKm.HasValue AndAlso distanceKm.Value <= WalkingZoneKm Then lastWalkable = idx
+            idx += 1
+        Next
+        If lastWalkable >= 0 AndAlso lastWalkable < idx - 1 Then WalkZoneDividerIndex = lastWalkable
+    End Sub
+
+    ''' <summary>HTML разделителя, если после этой карточки заканчивается пешая зона; иначе пусто.</summary>
+    Protected Function WalkZoneDividerHtml(itemIndex As Integer) As String
+        If itemIndex <> WalkZoneDividerIndex Then Return ""
+        Return "<div class=""hotel-walk-divider"" role=""separator"" aria-label=""Дальше — более 1,5 км от ориентира""><span>Дальше — более 1,5 км от ориентира</span></div>"
+    End Function
+    Private Function CenterDistanceKm(latValue As Object, lngValue As Object) As Double?
+        If latValue Is Nothing OrElse lngValue Is Nothing Then Return Nothing
 
         Dim lat As Double
         Dim lng As Double
@@ -6307,17 +6346,29 @@ Public Class Landing
             lat = Convert.ToDouble(latValue, CultureInfo.InvariantCulture)
             lng = Convert.ToDouble(lngValue, CultureInfo.InvariantCulture)
         Catch
-            Return ""
+            Return Nothing
         End Try
+        If lat = 0 AndAlso lng = 0 Then Return Nothing
 
-        If lat = 0 AndAlso lng = 0 Then
-            Return ""
+        If ResolvedVetkaId > 0 Then
+            If AvailableMetroStations Is Nothing Then Return Nothing
+            Dim bestKm As Double = -1
+            For Each station As HotelsDb.MetroStation In AvailableMetroStations
+                If station.LineId <> ResolvedVetkaId Then Continue For
+                If station.Latitude = 0 AndAlso station.Longitude = 0 Then Continue For
+                Dim stationKm As Double = HotelsDb.HaversineDistanceKm(station.Latitude, station.Longitude, lat, lng)
+                If bestKm < 0 OrElse stationKm < bestKm Then bestKm = stationKm
+            Next
+            If bestKm < 0 Then Return Nothing
+            Return bestKm
         End If
 
-        Dim km As Double = HotelsDb.HaversineDistanceKm(refLat, refLng, lat, lng)
-        Return HotelsFormat.FormatDistance(km)
+        Dim refLat As Double
+        Dim refLng As Double
+        Dim placeLabel As String = ""
+        If Not TryGetReferencePoint(refLat, refLng, placeLabel) Then Return Nothing
+        Return HotelsDb.HaversineDistanceKm(refLat, refLng, lat, lng)
     End Function
-
     ''' <summary>
     ''' Расстояние до ближайшей станции той линии, про которую страница: только "700 м"
     ''' (без "до метро Сокольники" — решение владельца 30.12.2026: только расстояние).
@@ -6920,7 +6971,7 @@ Public Class Landing
         If IsColumbusMallLanding() Then
             ' 31.12.2026: H1 — пользовательская формулировка без цены и латиницы;
             ' все ключи (Columbus, метро, цена) остаются в title для сниппета.
-            Return AppendFilterSummary("Гостиницы рядом с ТРЦ " & ChrW(&H201E) & "Колумбус" & ChrW(&H201C) & CityInPrepositional(True))
+            Return AppendFilterSummary("Гостиницы рядом с ТРЦ «Колумбус» (Columbus)" & CityInPrepositional(True))
         End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
