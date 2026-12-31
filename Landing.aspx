@@ -685,7 +685,11 @@
                         </div>
                         <%# WalkZoneDividerHtml(Container.ItemIndex) %>
                     </itemtemplate>
-                    <footertemplate></div></footertemplate>
+                    <footertemplate></div>
+                        <% If Not IsEmptyUnfilteredResult() Then %>
+                        <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
+                        <% End If %>
+                    </footertemplate>
                 </asp:repeater>
                 <% Else %>
                 <div class="empty">Отели не найдены. Измените звёзды или цену.</div>
@@ -778,7 +782,11 @@
                         </div>
                         <%# WalkZoneDividerHtml(Container.ItemIndex) %>
                     </itemtemplate>
-                    <footertemplate></div></footertemplate>
+                    <footertemplate></div>
+                        <% If Not IsEmptyUnfilteredResult() Then %>
+                        <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
+                        <% End If %>
+                    </footertemplate>
                 </asp:repeater>
 
                 <asp:panel id="pnlEmpty" runat="server" cssclass="empty" visible="false">
@@ -872,9 +880,6 @@
                     </form>
                 </section>
 
-                <% If Not IsEmptyUnfilteredResult() Then %>
-                <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
-                <% End If %>
 
                 <%= NearbyCollectionsHtml() %>
 

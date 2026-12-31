@@ -705,8 +705,6 @@ Public Class Landing
     Protected ResolvedEffectiveRadiusKm As Double = 0
     Protected ResolvedHotelsFoundCount As Integer = 0
     Protected ResolvedMinPriceFound As Decimal? = Nothing
-    ' <summary>Минимум только в базовой 3-км зоне (min_price_3km из result set 3) — для title/description метро.</summary>
-    Protected ResolvedMinPrice3KmFound As Decimal? = Nothing
     ' Глобальные агрегаты из result set 3 usp_LandingHotelSearch — для живой сводки под H1
     ' на bigdata-выдаче. Это вся отфильтрованная выборка, а не только текущая страница.
     Protected ResolvedAverageRating As Double? = Nothing
@@ -2522,7 +2520,6 @@ Public Class Landing
         ' список: тот же счёт, та же минимальная цена и валюта карточек.
         ResolvedHotelsFoundCount = totalCount
         ResolvedMinPriceFound = Nothing
-        ResolvedMinPrice3KmFound = Nothing
 
         ' Радиус в заголовке — тот, что реально пошёл в bbox живого поиска. Раньше здесь
         ' оставалось число из bigdata-процедуры (у Москвы 3 км, у Петербурга 1 км), и
@@ -3736,7 +3733,6 @@ Public Class Landing
         If searchResult.MinPrice.HasValue Then
             ResolvedMinPriceFound = searchResult.MinPrice
         End If
-        ResolvedMinPrice3KmFound = searchResult.MinPrice3Km
 
         ResolvedAverageRating = searchResult.AverageRating
         ResolvedCheapestHotelType = searchResult.CheapestHotelType
@@ -6721,11 +6717,11 @@ Public Class Landing
             ' решение владельца. Станция метро и так привязывает страницу к месту точнее,
             ' чем район, а "Гостиницы рядом с метро Алексеевская в Москве, Алексеевский"
             ' читалось как повтор.
-            ' 31.12.2026: title ≠ H1. В title — «Отели» и цена реального ближайшего
-            ' предложения из базовой зоны 3 км; H1 остаётся «Гостиницы рядом с метро …».
+            ' 31.12.2026: title ≠ H1. В title — «Отели» и минимальная цена по всей
+            ' текущей выборке (как в сводке и карточках); H1 остаётся «Гостиницы рядом с метро …».
             baseTitle = "Отели у метро " & H(ResolvedMetroName) & CityInPrepositional(True)
-            If ResolvedMinPrice3KmFound.HasValue Then
-                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPrice3KmFound.Value)) &
+            If ResolvedMinPriceFound.HasValue Then
+                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
                              " " & PriceFilterCurrencySymbol()
             End If
         ElseIf ResolvedScienceId > 0 Then
@@ -7030,7 +7026,6 @@ Public Class Landing
         baseText &= " сегодня " & RaspFormat.DayAndMonth(DateTime.Today)
 
         Dim onlinePrice As Decimal? = ResolvedMinPriceFound
-        If ResolvedMetroId > 0 Then onlinePrice = ResolvedMinPrice3KmFound
         If onlinePrice.HasValue Then
             baseText &= " — найдены варианты цены от " &
                         FormatPriceWhole(CDbl(onlinePrice.Value)) & " " & PriceFilterCurrencySymbol()
@@ -7370,8 +7365,8 @@ Public Class Landing
     Private Const MetroFaqZoneKm As Double = 3.0
 
     ''' <summary>
-    ''' Вопросы для лендинга метро: ближайший вариант, минимальная цена — только в
-    ''' базовой зоне 3 км (не из хостела на краю радиуса), наличие хостелов по счётчику
+    ''' Вопросы для лендинга метро: ближайший вариант, минимальная цена по всей
+    ''' текущей выборке (как в title, description и сводке), наличие хостелов по счётчику
     ''' типа из выборки, размер подборки и средний рейтинг. Вопрос про «отель» —
     ''' только если ближайший объект действительно отель/гостиница; иначе нейтральный
     ''' «вариант размещения».
@@ -7406,11 +7401,11 @@ Public Class Landing
                 "Какой " & placeNoun & " ближе всего к " & metroPhrase & "?", nearestAnswer))
         End If
 
-        If ResolvedMinPrice3KmFound.HasValue Then
+        If ResolvedMinPriceFound.HasValue Then
             items.Add(New KeyValuePair(Of String, String)(
                 "Сколько стоит ночь рядом с " & metroPhrase & "?",
-                "Минимальная цена в ближайшей зоне (до 3 км) — от " &
-                FormatPriceWhole(CDbl(ResolvedMinPrice3KmFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."))
+                "Минимальная цена в подборке — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."))
         End If
 
         Dim hostelCount As Integer = 0
@@ -9981,16 +9976,16 @@ Public Class Landing
 
     ''' <summary>
     ''' Description лендинга метро: без «в радиусе N км» и без предложения про чат.
-    ''' Цена — только из базовой зоны 3 км (min_price_3km), а не из хостела на краю
-    ''' 5-километровой выдачи. Количество — вся отфильтрованная подборка.
+    ''' Минимальная цена — по всей текущей выборке, как в title, FAQ и самой сводке.
+    ''' Количество — вся отфильтрованная подборка.
     ''' </summary>
     Private Function BuildMetroDescription() As String
         If ResolvedMetroId <= 0 OrElse String.IsNullOrEmpty(ResolvedMetroName) OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
 
         Dim text As String = "Отели у метро " & H(ResolvedMetroName) & CityInPrepositional(True) & "."
-        If ResolvedMinPrice3KmFound.HasValue Then
-            text &= " В ближайшей зоне (до 3 км) — цены от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPrice3KmFound.Value)) & " " &
+        If ResolvedMinPriceFound.HasValue Then
+            text &= " Минимальная цена в подборке — от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " &
                     PriceFilterCurrencySymbol() & " за ночь."
         End If
         text &= " " &

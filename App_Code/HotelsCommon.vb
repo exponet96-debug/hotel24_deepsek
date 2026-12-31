@@ -17496,7 +17496,6 @@ namespace HotelsApp
                                 result.NearestLongitude = ReadNullableDouble(reader, "nearest_lon")
                                 result.NearestPrice = ReadNullableDecimal(reader, "nearest_price")
                                 result.NearestHotelName = ExtractLocalizedValue(serializer, ReadString(reader, "nearest_names_json"), "value")
-                                result.MinPrice3Km = ReadNullableDecimal(reader, "min_price_3km")
                             Catch ex As IndexOutOfRangeException
                                 ' старая версия процедуры без min_price / summary-колонок
                             End Try
@@ -19074,9 +19073,6 @@ namespace HotelsApp
         ' Минимальная цена по всей отфильтрованной выборке (result set 3: total_count, min_price),
         ' не только по текущей странице — для «цены от» в title/meta.
         Public Property MinPrice As Decimal?
-        ' Минимальная цена только в базовой зоне 3 км (result set 3: min_price_3km).
-        ' Для title/description метро: не брать цену дешёвого хостела на краю радиуса 5 км.
-        Public Property MinPrice3Km As Decimal?
         ' Данные для компактной живой сводки под H1 (result set 3 основной bigdata-процедуры).
         Public Property AverageRating As Double?
         Public Property CheapestHotelType As String = ""

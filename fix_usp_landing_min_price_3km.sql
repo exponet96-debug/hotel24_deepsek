@@ -1,6 +1,7 @@
--- 31.12.2026: usp_LandingHotelSearch — new aggregate min_price_3km: minimum price only among
--- the 3 km base zone (same filter as before). Used by metro title and meta description so
--- «от N ₽» is not taken from a cheap hostel at the far edge of the 5 km fallback.
+-- 31.12.2026: usp_LandingHotelSearch — additional diagnostic aggregate min_price_3km:
+-- minimum price only among the 3 km base zone (same filter as before).
+-- NOT used for public title/description/FAQ text: after review the whole selection has one
+-- authoritative price (min_price), e.g. 900 ₽ incl. the 3.9 km hostel, consistent with cards.
 -- The rest of the procedure is the already deployed live-summary version.-- 31.12.2026: usp_LandingHotelSearch result set 3 — глобальные агрегаты для живой
 -- SEO-сводки под H1: средний рейтинг, самый дешёвый тип/название, ближайший отель
 -- (название, расстояние, цена, координаты для Haversine-расчёта как в карточке).
