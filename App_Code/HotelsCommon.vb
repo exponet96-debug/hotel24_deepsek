@@ -12144,6 +12144,8 @@ namespace HotelsApp
             Public Property LineId As Integer
             ''' <summary>Порядковый номер станции на ветке (metro.vetka_index) — для соседних станций той же линии.</summary>
             Public Property LineIndex As Integer
+            ''' <summary>Список id пересадочных станций из metro.transit (через запятую). Используется для блока пересадок метро-лендинга.</summary>
+            Public Property TransitIds As String = ""
             Public Property LineName As String
             Public Property LineCss As String
             ''' <summary>Слаг из metro.metro2 (подтверждено пользователем: "arbatskya-fili-line"
@@ -12201,7 +12203,7 @@ namespace HotelsApp
                 "IF OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[metro]', N'U') IS NOT NULL " &
                 "AND OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[vetka]', N'U') IS NOT NULL " &
                 "SELECT [m].[metro_id] AS station_id, [m].[metro] AS station_name, [m].[lat], [m].[lng], " &
-                "[m].[metro2] AS slug, [m].[vetka_index] AS line_index, " &
+                "[m].[metro2] AS slug, [m].[vetka_index] AS line_index, [m].[transit] AS transit_ids, " &
                 "[v].[vetka_id] AS line_id, [v].[vetka] AS line_name, [v].[vetka_css] AS line_css " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[metro] AS [m] " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[vetka] AS [v] ON [v].[vetka_id] = [m].[vetka_id] " &
@@ -12235,6 +12237,7 @@ namespace HotelsApp
                                 .Slug = ReadString(reader, "slug"),
                                 .LineId = ReadInt(reader, "line_id"),
                                 .LineIndex = ReadInt(reader, "line_index"),
+                                .TransitIds = ReadString(reader, "transit_ids"),
                                 .LineName = ReadString(reader, "line_name"),
                                 .LineCss = ReadString(reader, "line_css")
                             })

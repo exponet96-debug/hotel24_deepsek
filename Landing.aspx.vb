@@ -6719,9 +6719,17 @@ Public Class Landing
             ' читалось как повтор.
             ' 31.12.2026: title ≠ H1. В title — «Отели» и минимальная цена по всей
             ' текущей выборке (как в сводке и карточках); H1 остаётся «Гостиницы рядом с метро …».
-            baseTitle = "Отели у метро " & H(ResolvedMetroName) & CityInPrepositional(True)
+            Dim hasMetroTransfers As Boolean = GetMetroTransferStations().Count > 0
+            If hasMetroTransfers Then
+                ' Пересадочный узел: в title — линия и «рядом с метро», чтобы соседние
+                ' станции узла не сливались в один документ по названию.
+                baseTitle = "Отели рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
+            Else
+                baseTitle = "Отели у метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
+            End If
             If ResolvedMinPriceFound.HasValue Then
-                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                baseTitle &= If(hasMetroTransfers, " — цены от ", " — от ") &
+                             FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
                              " " & PriceFilterCurrencySymbol()
             End If
         ElseIf ResolvedScienceId > 0 Then
@@ -6986,7 +6994,7 @@ Public Class Landing
         End If
         If ResolvedMetroId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedMetroName) Then
             ' 31.12.2026: H1 без цены и в старой формулировке; title теперь «Отели у метро …».
-            Return AppendFilterSummary("Гостиницы рядом с метро " & H(ResolvedMetroName) & CityInPrepositional(True))
+            Return AppendFilterSummary("Гостиницы рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True))
         End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
@@ -7018,7 +7026,7 @@ Public Class Landing
         ElseIf ResolvedMetroId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedMetroName) Then
             ' В метро-title теперь есть «— от N ₽»; для online-H1 берём чистую основу,
             ' иначе цена повторилась бы дважды.
-            baseText = "Гостиницы рядом с метро " & H(ResolvedMetroName) & CityInPrepositional(True)
+            baseText = "Гостиницы рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
         Else
             baseText = GetPageTitle()
         End If
@@ -7372,7 +7380,7 @@ Public Class Landing
     ''' «вариант размещения».
     ''' </summary>
     Private Sub AppendMetroFaqItems(ByVal items As List(Of KeyValuePair(Of String, String)))
-        Dim metroName As String = If(ResolvedMetroName Is Nothing, "", ResolvedMetroName.Trim())
+        Dim metroName As String = MetroPageSubjectPlain()
         If metroName.Length = 0 Then Return
         Dim metroPhrase As String = "метро " & metroName
 
@@ -7397,6 +7405,33 @@ Public Class Landing
             End If
             nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от станции по прямой, от " &
                 FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+
+            ' 31.12.2026: пересадочный узел — тот же отель обычно так же близок к соседней
+            ' станции. Считаем по её собственным координатам, говорим только если <=1.5 км.
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue AndAlso
+               GetMetroTransferStations().Count > 0 Then
+                Dim closestTransfer As HotelsDb.MetroStation = Nothing
+                Dim closestTransferKm As Double = Double.MaxValue
+                For Each transfer As HotelsDb.MetroStation In GetMetroTransferStations()
+                    If transfer.Latitude = 0 AndAlso transfer.Longitude = 0 Then Continue For
+                    Dim transferKm As Double = HotelsDb.HaversineDistanceKm(
+                        transfer.Latitude, transfer.Longitude,
+                        ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+                    If transferKm < closestTransferKm Then
+                        closestTransferKm = transferKm
+                        closestTransfer = transfer
+                    End If
+                Next
+                If closestTransfer IsNot Nothing AndAlso closestTransferKm <= WalkingZoneKm Then
+                    Dim transferDisplay As String = MetroStationNameWithoutLineSuffix(closestTransfer.StationName)
+                    Dim transferLine As String = MetroLineLabel(closestTransfer)
+                    nearestAnswer &= " Этот же " & If(placeNoun = "отель", "отель", "вариант размещения") &
+                        " — в " & HotelsFormat.FormatDistance(closestTransferKm) & " от м. " & transferDisplay
+                    If transferLine.Length > 0 Then nearestAnswer &= " (" & transferLine & ")"
+                    nearestAnswer &= "."
+                End If
+            End If
+
             items.Add(New KeyValuePair(Of String, String)(
                 "Какой " & placeNoun & " ближе всего к " & metroPhrase & "?", nearestAnswer))
         End If
@@ -7529,6 +7564,26 @@ Public Class Landing
         Dim currentStation As HotelsDb.MetroStation = AvailableMetroStations.
             FirstOrDefault(Function(s) s.StationId = ResolvedMetroId)
 
+        ' 31.12.2026: пересадочные станции — строго первыми в блоке, с пометкой линии.
+        ' На узел тратим до четырёх станционных ссылок (пересадки + соседи по своей
+        ' ветке), чтобы вместе с тремя районами остаться в лимите 7 ссылок.
+        Dim transferShown As Integer = 0
+        For Each transfer As HotelsDb.MetroStation In GetMetroTransferStations()
+            If transferShown >= 4 Then Exit For
+            Dim transferHref As String = MetroStationHref(transfer)
+            If Not usedHrefs.Add(transferHref) Then Continue For
+            Dim transferName As String = MetroStationNameWithoutLineSuffix(transfer.StationName)
+            Dim transferLine As String = MetroLineLabel(transfer)
+            Dim transferAnchor As String = "Отели у метро " & H(transferName)
+            If transferLine.Length > 0 Then transferAnchor &= " (" & H(transferLine) & ")"
+            Dim transferMeta As String = "пересадка"
+            If transferLine.Length > 0 Then transferMeta &= " · " & H(transferLine)
+            links.Add("<a class=""nearby-city nearby-city-transfer"" href=""" & transferHref & """>" &
+                      "<span class=""nearby-city-name"">" & transferAnchor & "</span><span class=""nearby-city-meta"">" &
+                      transferMeta & "</span></a>")
+            transferShown += 1
+        Next
+
         If currentStation IsNot Nothing AndAlso currentStation.LineId > 0 Then
             Dim sameLine As List(Of HotelsDb.MetroStation) = AvailableMetroStations.
                 Where(Function(s) s.LineId = currentStation.LineId AndAlso s.StationId <> currentStation.StationId).
@@ -7548,14 +7603,21 @@ Public Class Landing
                     OrderBy(Function(s) HotelsDb.HaversineDistanceKm(currentStation.Latitude, currentStation.Longitude, s.Latitude, s.Longitude)).
                     ThenBy(Function(s) s.StationId).ToList()
             End If
+            Dim sameLineBudget As Integer = Math.Max(0, 4 - transferShown)
             Dim shown As Integer = 0
             For Each station As HotelsDb.MetroStation In ordered
-                If shown >= 4 Then Exit For
+                If shown >= sameLineBudget Then Exit For
                 If String.IsNullOrEmpty(station.StationName) Then Continue For
                 Dim href As String = MetroStationHref(station)
                 If Not usedHrefs.Add(href) Then Continue For
+                Dim stationMeta As String = "метро"
+                If currentStation.LineIndex > 0 AndAlso station.LineIndex = currentStation.LineIndex - 1 Then
+                    stationMeta = "предыдущая по линии"
+                ElseIf currentStation.LineIndex > 0 AndAlso station.LineIndex = currentStation.LineIndex + 1 Then
+                    stationMeta = "следующая по линии"
+                End If
                 links.Add("<a class=""nearby-city"" href=""" & href & """><span class=""nearby-city-name"">Отели у метро " &
-                          H(station.StationName) & "</span><span class=""nearby-city-meta"">метро</span></a>")
+                          H(station.StationName) & "</span><span class=""nearby-city-meta"">" & stationMeta & "</span></a>")
                 shown += 1
             Next
         End If
@@ -8126,6 +8188,155 @@ Public Class Landing
                  station.StationId.ToString(CultureInfo.InvariantCulture))
     End Function
 
+    Private _metroTransfersLoaded As Boolean = False
+    Private _metroTransferStations As List(Of HotelsDb.MetroStation) = Nothing
+
+    Private Function CurrentMetroStationInfo() As HotelsDb.MetroStation
+        If ResolvedMetroId <= 0 OrElse AvailableMetroStations Is Nothing Then Return Nothing
+        Return AvailableMetroStations.FirstOrDefault(Function(s) s.StationId = ResolvedMetroId)
+    End Function
+
+    ''' <summary>В пересадках участвуют только линии метро: МЦД, МЦК и монорельс не считаем «другой линией метро».</summary>
+    Private Function IsMetroInterchangeLine(station As HotelsDb.MetroStation) As Boolean
+        If station Is Nothing Then Return False
+        Dim lineName As String = If(station.LineName, "").Trim()
+        If lineName.Length = 0 Then Return False
+        If lineName.IndexOf("МЦД", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           lineName.IndexOf("МЦК", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           lineName.IndexOf("Центральное Кольцо", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+           lineName.IndexOf("Монорельс", StringComparison.OrdinalIgnoreCase) >= 0 Then Return False
+        Return True
+    End Function
+
+    Private Function MetroStationHasTransitId(station As HotelsDb.MetroStation, otherStationId As Integer) As Boolean
+        If station Is Nothing OrElse String.IsNullOrEmpty(station.TransitIds) Then Return False
+        For Each piece As String In station.TransitIds.Split(","c)
+            Dim parsed As Integer
+            If Integer.TryParse(piece.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, parsed) AndAlso
+               parsed = otherStationId Then Return True
+        Next
+        Return False
+    End Function
+
+    ''' <summary>
+    ''' Другие станции пересадочного узла текущей станции (Москва и Санкт-Петербург).
+    ''' Источник — metro.transit; берём компоненту связанных станций, чтобы в узле из
+    ''' трёх станций каждая ссылалась на две остальные. Метро-линии определяются по
+    ''' названию ветки (без МЦД/МЦК/монорельса).
+    '''
+    ''' В данных есть битые односторонние id и неверные координаты у части узлов:
+    ''' встречная связь transit считаем надёжной и без проверки геометрии (например,
+    ''' Площадь Александра Невского I↔II), одностороннюю принимаем только если станции
+    ''' действительно не дальше 1 км друг от друга (так ловим Баррикадную↔Краснопресненскую
+    ''' и отсекаем мусорную ссылку у Баррикадной на Красногвардейскую).
+    ''' </summary>
+    Private Function GetMetroTransferStations() As List(Of HotelsDb.MetroStation)
+        If _metroTransfersLoaded Then Return _metroTransferStations
+        _metroTransfersLoaded = True
+        _metroTransferStations = New List(Of HotelsDb.MetroStation)()
+
+        If ResolvedCityId <> 1 AndAlso ResolvedCityId <> 2 Then Return _metroTransferStations
+        Dim current As HotelsDb.MetroStation = CurrentMetroStationInfo()
+        If current Is Nothing OrElse Not IsMetroInterchangeLine(current) Then Return _metroTransferStations
+        If AvailableMetroStations Is Nothing Then Return _metroTransferStations
+
+        Dim seen As New HashSet(Of Integer) From {current.StationId}
+        Dim queue As New Queue(Of HotelsDb.MetroStation)()
+        queue.Enqueue(current)
+        While queue.Count > 0
+            Dim fromStation As HotelsDb.MetroStation = queue.Dequeue()
+            For Each candidate As HotelsDb.MetroStation In AvailableMetroStations
+                If candidate Is Nothing OrElse candidate.StationId = fromStation.StationId Then Continue For
+                If seen.Contains(candidate.StationId) OrElse candidate.LineId = fromStation.LineId Then Continue For
+                If Not IsMetroInterchangeLine(candidate) Then Continue For
+
+                Dim fromHas As Boolean = MetroStationHasTransitId(fromStation, candidate.StationId)
+                Dim candidateHas As Boolean = MetroStationHasTransitId(candidate, fromStation.StationId)
+                If Not fromHas AndAlso Not candidateHas Then Continue For
+                If Not (fromHas AndAlso candidateHas) Then
+                    Dim distanceKm As Double = HotelsDb.HaversineDistanceKm(
+                        fromStation.Latitude, fromStation.Longitude, candidate.Latitude, candidate.Longitude)
+                    If distanceKm > 1.0 Then Continue For
+                End If
+
+                seen.Add(candidate.StationId)
+                queue.Enqueue(candidate)
+            Next
+        End While
+
+        _metroTransferStations = AvailableMetroStations.
+            Where(Function(s) seen.Contains(s.StationId) AndAlso s.StationId <> current.StationId).
+            OrderBy(Function(s) If(s.LineName, "").Trim()).
+            ThenBy(Function(s) s.StationId).ToList()
+        Return _metroTransferStations
+    End Function
+
+    Private Function MetroLineLabel(station As HotelsDb.MetroStation) As String
+        If station Is Nothing Then Return ""
+        Dim text As String = If(station.LineName, "").Trim()
+        If text.Length = 0 Then Return ""
+        If text.EndsWith("линия", StringComparison.OrdinalIgnoreCase) Then Return text
+        Return text & " линия"
+    End Function
+
+    ''' <summary>Убирает готовую приписку линии в скобках, чтобы не получить её дважды рядом с подписью ветки.</summary>
+    Private Function MetroStationNameWithoutLineSuffix(value As String) As String
+        Dim text As String = If(value, "").Trim()
+        If text.Length = 0 Then Return ""
+        Dim shortened As String = Regex.Replace(text, "\s*\([^()]+\)\s*$", "").Trim()
+        Return If(shortened.Length > 0, shortened, text)
+    End Function
+
+    ''' <summary>
+    ''' Название станции для title/H1/description/FAQ. У пересадочной станции к названию
+    ''' добавляется линия (например, «Баррикадная (Таганско-Краснопресненская линия)»):
+    ''' соседние станции узла с разными названиями и линиями не выглядят дублями.
+    ''' Обычная, не узловая станция остаётся как была — без длинного хвоста.
+    ''' </summary>
+    Private Function MetroPageSubjectPlain() As String
+        Dim baseName As String = If(ResolvedMetroName, "").Trim()
+        If baseName.Length = 0 Then Return ""
+        If GetMetroTransferStations().Count > 0 Then
+            Dim current As HotelsDb.MetroStation = CurrentMetroStationInfo()
+            If current IsNot Nothing Then
+                Dim shortName As String = MetroStationNameWithoutLineSuffix(If(current.StationName, baseName))
+                Dim lineLabel As String = MetroLineLabel(current)
+                If shortName.Length > 0 AndAlso lineLabel.Length > 0 Then
+                    Return shortName & " (" & lineLabel & ")"
+                End If
+            End If
+        End If
+        Return baseName
+    End Function
+
+    ''' <summary>Цветной блок под H1: текущая линия и прямые ссылки на станции пересадки.</summary>
+    Protected Function MetroInterchangeHtml() As String
+        If ResolvedMetroId <= 0 Then Return ""
+        Dim transfers As List(Of HotelsDb.MetroStation) = GetMetroTransferStations()
+        If transfers.Count = 0 Then Return ""
+        Dim current As HotelsDb.MetroStation = CurrentMetroStationInfo()
+        If current Is Nothing Then Return ""
+
+        Dim sb As New StringBuilder()
+        sb.Append("<div class=""metro-interchange"">")
+        sb.Append("<span class=""metro-interchange-item""><span class=""metro-line-dot"" style=""background: ")
+        sb.Append(H(If(current.LineCss, "#94a3b8"))).Append("""></span>")
+        sb.Append(H(MetroLineLabel(current))).Append("</span>")
+        For Each transfer As HotelsDb.MetroStation In transfers
+            Dim href As String = MetroStationHref(transfer)
+            Dim transferName As String = MetroStationNameWithoutLineSuffix(transfer.StationName)
+            Dim transferLine As String = MetroLineLabel(transfer)
+            sb.Append("<span class=""metro-interchange-sep"" aria-hidden=""true"">·</span>")
+            sb.Append("<a class=""metro-interchange-item metro-interchange-transfer"" href=""").Append(href).Append(""">")
+            sb.Append("<span class=""metro-line-dot"" style=""background: ")
+            sb.Append(H(If(transfer.LineCss, "#94a3b8"))).Append("""></span>Пересадка на м. ")
+            sb.Append(H(transferName))
+            If transferLine.Length > 0 Then sb.Append(" (").Append(H(transferLine)).Append(")")
+            sb.Append("</a>")
+        Next
+        sb.Append("</div>")
+        Return sb.ToString()
+    End Function
     Private Const NearbyMetroCount As Integer = 3
     Private Const NearbyMetroMaxKm As Double = 3.0
 
@@ -9982,7 +10193,7 @@ Public Class Landing
     Private Function BuildMetroDescription() As String
         If ResolvedMetroId <= 0 OrElse String.IsNullOrEmpty(ResolvedMetroName) OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
 
-        Dim text As String = "Отели у метро " & H(ResolvedMetroName) & CityInPrepositional(True) & "."
+        Dim text As String = "Отели у метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True) & "."
         If ResolvedMinPriceFound.HasValue Then
             text &= " Минимальная цена в подборке — от " &
                     FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " &

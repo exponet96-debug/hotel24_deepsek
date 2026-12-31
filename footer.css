@@ -7372,3 +7372,28 @@ html[data-theme='dark'] .hotel-walk-divider::after { background: #334155; }
     overflow: visible;
     text-overflow: clip;
 }
+
+/* ---- Пересадочная станция под H1 метро-лендинга (31.12.2026) ---- */
+.metro-interchange {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem .65rem;
+    margin: .35rem 0 .75rem;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.45;
+}
+.metro-interchange-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
+.metro-interchange-transfer { color: #4338ca; font-weight: 600; text-decoration: none; }
+.metro-interchange-transfer:hover { text-decoration: underline; }
+.metro-interchange-sep { color: #94a3b8; }
+html[data-theme='dark'] .metro-interchange { color: #cbd5e1; }
+html[data-theme='dark'] .metro-interchange-transfer { color: #c7d2fe; }
+.nearby-city.nearby-city-transfer { border-color: #c7d2fe; background: #f8faff; }
+html[data-theme='dark'] .nearby-city.nearby-city-transfer { background: #1e293b; }
