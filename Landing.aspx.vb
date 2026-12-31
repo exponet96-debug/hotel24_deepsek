@@ -2980,6 +2980,19 @@ Public Class Landing
     ''' </summary>
     Protected Function SocialImageUrl() As String
         Const SiteRoot As String = "https://www.hotel24.ru"
+        ' 31.12.2026: у улицы своё превью лучше городского: берём фото ближайшего
+        ' отеля, который реально стоит на этой улице (StreetMatchedHotels отсортирован
+        ' по расстоянию). Нет фото/street_id — ниже прежний путь: фото города/сайта.
+        If ResolvedStreetId > 0 AndAlso StreetMatchedHotels IsNot Nothing Then
+            For Each matchedHotel As YandexHotel In StreetMatchedHotels
+                Dim imageUrl As String = If(matchedHotel.ImageUrl, "").Trim()
+                If imageUrl.Length = 0 Then Continue For
+                If imageUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) OrElse
+                   imageUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) Then Return imageUrl
+                If imageUrl.StartsWith("//", StringComparison.Ordinal) Then Return "https:" & imageUrl
+                Return SiteRoot & If(imageUrl.StartsWith("/", StringComparison.Ordinal), "", "/") & imageUrl
+            Next
+        End If
 
         If ResolvedCityId > 0 Then
             Dim cityId As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
@@ -6891,15 +6904,13 @@ Public Class Landing
             ' её тут не спрашиваем вообще, сразу берём "рядом с" вариант (BuildPageTitleFallback
             ' уже учитывает этот флаг в своей городской ветке).
             baseTitle = BuildPageTitleFallback()
-        ElseIf ResolvedStreetId > 0 AndAlso StreetMatchedHotels.Count = 0 Then
-            ' 30.12.2026: на самой улице гостиниц нет (street_id = ResolvedStreetId не
-            ' нашёлся ни у одной) — заголовок/мета/description и h1 пишем «рядом с …»
-            ' вместо «Гостиницы на … улице» (title и description берут GetPageTitle же).
-            Dim nearTitle As String = "Гостиницы рядом с " & StreetNameForNearTitle()
-            If Not String.IsNullOrEmpty(ResolvedCityNamePred) Then
-                nearTitle &= " " & H(ResolvedCityNamePred)
+        ElseIf ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
+            ' 31.12.2026: уличный title — «Отели … — от N ₽», H1 остаётся «Гостиницы …».
+            ' Для улицы без собственных гостиниц StreetPageHeading даёт «рядом с …».
+            baseTitle = StreetPageHeading("Отели")
+            If ResolvedMinPriceFound.HasValue Then
+                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
             End If
-            baseTitle = nearTitle & AreaSuffix()
         Else
             Dim spTitle As String = HotelsDb.GetLandingPageTitle(
                 ResolvedStreetNamePred, ResolvedCityNamePred, ResolvedStreetName, ResolvedCityName, PartAreaNameForTitle())
@@ -6992,6 +7003,10 @@ Public Class Landing
             ' 31.12.2026: H1 без цены и в старой формулировке; title теперь «Отели у метро …».
             Return AppendFilterSummary("Гостиницы рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True))
         End If
+        If ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
+            ' H1 улицы — с «Гостиницы» и без цены; title теперь «Отели … — от N ₽».
+            Return AppendFilterSummary(StreetPageHeading("Гостиницы"))
+        End If
         If IsPlainCityLanding() Then
             Return AppendFilterSummary(BuildPlainCityH1Base())
         End If
@@ -7023,6 +7038,9 @@ Public Class Landing
             ' В метро-title теперь есть «— от N ₽»; для online-H1 берём чистую основу,
             ' иначе цена повторилась бы дважды.
             baseText = "Гостиницы рядом с метро " & H(MetroPageSubjectPlain()) & CityInPrepositional(True)
+        ElseIf ResolvedStreetId > 0 AndAlso Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
+            ' У street-title тоже есть цена: для online-H1 берём основу без неё.
+            baseText = StreetPageHeading("Гостиницы")
         Else
             baseText = GetPageTitle()
         End If
@@ -7228,6 +7246,11 @@ Public Class Landing
 
         If ResolvedMetroId > 0 Then
             If Not LandingYandexActive AndAlso ResolvedHotelsFoundCount > 0 Then AppendMetroFaqItems(_landingFaqItems)
+            Return _landingFaqItems
+        End If
+
+        If ResolvedStreetId > 0 Then
+            If Not LandingYandexActive AndAlso ResolvedHotelsFoundCount > 0 Then AppendStreetFaqItems(_landingFaqItems)
             Return _landingFaqItems
         End If
 
@@ -7463,6 +7486,79 @@ Public Class Landing
                 ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
         End If
     End Sub
+    ''' <summary>
+    ''' FAQ уличного лендинга — только из реальных данных текущей выборки: ближайший
+    ''' объект, минимум цены с типом/названием cheapest, хостелы по счётчику типа,
+    ''' размер подборки и средний рейтинг. Вопросы используют предложный падеж улицы
+    ''' (ResolvedStreetNamePred: «на улице Новый Арбат»), поэтому читаются без падежных
+    ''' выдумок; текст затем экранирует разметка/JSON-LD.
+    ''' </summary>
+    Private Sub AppendStreetFaqItems(ByVal items As List(Of KeyValuePair(Of String, String)))
+        Dim streetPhrase As String = If(ResolvedStreetNamePred, "").Trim()
+        If streetPhrase.Length = 0 Then Return
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+           ResolvedNearestDistanceKm.HasValue Then
+            Dim distanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(distanceText) Then
+                distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            Dim placeNoun As String = "вариант размещения"
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) AndAlso
+               (ResolvedNearestHotelType.IndexOf("отель", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+                ResolvedNearestHotelType.IndexOf("гостиниц", StringComparison.OrdinalIgnoreCase) >= 0) Then
+                placeNoun = "отель"
+            End If
+            Dim nearestAnswer As String = "Ближе всех — "
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
+                nearestAnswer &= ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
+            End If
+            nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от этой улицы по прямой, от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой " & placeNoun & " ближе всего " & streetPhrase & "?", nearestAnswer))
+        End If
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim priceAnswer As String = "Минимальная цена в подборке — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                priceAnswer &= " Самый бюджетный вариант — "
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                    priceAnswer &= ResolvedCheapestHotelType.Trim().ToLowerInvariant() & " "
+                End If
+                priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
+            End If
+            items.Add(New KeyValuePair(Of String, String)(
+                "Сколько стоит самый дешёвый вариант " & streetPhrase & "?", priceAnswer))
+        End If
+
+        Dim hostelCount As Integer = 0
+        If AvailableTypeCounts IsNot Nothing Then AvailableTypeCounts.TryGetValue("Хостел", hostelCount)
+        If hostelCount > 0 Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Есть ли хостелы " & streetPhrase & "?",
+                "Да, в подборке " & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов") & "."))
+        Else
+            items.Add(New KeyValuePair(Of String, String)(
+                "Есть ли хостелы " & streetPhrase & "?",
+                "Нет, хостелов в текущей подборке нет."))
+        End If
+
+        items.Add(New KeyValuePair(Of String, String)(
+            "Сколько вариантов размещения " & streetPhrase & "?",
+            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+
+        If ResolvedAverageRating.HasValue Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой средний рейтинг у отелей " & streetPhrase & "?",
+                "Средний рейтинг объектов подборки — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
+        End If
+    End Sub
     ''' <summary>FAQPage JSON-LD из тех же вопросов и ответов, что видит человек.</summary>
     Protected Function LandingFaqJsonLd() As String
         Dim questions As New List(Of Object)()
@@ -7492,6 +7588,7 @@ Public Class Landing
     ''' на разных страницах набор ссылок разный.
     ''' </summary>
     Protected Function NearbyCollectionsHtml() As String
+        If ResolvedStreetId > 0 Then Return StreetNearbyCollectionsHtml()
         If ResolvedMetroId > 0 Then Return MetroNearbyCollectionsHtml()
         If ResolvedScienceId > 0 Then Return ScienceNearbyCollectionsHtml()
         If _mallNearbyCollectionsHtml IsNot Nothing Then Return _mallNearbyCollectionsHtml
@@ -7529,6 +7626,90 @@ Public Class Landing
             "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
             "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
         Return _mallNearbyCollectionsHtml
+    End Function
+    Private Const NewArbatStreetId As Integer = 2059
+    Private _streetNearbyCollectionsHtml As String = Nothing
+
+    ''' <summary>
+    ''' «Популярные подборки рядом» на улично-лендинге: до 4 улиц и до 3 районов.
+    ''' Для Нового Арбата (id 2059, Москва) состав закреплён редакционно по SEO-аудиту:
+    ''' Старый Арбат (улица Арбат, 113), Большая Никитская (266), Поварская (2274),
+    ''' переулок Сивцев Вражек (2658) и районы Арбат, Хамовники, Пресненский.
+    ''' Для остальных улиц — ближайшие улицы того же города по координатам
+    ''' (GetNearbyPlaces("street"), только записи с заполненным street_pred) и три
+    ''' ближайших района (GetNearbyPlaces("area")).
+    ''' </summary>
+    Protected Function StreetNearbyCollectionsHtml() As String
+        If _streetNearbyCollectionsHtml IsNot Nothing Then Return _streetNearbyCollectionsHtml
+        _streetNearbyCollectionsHtml = ""
+        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return ""
+
+        Dim links As New List(Of String)()
+        Dim usedHrefs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim citySlug As String = HotelsFormat.UrlSlug(ResolvedCityUrl)
+        Dim cityIdText As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+        Dim isNewArbat As Boolean = (ResolvedCityId = 1 AndAlso ResolvedStreetId = NewArbatStreetId)
+
+        If isNewArbat Then
+            For Each neighbourId As Integer In New Integer() {113, 266, 2274, 2658}
+                Dim neighbour As GeoPoint = HotelsDb.GetStreetCoordinatesWithCity(neighbourId)
+                If neighbour Is Nothing OrElse neighbour.CityId <> ResolvedCityId OrElse
+                   String.IsNullOrEmpty(neighbour.StreetUrlSlug) OrElse String.IsNullOrEmpty(neighbour.StreetNamePrepositional) Then Continue For
+                Dim href As String = "/" & citySlug & "/" & cityIdText & "/street/" &
+                    HotelsFormat.UrlSlug(neighbour.StreetUrlSlug) & "/" & neighbourId.ToString(CultureInfo.InvariantCulture)
+                If Not usedHrefs.Add(href) Then Continue For
+                Dim anchor As String = "Отели " & H(neighbour.StreetNamePrepositional)
+                If neighbourId = 113 Then anchor = "Отели на Старом Арбате (улица Арбат)"
+                links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">" &
+                          anchor & "</span><span class=""nearby-city-meta"">улица</span></a>")
+            Next
+        Else
+            Dim streetsShown As Integer = 0
+            For Each candidate As HotelsDb.NearbyPlace In HotelsDb.GetNearbyPlaces("street", ResolvedLat, ResolvedLng, 1.5, 40)
+                If streetsShown >= 4 Then Exit For
+                If candidate.CityId <> ResolvedCityId OrElse candidate.PlaceId = ResolvedStreetId Then Continue For
+                Dim neighbour As GeoPoint = HotelsDb.GetStreetCoordinatesWithCity(candidate.PlaceId)
+                If neighbour Is Nothing OrElse neighbour.CityId <> ResolvedCityId OrElse
+                   String.IsNullOrEmpty(neighbour.StreetUrlSlug) OrElse String.IsNullOrEmpty(neighbour.StreetNamePrepositional) Then Continue For
+                Dim href As String = "/" & citySlug & "/" & cityIdText & "/street/" &
+                    HotelsFormat.UrlSlug(neighbour.StreetUrlSlug) & "/" & candidate.PlaceId.ToString(CultureInfo.InvariantCulture)
+                If Not usedHrefs.Add(href) Then Continue For
+                links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                          H(neighbour.StreetNamePrepositional) & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                streetsShown += 1
+            Next
+        End If
+
+        Dim areaCandidates As List(Of HotelsDb.NearbyPlace) = HotelsDb.GetNearbyPlaces("area", ResolvedLat, ResolvedLng, 15.0, 1000)
+        If isNewArbat Then
+            For Each areaId As Integer In New Integer() {3, 108, 80}
+                Dim area As HotelsDb.NearbyPlace = areaCandidates.FirstOrDefault(Function(a) a.PlaceId = areaId AndAlso a.CityId = ResolvedCityId)
+                If area Is Nothing OrElse String.IsNullOrEmpty(area.PlaceName) OrElse String.IsNullOrEmpty(area.PlaceSlug) Then Continue For
+                Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
+                    HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
+                If Not usedHrefs.Add(href) Then Continue For
+                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
+                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+            Next
+        Else
+            Dim areasShown As Integer = 0
+            For Each area As HotelsDb.NearbyPlace In areaCandidates
+                If areasShown >= 3 Then Exit For
+                If area.CityId <> ResolvedCityId OrElse String.IsNullOrEmpty(area.PlaceName) OrElse String.IsNullOrEmpty(area.PlaceSlug) Then Continue For
+                Dim href As String = "/" & citySlug & "/" & cityIdText & "/area/" &
+                    HttpUtility.UrlPathEncode(area.PlaceSlug) & "/" & area.PlaceId.ToString(CultureInfo.InvariantCulture)
+                If Not usedHrefs.Add(href) Then Continue For
+                links.Add("<a class=""nearby-city nearby-city-area"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели в районе " &
+                          H(area.PlaceName) & "</span><span class=""nearby-city-meta"">район</span></a>")
+                areasShown += 1
+            Next
+        End If
+
+        If links.Count = 0 Then Return _streetNearbyCollectionsHtml
+        _streetNearbyCollectionsHtml = "<section class=""nearby-cities nearby-collections"" aria-labelledby=""nearbyCollectionsTitle"">" &
+            "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
+            "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
+        Return _streetNearbyCollectionsHtml
     End Function
     Private _metroNearbyCollectionsHtml As String = Nothing
 
@@ -10091,6 +10272,18 @@ Public Class Landing
 
         Return H(String.Join(" ", words))
     End Function
+    ''' <summary>
+    ''' База H1/тайтла уличного лендинга без цены. Обычная улица — «Гостиницы/Отели
+    ''' {street_pred} {city}», а если на самой улице гостиниц нет — «рядом с …».
+    ''' Возвращает готовый HTML (StreetNameForNearTitle и street_pred экранируются).
+    ''' </summary>
+    Private Function StreetPageHeading(leadWord As String) As String
+        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return ""
+        If StreetMatchedHotels.Count = 0 Then
+            Return leadWord & " рядом с " & StreetNameForNearTitle() & CityInPrepositional(True)
+        End If
+        Return leadWord & " " & H(ResolvedStreetNamePred) & CityInPrepositional(True)
+    End Function
     Private Function BuildPageTitleFallback() As String
         If Not String.IsNullOrEmpty(ResolvedStreetNamePred) Then
             Dim title As String
@@ -10200,6 +10393,25 @@ Public Class Landing
                 ": фото, рейтинг и отзывы, бронирование онлайн."
         Return text
     End Function
+    ''' <summary>
+    ''' Description уличного лендинга: без «в радиусе N км» и без фразы про ИИ-чат
+    ''' (она дублировалась в og/twitter через тот же GetPageDescription). Цена — общий
+    ''' минимум текущей выборки, число вариантов — вся подборка.
+    ''' </summary>
+    Private Function BuildStreetDescription() As String
+        If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
+
+        Dim text As String = StreetPageHeading("Отели") & "."
+        If ResolvedMinPriceFound.HasValue Then
+            text &= " Минимальная цена в подборке — от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " &
+                    PriceFilterCurrencySymbol() & " за ночь."
+        End If
+        text &= " " &
+                HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
+                ": фото, рейтинг и отзывы, бронирование онлайн."
+        Return text
+    End Function
     Protected Function GetPageDescription() As String
         If IsPlainCityLanding() AndAlso
            (Not String.IsNullOrEmpty(CityPageDescription) OrElse Not String.IsNullOrEmpty(ResolvedCityName)) Then
@@ -10234,6 +10446,11 @@ Public Class Landing
         If ResolvedMetroId > 0 Then
             Dim metroDescription As String = BuildMetroDescription()
             If Not String.IsNullOrEmpty(metroDescription) Then Return metroDescription
+        End If
+
+        If ResolvedStreetId > 0 Then
+            Dim streetDescription As String = BuildStreetDescription()
+            If Not String.IsNullOrEmpty(streetDescription) Then Return streetDescription
         End If
 
         Dim facts As List(Of String) = SearchResultFacts(False)

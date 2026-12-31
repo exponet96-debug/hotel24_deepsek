@@ -7247,7 +7247,11 @@ namespace HotelsApp
             {"area", New NearbyPlaceSource With {
                 .TableName = "area", .IdColumn = "id", .NameColumn = "area",
                 .LatColumn = "lat", .LngColumn = "lng", .CityColumn = "city_id",
-                .SlugColumn = "area2"}}
+                .SlugColumn = "area2"}},
+            {"street", New NearbyPlaceSource With {
+                .TableName = "street", .IdColumn = "street_id", .NameColumn = "street",
+                .LatColumn = "lat", .LngColumn = "lng", .CityColumn = "city_id",
+                .SlugColumn = "street_url"}}
         }
 
         ''' <summary>Описание справочника или Nothing, если такого в белом списке нет.</summary>

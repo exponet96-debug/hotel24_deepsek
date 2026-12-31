@@ -435,7 +435,7 @@
 
                 <% If StreetMatchedHotels.Count > 0 AndAlso Not LandingLiveDeferred Then %>
                 <section class="street-matched" aria-labelledby="streetMatchedTitle">
-                    <h2 class="street-matched-title" id="streetMatchedTitle">Гостиницы на этой улице</h2>
+                    <h2 class="street-matched-title" id="streetMatchedTitle">Размещение на этой улице</h2>
 <asp:repeater id="rptStreetMatched" runat="server">
                         <headertemplate>
                             <div class="hotel-list street-matched-list<%= If(IsListCardView, " view-list", "") %><%= If(UseVerticalMobileCards, " mobile-gallery", "") %>" data-source="street-matched"
