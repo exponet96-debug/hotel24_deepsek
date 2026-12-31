@@ -89,6 +89,10 @@ Public Class Landing
     ' BuildVokSnippetLine по единому шаблону, чтобы она была одинаковой у всех вокзалов и
     ' аэропортов. Поле оставлено — значение из БД под рукой, если текст решат вернуть.
     Protected VokSnipetLine As String = ""
+    Protected ResolvedVokMetroNearJson As String = ""
+    Protected ResolvedVokStreetNearJson As String = ""
+    Protected ResolvedVokMallsNearJson As String = ""
+    Protected ResolvedVokVokNearJson As String = ""
     ' Лендинг по конкретной станции метро (таблица metro, см.
     ' HotelsDb.GetMetroStationCoordinatesWithCity) — тот же приём, что у ResolvedStreetId/
     ' ResolvedVokId, URL /{city2}/{city_id}/metro/{slug}/{metro_id}. В отличие от street/vok у
@@ -1080,6 +1084,10 @@ Public Class Landing
             VokPageTitle = coords.VokTitle
             VokPageH1 = coords.VokH1
             VokSnipetLine = coords.VokSnipet
+            ResolvedVokMetroNearJson = coords.VokMetroNearJson
+            ResolvedVokStreetNearJson = coords.VokStreetNearJson
+            ResolvedVokMallsNearJson = coords.VokMallsNearJson
+            ResolvedVokVokNearJson = coords.VokVokNearJson
         ElseIf hasStreetId Then
             ' Один запрос (с JOIN на city) и с кэшем вместо двух отдельных round-trip'ов
             ' (GetStreetCoordinates + GetCityNameByStreetId) на каждый заход на лендинг.
@@ -1925,7 +1933,7 @@ Public Class Landing
         ' иначе на /moskva/1/metro/beskudnikovo/986 в выдаче были отели за 13–50 км.
         ' 31.12.2026: для метро и ТЦ базовый максимум — 3 км, а если там меньше 15
         ' объектов — 5 км (см. повторный BindResults ниже). Остальные точки — 10 км.
-        Dim usesSmallBaseRadius As Boolean = hasMetroId OrElse hasMallId OrElse hasScienceId
+        Dim usesSmallBaseRadius As Boolean = hasMetroId OrElse hasMallId OrElse hasScienceId OrElse (hasVokId AndAlso ResolvedVokType = 1)
         Dim defaultRadius As Double = If(usesSmallBaseRadius, 3, If(isSpecificPoint, 10, 50))
         ' Для формы поиска выбранное метро/район/пляж — такая же конкретная точка, как улица
         ' или вокзал: городской радиус вокруг станции метро увёл бы выдачу /online в соседние
@@ -6685,6 +6693,13 @@ Public Class Landing
             ' AppendFilterSummary ниже — выходит "Гостиницы в Москве: у метро Алексеевская"
             ' вместо "Гостиницы в Сетуньском первом проезде в Москве: у метро Алексеевская".
             baseTitle = BuildCityTitleBase()
+        ElseIf ResolvedVokId > 0 AndAlso ResolvedVokType = 1 AndAlso Not String.IsNullOrEmpty(ResolvedVokNamePred) Then
+            ' 31.12.2026: железнодорожный title — «Отели рядом с … — от N ₽» по всей
+            ' текущей выборке; H1 остаётся «Гостиницы рядом с …». Аэропорты не затронуты.
+            baseTitle = VokzalPageHeading("Отели")
+            If ResolvedMinPriceFound.HasValue Then
+                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
+            End If
         ElseIf ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageTitle) Then
             ' Готовый SEO-заголовок из таблицы vok (vok.title) — не пересчитываем через
             ' usp_GetLandingPageTitle/BuildPageTitleFallback, они рассчитаны на street/city.
@@ -6983,6 +6998,15 @@ Public Class Landing
         Return text.Trim()
     End Function
 
+    ''' <summary>
+    ''' База H1/тайтла железнодорожного вокзала: «Гостиницы/Отели рядом с {твор.}
+    ''' {город}». Используется только vok_type=1 (/vokzal/); аэропорты остаются на
+    ''' своих готовых title/h1 из vok.
+    ''' </summary>
+    Private Function VokzalPageHeading(leadWord As String) As String
+        If ResolvedVokId <= 0 OrElse ResolvedVokType <> 1 OrElse String.IsNullOrEmpty(ResolvedVokNamePred) Then Return ""
+        Return leadWord & " рядом с " & H(ResolvedVokNamePred) & CityInPrepositional(True)
+    End Function
     Protected Function GetPageH1() As String
         ' ?action=online — свой h1: «Гостиницы в Сочи сегодня 29 декабря — найдены
         ' варианты цены от 665 ₽» (решение владельца 29.12.2026). Остальные лендинги —
@@ -6991,6 +7015,10 @@ Public Class Landing
             Return BuildOnlineActionH1()
         End If
 
+        If ResolvedVokId > 0 AndAlso ResolvedVokType = 1 AndAlso Not String.IsNullOrEmpty(ResolvedVokNamePred) Then
+            ' 31.12.2026: железнодорожный H1 — единая формулировка с ценой только в title.
+            Return AppendFilterSummary(VokzalPageHeading("Гостиницы"))
+        End If
         If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
             Return AppendFilterSummary(H(GetVokH1Text()))
         End If
@@ -7026,7 +7054,10 @@ Public Class Landing
     Private Function BuildOnlineActionH1() As String
         Dim baseText As String
 
-        If ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
+        If ResolvedVokId > 0 AndAlso ResolvedVokType = 1 AndAlso Not String.IsNullOrEmpty(ResolvedVokNamePred) Then
+            ' В railway title теперь есть цена — для online-H1 берём основу без неё.
+            baseText = VokzalPageHeading("Гостиницы")
+        ElseIf ResolvedVokId > 0 AndAlso Not String.IsNullOrEmpty(VokPageH1) Then
             baseText = H(GetVokH1Text())
         ElseIf IsPlainCityLanding() Then
             baseText = BuildPlainCityH1Base()
@@ -7251,6 +7282,11 @@ Public Class Landing
 
         If ResolvedStreetId > 0 Then
             If Not LandingYandexActive AndAlso ResolvedHotelsFoundCount > 0 Then AppendStreetFaqItems(_landingFaqItems)
+            Return _landingFaqItems
+        End If
+
+        If ResolvedVokId > 0 AndAlso ResolvedVokType = 1 Then
+            If Not LandingYandexActive AndAlso ResolvedHotelsFoundCount > 0 Then AppendVokzalFaqItems(_landingFaqItems)
             Return _landingFaqItems
         End If
 
@@ -7559,6 +7595,78 @@ Public Class Landing
                 ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
         End If
     End Sub
+    ''' <summary>
+    ''' FAQ железнодорожного вокзала из реальных данных выборки: ближайший объект,
+    ''' минимальная цена с cheapest, хостелы по счётчику, число вариантов, средний
+    ''' рейтинг. Творительный падеж вокзала из БД («Рижским вокзалом») используем после
+    ''' «рядом с», чтобы вопрос звучал без выдуманных окончаний.
+    ''' </summary>
+    Private Sub AppendVokzalFaqItems(ByVal items As List(Of KeyValuePair(Of String, String)))
+        Dim vokPhrase As String = If(ResolvedVokNamePred, "").Trim()
+        If vokPhrase.Length = 0 Then Return
+
+        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
+           ResolvedNearestDistanceKm.HasValue Then
+            Dim distanceText As String = ""
+            If ResolvedNearestLatitude.HasValue AndAlso ResolvedNearestLongitude.HasValue Then
+                distanceText = FormatCenterDistance(ResolvedNearestLatitude.Value, ResolvedNearestLongitude.Value)
+            End If
+            If String.IsNullOrEmpty(distanceText) Then
+                distanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
+            End If
+            Dim placeNoun As String = "вариант размещения"
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) AndAlso
+               (ResolvedNearestHotelType.IndexOf("отель", StringComparison.OrdinalIgnoreCase) >= 0 OrElse
+                ResolvedNearestHotelType.IndexOf("гостиниц", StringComparison.OrdinalIgnoreCase) >= 0) Then
+                placeNoun = "отель"
+            End If
+            Dim nearestAnswer As String = "Ближе всех — "
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
+                nearestAnswer &= ResolvedNearestHotelType.Trim().ToLowerInvariant() & " "
+            End If
+            nearestAnswer &= ResolvedNearestHotelName & ": " & distanceText & " от вокзала по прямой, от " &
+                FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой " & placeNoun & " расположен ближе всего рядом с " & vokPhrase & "?", nearestAnswer))
+        End If
+
+        If ResolvedMinPriceFound.HasValue Then
+            Dim priceAnswer As String = "Минимальная цена в подборке — от " &
+                FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь."
+            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
+                priceAnswer &= " Самый бюджетный вариант — "
+                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
+                    priceAnswer &= ResolvedCheapestHotelType.Trim().ToLowerInvariant() & " "
+                End If
+                priceAnswer &= "«" & ResolvedCheapestHotelName & "»."
+            End If
+            items.Add(New KeyValuePair(Of String, String)(
+                "Сколько стоит ночь рядом с " & vokPhrase & "?", priceAnswer))
+        End If
+
+        Dim hostelCount As Integer = 0
+        If AvailableTypeCounts IsNot Nothing Then AvailableTypeCounts.TryGetValue("Хостел", hostelCount)
+        If hostelCount > 0 Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Есть ли хостелы рядом с " & vokPhrase & "?",
+                "Да, в подборке " & HotelsFormat.PluralCount(hostelCount, "хостел", "хостела", "хостелов") & "."))
+        Else
+            items.Add(New KeyValuePair(Of String, String)(
+                "Есть ли хостелы рядом с " & vokPhrase & "?",
+                "Нет, хостелов в текущей подборке нет."))
+        End If
+
+        items.Add(New KeyValuePair(Of String, String)(
+            "Сколько вариантов размещения рядом с " & vokPhrase & "?",
+            "Сейчас в подборке " & HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") & "."))
+
+        If ResolvedAverageRating.HasValue Then
+            items.Add(New KeyValuePair(Of String, String)(
+                "Какой средний рейтинг у отелей рядом с " & vokPhrase & "?",
+                "Средний рейтинг объектов подборки — " &
+                ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."))
+        End If
+    End Sub
     ''' <summary>FAQPage JSON-LD из тех же вопросов и ответов, что видит человек.</summary>
     Protected Function LandingFaqJsonLd() As String
         Dim questions As New List(Of Object)()
@@ -7588,6 +7696,7 @@ Public Class Landing
     ''' на разных страницах набор ссылок разный.
     ''' </summary>
     Protected Function NearbyCollectionsHtml() As String
+        If ResolvedVokId > 0 AndAlso ResolvedVokType = 1 Then Return VokzalNearbyCollectionsHtml()
         If ResolvedStreetId > 0 Then Return StreetNearbyCollectionsHtml()
         If ResolvedMetroId > 0 Then Return MetroNearbyCollectionsHtml()
         If ResolvedScienceId > 0 Then Return ScienceNearbyCollectionsHtml()
@@ -7626,6 +7735,70 @@ Public Class Landing
             "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
             "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
         Return _mallNearbyCollectionsHtml
+    End Function
+    Private _vokzalNearbyCollectionsHtml As String = Nothing
+
+    ''' <summary>
+    ''' «Популярные подборки рядом» на лендинге железнодорожного вокзала.
+    ''' Источник — готовые массивы строки vok: metro_near_json (2 действующие станции
+    ''' метро, без МЦК/МЦД/монорельса), street_near_json (2 улицы) и malls_near_json
+    ''' (2 торговых центра). Записи другого города и несуществующие id пропускаем.
+    ''' Каждая ссылка — на реальную карточку с ключевым анкором; всего до 6 ссылок.
+    ''' </summary>
+    Protected Function VokzalNearbyCollectionsHtml() As String
+        If _vokzalNearbyCollectionsHtml IsNot Nothing Then Return _vokzalNearbyCollectionsHtml
+        _vokzalNearbyCollectionsHtml = ""
+        If ResolvedVokId <= 0 OrElse ResolvedVokType <> 1 Then Return ""
+
+        Dim links As New List(Of String)()
+        Dim usedHrefs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        Dim citySlug As String = HotelsFormat.UrlSlug(ResolvedCityUrl)
+        Dim cityIdText As String = ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+
+        Dim metroShown As Integer = 0
+        For Each metroId As Integer In ScienceNearIds(ResolvedVokMetroNearJson, "metro_id")
+            If metroShown >= 2 Then Exit For
+            If AvailableMetroStations Is Nothing Then Exit For
+            Dim station As HotelsDb.MetroStation = AvailableMetroStations.FirstOrDefault(Function(s) s.StationId = metroId)
+            If station Is Nothing OrElse String.IsNullOrEmpty(station.StationName) OrElse Not IsMetroInterchangeLine(station) Then Continue For
+            Dim href As String = MetroStationHref(station)
+            If Not usedHrefs.Add(href) Then Continue For
+            links.Add("<a class=""nearby-city nearby-city-metro"" href=""" & href & """><span class=""nearby-city-name"">Отели у метро " &
+                      H(station.StationName) & "</span><span class=""nearby-city-meta"">метро</span></a>")
+            metroShown += 1
+        Next
+
+        Dim streetShown As Integer = 0
+        For Each streetId As Integer In ScienceNearIds(ResolvedVokStreetNearJson, "street_id")
+            If streetShown >= 2 Then Exit For
+            Dim street As GeoPoint = HotelsDb.GetStreetCoordinatesWithCity(streetId)
+            If street Is Nothing OrElse street.CityId <> ResolvedCityId OrElse String.IsNullOrEmpty(street.StreetUrlSlug) OrElse
+               String.IsNullOrEmpty(street.StreetNamePrepositional) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & cityIdText & "/street/" &
+                HotelsFormat.UrlSlug(street.StreetUrlSlug) & "/" & streetId.ToString(CultureInfo.InvariantCulture)
+            If Not usedHrefs.Add(href) Then Continue For
+            links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
+                      H(street.StreetNamePrepositional) & "</span><span class=""nearby-city-meta"">улица</span></a>")
+            streetShown += 1
+        Next
+
+        Dim mallShown As Integer = 0
+        For Each mallId As Integer In ScienceNearIds(ResolvedVokMallsNearJson, "id")
+            If mallShown >= 2 Then Exit For
+            Dim mall As GeoPoint = HotelsDb.GetMallCoordinatesWithCity(mallId)
+            If mall Is Nothing OrElse mall.CityId <> ResolvedCityId OrElse String.IsNullOrEmpty(mall.MallName) Then Continue For
+            Dim href As String = "/" & citySlug & "/" & cityIdText & "/malls/hotels-near-mall/" & mallId.ToString(CultureInfo.InvariantCulture)
+            If Not usedHrefs.Add(href) Then Continue For
+            links.Add("<a class=""nearby-city nearby-city-mall"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели рядом с ТЦ «" &
+                      H(mall.MallName) & "»</span><span class=""nearby-city-meta"">торговый центр</span></a>")
+            mallShown += 1
+        Next
+
+        If links.Count = 0 Then Return _vokzalNearbyCollectionsHtml
+        _vokzalNearbyCollectionsHtml = "<section class=""nearby-cities nearby-collections"" aria-labelledby=""nearbyCollectionsTitle"">" &
+            "<h2 class=""nearby-cities-title"" id=""nearbyCollectionsTitle"">Популярные подборки рядом</h2>" &
+            "<div class=""nearby-cities-list"">" & String.Join("", links) & "</div></section>"
+        Return _vokzalNearbyCollectionsHtml
     End Function
     Private Const NewArbatStreetId As Integer = 2059
     Private _streetNearbyCollectionsHtml As String = Nothing
@@ -10340,6 +10513,24 @@ Public Class Landing
     ''' после двоеточия (там уже есть «фото и цены»), а из фактов — счётчик отелей. Иначе
     ''' получается «…: фото и цены: цены от …». Для радиуса уточняем ориентир.
     ''' </summary>
+    ''' <summary>
+    ''' Description железнодорожного вокзала: без «в радиусе N км» и без ИИ-чата.
+    ''' Цена — общий минимум текущей выборки, число вариантов — вся подборка.
+    ''' Аэропорты остаются на прежнем BuildVokDescription.
+    ''' </summary>
+    Private Function BuildVokzalDescription() As String
+        If ResolvedVokId <= 0 OrElse ResolvedVokType <> 1 OrElse String.IsNullOrEmpty(ResolvedVokNamePred) OrElse ResolvedHotelsFoundCount <= 0 Then Return ""
+        Dim text As String = VokzalPageHeading("Отели") & "."
+        If ResolvedMinPriceFound.HasValue Then
+            text &= " Минимальная цена в подборке — от " &
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " &
+                    PriceFilterCurrencySymbol() & " за ночь."
+        End If
+        text &= " " &
+                HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
+                ": фото, рейтинг и отзывы, бронирование онлайн."
+        Return text
+    End Function
     Private Function BuildVokDescription() As String
         If ResolvedVokId <= 0 Then Return ""
 
@@ -10433,6 +10624,11 @@ Public Class Landing
         ' любой страницы сайта), а в выдаче видно примерно 160 знаков описания — после
         ' заголовка с адресом и цифрами выдачи на предложение про чат (WithChatSentence)
         ' места уже не оставалось, и оно уходило за обрез.
+        If ResolvedVokId > 0 AndAlso ResolvedVokType = 1 Then
+            Dim railwayDescription As String = BuildVokzalDescription()
+            If Not String.IsNullOrEmpty(railwayDescription) Then Return railwayDescription
+        End If
+
         If ResolvedVokId > 0 Then
             Dim vokDescription As String = BuildVokDescription()
             If Not String.IsNullOrEmpty(vokDescription) Then Return vokDescription

@@ -359,6 +359,12 @@ namespace HotelsApp
         ' сайте). Определяет URL-сегмент (/vokzal/ или /aeroport/) и подпись хлебной крошки
         ' на Landing.aspx (см. ResolvedVokType).
         Public Property VokType As Integer = 0
+        ' JSON-массивы ближайших мест (id + dist) из строки vok — для блока соседних
+        ' подборок на вокзальном лендинге. Это готовые соседи из БД, не пересчёт.
+        Public Property VokMetroNearJson As String = ""
+        Public Property VokStreetNearJson As String = ""
+        Public Property VokMallsNearJson As String = ""
+        Public Property VokVokNearJson As String = ""
         ' Заполняется только у результата GetMetroStationCoordinatesWithCity — "" у остальных
         ' функций.
         Public Property MetroName As String = ""
@@ -5514,7 +5520,8 @@ namespace HotelsApp
             dim sql as string =
                 "IF OBJECT_ID(N'[" & StreetDatabaseName & "].[dbo].[" & VokTableName & "]', N'U') IS NOT NULL " &
                 "SELECT [v].[lat], [v].[lng], [v].[vok_back], [v].[vok_pred_back], [v].[vok2], " &
-                "[v].[title], [v].[h1], [v].[snipet], [v].[city_id], [v].[vok_type], " &
+                "[v].[title], [v].[h1], [v].[snipet], [v].[city_id], [v].[vok_type], " & _
+                "[v].[metro_near_json], [v].[street_near_json], [v].[malls_near_json], [v].[vok_near_json], " &
                 "[city].[city] AS city_name, [city].[city_pred], [city].[city2], " &
                 "[city].[part] AS part_id, [pt].[part] AS part_name, " &
                 "[pt].[country] AS country_id, [co].[country] AS country_name, [co].[country2] AS country_url " &
@@ -5544,6 +5551,10 @@ namespace HotelsApp
                                 .VokH1 = ReadString(reader, "h1"),
                                 .VokSnipet = ReadString(reader, "snipet"),
                                 .VokType = ReadInt(reader, "vok_type"),
+                                .VokMetroNearJson = ReadString(reader, "metro_near_json"),
+                                .VokStreetNearJson = ReadString(reader, "street_near_json"),
+                                .VokMallsNearJson = ReadString(reader, "malls_near_json"),
+                                .VokVokNearJson = ReadString(reader, "vok_near_json"),
                                 .CityName = ReadString(reader, "city_name"),
                                 .CityNamePrepositional = ReadString(reader, "city_pred"),
                                 .CityUrlSlug = ReadString(reader, "city2"),
