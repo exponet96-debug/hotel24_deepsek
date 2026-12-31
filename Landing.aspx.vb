@@ -8484,7 +8484,7 @@ Public Class Landing
                                      HttpUtility.UrlPathEncode(street.PlaceSlug) & "/" & street.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If links.Any(Function(x) x.Contains(href)) Then Continue For
                 links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели рядом: " &
-                          H(street.PlaceName) & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                          H(street.PlaceName) & "</span></a>")
             Next
         End If
 
@@ -8684,7 +8684,7 @@ Public Class Landing
                 HotelsFormat.UrlSlug(street.StreetUrlSlug) & "/" & streetId.ToString(CultureInfo.InvariantCulture)
             If Not usedHrefs.Add(href) Then Continue For
             links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                      H(street.StreetNamePrepositional) & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                      H(street.StreetNamePrepositional) & "</span></a>")
             streetShown += 1
         Next
 
@@ -8740,7 +8740,7 @@ Public Class Landing
                 Dim anchor As String = "Отели " & H(neighbour.StreetNamePrepositional)
                 If neighbourId = 113 Then anchor = "Отели на Старом Арбате (улица Арбат)"
                 links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">" &
-                          anchor & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                          anchor & "</span></a>")
             Next
         Else
             Dim streetsShown As Integer = 0
@@ -8754,7 +8754,7 @@ Public Class Landing
                     HotelsFormat.UrlSlug(neighbour.StreetUrlSlug) & "/" & candidate.PlaceId.ToString(CultureInfo.InvariantCulture)
                 If Not usedHrefs.Add(href) Then Continue For
                 links.Add("<a class=""nearby-city nearby-city-street"" href=""" & H(href) & """><span class=""nearby-city-name"">Отели " &
-                          H(neighbour.StreetNamePrepositional) & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                          H(neighbour.StreetNamePrepositional) & "</span></a>")
                 streetsShown += 1
             Next
         End If
@@ -9003,7 +9003,7 @@ Public Class Landing
                 Continue For
             End If
             links.Add("<a class=""nearby-city"" href=""" & H(href) & """><span class=""nearby-city-name"">" &
-                      streetAnchor & "</span><span class=""nearby-city-meta"">улица</span></a>")
+                      streetAnchor & "</span></a>")
             streetShown += 1
         Next
 
