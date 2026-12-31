@@ -6843,7 +6843,6 @@ Public Class Landing
         Public Property NearestMinutes As Integer
         Public Property UpperMinutes As Integer
         Public Property ZoneHotelCount As Integer
-        Public Property ZoneMinPrice As Decimal?
         Public Property FreeParkingCount As Integer
         Public Property ParkingCount As Integer
         Public Property NearestDistanceKm As Double
@@ -6906,18 +6905,12 @@ Public Class Landing
             Dim estimate As DriveRouteEstimate = estimates(i)
             If estimate Is Nothing OrElse estimate.Minutes < minMinutes OrElse estimate.Minutes > upperMinutes Then Continue For
             info.ZoneHotelCount += 1
-            Dim hotel As BigDataHotel = MailPageItems(i)
-            If hotel Is Nothing Then Continue For
-            If hotel.Price.HasValue AndAlso
-                (Not info.ZoneMinPrice.HasValue OrElse hotel.Price.Value < info.ZoneMinPrice.Value) Then
-                info.ZoneMinPrice = hotel.Price.Value
-            End If
         Next
         If info.ZoneHotelCount = 0 Then Return
 
         ' «Бесплатная парковка у большинства» в description относится ко всей
-        ' выборке (13 вариантов), а не к узкой маршрутной зоне для цены title.
-        ' Иначе счётчик парковки расходится с числом вариантов на странице.
+        ' выборке (13 вариантов), а не к узкой маршрутной зоне. Иначе счётчик
+        ' парковки расходится с числом вариантов на странице.
         Dim allIds As New List(Of String)()
         For Each hotel As BigDataHotel In MailPageItems
             If hotel Is Nothing Then Continue For
@@ -7139,8 +7132,11 @@ Public Class Landing
         If subjectHtml.Length = 0 Then Return ""
         Dim text As String = "Отели в " & DriveTimeMinutePhrase(_driveTimeInfo.NearestMinutes) &
                              " езды от " & subjectHtml
-        If _driveTimeInfo.ZoneMinPrice.HasValue Then
-            text &= " — от " & FormatPriceWhole(CDbl(_driveTimeInfo.ZoneMinPrice.Value)) & " " & PriceFilterCurrencySymbol()
+        ' Минимальная цена — по всей текущей выборке, та же, что в description,
+        ' лиде и на карточках. Раньше здесь стоял минимум узкой маршрутной зоны,
+        ' и на окраинных улицах title показывал 5 155 ₽ при реальных 1 968 ₽.
+        If ResolvedMinPriceFound.HasValue Then
+            text &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
         End If
         Return text
     End Function
@@ -9021,10 +9017,21 @@ Public Class Landing
     Private Function BuildNoStreetHotelsIntroHtml() As String
         If ResolvedStreetId <= 0 OrElse String.IsNullOrEmpty(ResolvedStreetNamePred) Then Return ""
         If StreetMatchedHotels Is Nothing OrElse StreetMatchedHotels.Count > 0 Then Return ""
+        EnsureDriveTimeInfo()
 
         Dim atPlace As String = ResolvedStreetNamePred.Trim()
         If atPlace.Length > 0 Then atPlace = Char.ToUpperInvariant(atPlace(0)) & atPlace.Substring(1)
-        Dim text As String = H(atPlace) & " отелей нет — поэтому показаны варианты в соседних кварталах"
+        ' Для окраинных улиц (Ново-Ковалёво и подобные) «соседние кварталы» обманчивы:
+        ' до ближайшего отеля может быть больше 5 км. Тогда говорим фактический радиус
+        ' выдачи. Порог в 3 км по прямой плюс активная ветка минут на авто покрывают
+        ' и далёкие промзоны, и случаи, где короткая прямая обманчива из-за объезда.
+        Dim isFar As Boolean = (ResolvedNearestDistanceKm.HasValue AndAlso ResolvedNearestDistanceKm.Value >= 3.0) OrElse
+                               _driveTimeInfo IsNot Nothing
+        Dim areaPhrase As String = "в соседних кварталах"
+        If isFar AndAlso ResolvedEffectiveRadiusKm > 0 Then
+            areaPhrase = "в радиусе " & GeoRadiusText() & " км"
+        End If
+        Dim text As String = H(atPlace) & " отелей нет — поэтому показаны варианты " & areaPhrase
 
         If ResolvedLat <> 0 OrElse ResolvedLng <> 0 Then
             Dim stations As List(Of HotelsDb.NearbyPlace) = HotelsDb.GetNearbyPlaces("metro", ResolvedLat, ResolvedLng, 5.0, 20).
