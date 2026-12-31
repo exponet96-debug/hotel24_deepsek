@@ -8623,12 +8623,15 @@ Public Class Landing
                 cheapest = "«" & H(ResolvedCheapestHotelName) & "»"
             End If
 
+            Dim cheapestOutsideCentre As Boolean = ResolvedMinPrice3KmFound.HasValue AndAlso
+                ResolvedMinPriceFound.Value < ResolvedMinPrice3KmFound.Value
+            Dim outsideNote As String = If(cheapestOutsideCentre, " Вариант дешевле, чем в центральной зоне (дальше 3 км от центра).", "")
             If cheapest.Length > 0 Then
                 parts.Add("Самый бюджетный вариант в подборке — " & cheapest & " от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ".")
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote)
             Else
                 parts.Add("Самый бюджетный вариант в подборке — от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ".")
+                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & "." & outsideNote)
             End If
         End If
 
@@ -11222,7 +11225,7 @@ Public Class Landing
     ''' пока помещается целиком: обрезать описание на полуслове нельзя — в выдаче это
     ''' выглядит как брак, а поисковик всё равно покажет свою усечённую версию.
     ''' </summary>
-    Private Const PlainCityDescriptionMaxLength As Integer = 300
+    Private Const PlainCityDescriptionMaxLength As Integer = 160
 
     ''' <summary>
     ''' Description городской посадочной — из данных общегородской выборки, без
@@ -11232,44 +11235,92 @@ Public Class Landing
     ''' Общая min-цена выборки (именно её видят title/H1) и min_price_3km для
     ''' FAQ «дешевле в центре» — разные поля и здесь не смешиваются.
     ''' </summary>
+    ''' <summary>Родительный падеж типа размещения для фразы «от хостела за 332 ₽».</summary>
+    Private Function AccommodationTypeGenitiveLower(typeName As String) As String
+        Dim key As String = If(typeName, "").Trim().ToLowerInvariant()
+        Select Case key
+            Case "отель" : Return "отеля"
+            Case "хостел" : Return "хостела"
+            Case "гостевой дом" : Return "гостевого дома"
+            Case "гостиница" : Return "гостиницы"
+            Case "дом отдыха" : Return "дома отдыха"
+            Case "другое размещение" : Return "другого размещения"
+            Case "коттеджи и дома" : Return "коттеджей и домов"
+            Case "глэмпинг" : Return "глэмпинга"
+            Case "кемпинг" : Return "кемпинга"
+            Case "санаторий" : Return "санатория"
+            Case "апартаменты" : Return "апартаментов"
+            Case "апарт-отель" : Return "апарт-отеля"
+            Case "мини-отель" : Return "мини-отеля"
+            Case "мотель" : Return "мотеля"
+            Case "замок" : Return "замка"
+            Case "ферма" : Return "фермы"
+            Case "курорт" : Return "курорта"
+            Case "виллы и бунгало" : Return "вилл и бунгало"
+            Case Else : Return ""
+        End Select
+    End Function
+
+    ''' <summary>
+    ''' Короткое имя отеля для description: если в названии есть отдельное слово
+    ''' Hotel (Four Seasons Hotel Moscow), оставляем часть до него. Остальные имена
+    ''' не обрезаем посередине — «Тепло Северной Столицы» не должно стать «Тепло Северной».
+    ''' </summary>
+    Private Function ShortHotelNameForDescription(name As String) As String
+        Dim text As String = If(name, "").Trim()
+        If text.Length = 0 Then Return ""
+        Dim words As String() = text.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+        For i As Integer = 2 To words.Length - 1
+            Dim token As String = words(i).Trim(""""c, "«"c, "»"c, "."c, ","c)
+            If String.Equals(token, "Hotel", StringComparison.OrdinalIgnoreCase) OrElse
+               String.Equals(token, "Отель", StringComparison.OrdinalIgnoreCase) Then
+                Return String.Join(" ", words.Take(i))
+            End If
+        Next
+        Return text
+    End Function
+
     Private Function BuildPlainCityDescription() As String
-        ' 31.12.2026: городская страница теперь общегородская — описание из живых
-        ' данных, без редакторского шаблона с эмодзи, без радиуса, каталогов и чата.
-        ' Первая строка — диапазон «от дешёвого варианта до ближайшего к центру
-        ' премиального», затем средний рейтинг и обычный CTA.
+        ' 31.12.2026: городская страница общегородская — description из живых данных.
+        ' 31.12.2026 (доводка): строка должна целиком влезать в сниппет (~160 знаков):
+        ' «N вариантов размещения в Москве и окрестностях: от хостела «…» за 332 ₽
+        ' до Four Seasons. Средний рейтинг — 4,6. Бронирование онлайн.»
+        ' Без эмодзи, радиуса, каталогов и ИИ-чата.
         If ResolvedHotelsFoundCount <= 0 Then Return HotelsFormat.PageDescription(GetPageTitle())
 
-        Dim text As String = HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
+        Dim lead As String = HotelsFormat.PluralCount(ResolvedHotelsFoundCount, "вариант размещения", "варианта размещения", "вариантов размещения") &
                              CityInPrepositional(True) & " и окрестностях"
+        Dim priceRange As String = ""
+        Dim topHotel As String = ""
         If ResolvedMinPriceFound.HasValue Then
-            text &= ": минимальная цена — от " &
-                    FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & " за ночь"
-            If Not String.IsNullOrEmpty(ResolvedCheapestHotelName) Then
-                text &= " ("
-                If Not String.IsNullOrEmpty(ResolvedCheapestHotelType) Then
-                    text &= H(ResolvedCheapestHotelType.Trim().ToLowerInvariant()) & " "
-                End If
-                text &= "«" & H(ResolvedCheapestHotelName) & "»)"
+            priceRange = ": от "
+            Dim typeGenitive As String = AccommodationTypeGenitiveLower(ResolvedCheapestHotelType)
+            If typeGenitive.Length > 0 Then priceRange &= H(typeGenitive) & " "
+            Dim cheapName As String = If(ResolvedCheapestHotelName, "").Trim()
+            If cheapName.Length > 0 Then priceRange &= "«" & H(cheapName) & "» "
+            priceRange &= "за " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
+            Dim nearName As String = ShortHotelNameForDescription(ResolvedNearestHotelName)
+            If nearName.Length > 0 AndAlso Not String.Equals(ResolvedNearestHotelName, ResolvedCheapestHotelName, StringComparison.OrdinalIgnoreCase) Then
+                topHotel = " до " & H(nearName)
             End If
         End If
 
-        If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso ResolvedNearestPriceFound.HasValue AndAlso
-           Not String.Equals(ResolvedNearestHotelName, ResolvedCheapestHotelName, StringComparison.OrdinalIgnoreCase) Then
-            text &= ", включая "
-            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
-                text &= H(ResolvedNearestHotelType.Trim().ToLowerInvariant()) & " "
-            End If
-            text &= H(ResolvedNearestHotelName) & " от " &
-                    FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
-        End If
-        text &= "."
-
+        Dim ratingText As String = ""
         If ResolvedAverageRating.HasValue Then
-            text &= " Средний рейтинг — " &
-                    ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " из 5."
+            ratingText = " Средний рейтинг — " &
+                         ResolvedAverageRating.Value.ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & "."
         End If
-        text &= " Фото, рейтинг, ближайшее метро и бронирование онлайн."
-        Return text
+
+        Dim text As String = lead & priceRange & topHotel & "." & ratingText & " Бронирование онлайн."
+        If text.Length <= PlainCityDescriptionMaxLength Then Return text
+
+        ' Не влезло из-за длинных имён — оставляем тот же смысл без имён.
+        Dim shortText As String = lead
+        If ResolvedMinPriceFound.HasValue Then
+            shortText &= ": от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) & " " & PriceFilterCurrencySymbol()
+        End If
+        shortText &= "." & ratingText & " Бронирование онлайн."
+        Return shortText
     End Function
 
     ''' <summary>
