@@ -378,7 +378,6 @@
                 </div>
 
                 <% If Not IsEmptyUnfilteredResult() Then %>
-                <p class="partner-ad-disclosure"><span class="partner-ad-mark">Реклама</span> Цены и наличие мест — от партнёра «Яндекс Путешествия».</p>
                 <div class="hotel-list-header">
                     <div class="sort-dropdown" id="landingSortDropdown">
                         <button type="button" class="sort-dropdown-btn" onclick="toggleSortDropdown(event, 'landingSortDropdown')">
