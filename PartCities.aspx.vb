@@ -23,15 +23,10 @@ Public Class PartCitiesCatalog
     ' разметка не затронуты.
     Private Const PageSize As Integer = 10
 
-    ' Размер "страницы", которым забираем из БД сразу все города региона (пагинация нужна
-    ' после отсева городов без гостиниц, см. Page_Load). Самый большой регион здесь — сотни
-    ' городов, предел взят с запасом.
+    ' Размер "страницы", которым забираем из БД сразу все города региона, прошедшие
+    ' фильтр city.count_hotels > 5. Пагинация — уже в памяти (см. Page_Load).
+    ' Самый большой регион здесь — больше тысячи городов, предел взят с запасом.
     Private Const AllCitiesPageSize As Integer = 100000
-
-    ' Сколько городов region-а можно перепроверить по координатам (см. Page_Load). Запрос
-    ' перебирает гостиницы страны вокруг каждой точки, поэтому на регион с сотнями городов
-    ' его не пускаем: там это российские области, где счёт по названию и так работает.
-    Private Const MaxCitiesForRadiusCount As Integer = 100
 
     ' Русский алфавит (Ё вместе с Е, как принято в алфавитных указателях) — тот же список,
     ' что и на Streets.aspx.
@@ -136,85 +131,29 @@ Public Class PartCitiesCatalog
             pageNumber = 1
         End If
 
-        ' Города региона берём все сразу, а страницу нарезаем уже здесь, а не в SQL. Причина:
-        ' города без гостиниц не показываются, а число гостиниц считается не запросом, а по
-        ' locality из addresses_json (HotelsDb.GetHotelCountsByCityName, общий кэш в памяти) —
-        ' в SQL этого условия нет. Пока из БД бралась ровно одна страница, отсев шёл уже после
-        ' нарезки, и на странице из 10 строк оставался один город, а "Найдено городов" считало
-        ' и те, которых на экране нет. Строк тут сотни (одна область — один SELECT без
-        ' пагинации), это дешевле, чем кажется.
+        ' В каталоге региона показываем только города с city.count_hotels > 5: это
+        ' материализованный счётчик bigdata.Hotels в 2 км от центра, его обновляет
+        ' usp_UpdateCityCountHotels. SQL уже отбирает города по порогу и возвращает
+        ' count_hotels в PartCityListItem.HotelCount — им же показываем число на карточке.
+        ' Забираем все прошедшие порог города региона, а на страницы режем уже здесь,
+        ' чтобы "Найдено городов" и пагинация считались по реально видимому списку.
         Dim result As HotelsDb.PartCitiesPageResult =
             HotelsDb.GetCitiesForPart(partId, searchQuery, letter, SelectedPartAreaId, sortBy, 1, AllCitiesPageSize)
 
         Dim matchingCities As List(Of HotelsDb.PartCityListItem) = result.Items
 
-        ' Число гостиниц с ценой на карточку — тем же способом, что и на главной (см.
-        ' HotelsDb.GetHotelCountsByCityName): без гостиниц с ценой ссылка на лендинг города
-        ' не делается (см. CityHref/Default.aspx) — только текст. Областной центр (если есть)
-        ' считаем в этом же запросе, но его самого исключаем из сетки — он показывается
-        ' отдельной строкой над ней (см. PartCities.aspx).
-        Dim namesToCount As New List(Of String)(matchingCities.Select(Function(c) c.CityName))
+        ' Областной центр показывается отдельной строкой над сеткой и из неё исключается.
+        ' Его объект кэшируется на часы, поэтому сам счётчик читаем свежим из city:
+        ' если count_hotels <= 5 или центра нет, областной центр тоже не показываем.
         If RegionalCapitalCity IsNot Nothing Then
-            namesToCount.Add(RegionalCapitalCity.CityName)
-            matchingCities = matchingCities.Where(Function(c) c.CityId <> RegionalCapitalCity.CityId).ToList()
-        End If
-
-        If namesToCount.Count > 0 Then
-            Dim hotelCounts As Dictionary(Of String, Integer) =
-                HotelsDb.GetHotelCountsByCityName(namesToCount.Distinct().ToArray())
-
-            For Each city In matchingCities
-                Dim count As Integer = 0
-                If hotelCounts.TryGetValue(city.CityName, count) Then
-                    city.HotelCount = count
-                End If
-            Next
-
-            If RegionalCapitalCity IsNot Nothing Then
-                Dim capitalCount As Integer = 0
-                If hotelCounts.TryGetValue(RegionalCapitalCity.CityName, capitalCount) Then
-                    RegionalCapitalCity.HotelCount = capitalCount
-                End If
+            Dim capitalId As Integer = RegionalCapitalCity.CityId
+            Dim capitalCount As Integer? = HotelsDb.GetCityCountHotels(capitalId)
+            If Not capitalCount.HasValue OrElse capitalCount.Value <= 5 Then
+                RegionalCapitalCity = Nothing
+            Else
+                RegionalCapitalCity.HotelCount = capitalCount.Value
+                matchingCities = matchingCities.Where(Function(c) c.CityId <> capitalId).ToList()
             End If
-        End If
-
-        ' Города, у которых по названию гостиниц не нашлось, перепроверяем по координатам —
-        ' так же, как их ищет лендинг. Для зарубежных регионов это единственный рабочий
-        ' способ: у гостиниц Пхукета в addresses_json стоит английское (или просто другое)
-        ' написание города, и по имени совпадает разве что Карон — из-за этого в регионе
-        ' "Пхукет" показывался ровно один город из двух десятков.
-        '
-        ' Проверка не бесплатная (перебор гостиниц страны вокруг каждой точки), поэтому
-        ' только когда таких городов немного: в российских областях их сотни, а locality
-        ' там и так совпадает. Результат кэшируется на час внутри GetHotelCountsNearCities.
-        Dim citiesWithoutCount As New List(Of HotelsDb.PartCityListItem)(
-            matchingCities.Where(Function(c) c.HotelCount <= 0))
-        If RegionalCapitalCity IsNot Nothing AndAlso RegionalCapitalCity.HotelCount <= 0 Then
-            citiesWithoutCount.Add(RegionalCapitalCity)
-        End If
-
-        If citiesWithoutCount.Count > 0 AndAlso citiesWithoutCount.Count <= MaxCitiesForRadiusCount Then
-            Dim isoCode As String = HotelsDb.GetCountryIsoCode(ResolvedCountryId)
-            If Not String.IsNullOrEmpty(isoCode) Then
-                Dim nearbyCounts As Dictionary(Of Integer, Integer) =
-                    HotelsDb.GetHotelCountsNearCities(isoCode,
-                        citiesWithoutCount.Select(Function(c) c.CityId).ToList(),
-                        HotelsDb.NearbyHotelsRadiusKm)
-
-                For Each city In citiesWithoutCount
-                    Dim nearbyCount As Integer = 0
-                    If nearbyCounts.TryGetValue(city.CityId, nearbyCount) Then
-                        city.HotelCount = nearbyCount
-                    End If
-                Next
-            End If
-        End If
-
-        ' Города без гостиниц вообще не показываем (ни в сетке, ни областной центр) —
-        ' лендинг у них всё равно был бы пустым.
-        matchingCities = matchingCities.Where(Function(c) c.HotelCount > 0).ToList()
-        If RegionalCapitalCity IsNot Nothing AndAlso RegionalCapitalCity.HotelCount <= 0 Then
-            RegionalCapitalCity = Nothing
         End If
 
         ' Считаем и страницы, и "Найдено городов" по тому, что реально видно.

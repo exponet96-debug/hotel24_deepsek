@@ -13676,6 +13676,42 @@ namespace HotelsApp
                                       Function() GetRegionalCapitalCityUncached(partId))
         End Function
 
+        ''' <summary>
+        ''' Текущее значение city.count_hotels по одному городу (без кэша — его обновляет
+        ''' usp_UpdateCityCountHotels, и каталог должен видеть свежий порог сразу).
+        ''' Nothing — города нет или центр непригоден (count_hotels IS NULL).
+        ''' Нужно для областного центра: сам объект GetRegionalCapitalCity кэшируется
+        ''' на часы, а счётчик гостиниц в его кэше устаревал бы после пересчёта.
+        ''' </summary>
+        Public Shared Function GetCityCountHotels(cityId As Integer) As Integer?
+            Dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
+            If connStringSettings Is Nothing Then
+                Return Nothing
+            End If
+
+            Dim sql As String =
+                "SELECT [count_hotels] " &
+                "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
+                "WHERE [city_id] = @cityId"
+
+            Using conn As New SqlConnection(connStringSettings.ConnectionString)
+                Using cmd As New SqlCommand(sql, conn)
+                    cmd.Parameters.Add("@cityId", SqlDbType.Int).Value = cityId
+                    conn.Open()
+                    Dim raw As Object = cmd.ExecuteScalar()
+                    If raw Is Nothing OrElse raw Is DBNull.Value Then
+                        Return Nothing
+                    End If
+                    Dim parsed As Integer
+                    If Integer.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture),
+                                        NumberStyles.Integer, CultureInfo.InvariantCulture, parsed) Then
+                        Return parsed
+                    End If
+                    Return Nothing
+                End Using
+            End Using
+        End Function
+
         Private Shared Function GetRegionalCapitalCityUncached(partId as integer) as PartCityListItem
             dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
             if connStringSettings is nothing then
@@ -13762,9 +13798,10 @@ namespace HotelsApp
             Public Property CityId As Integer
             Public Property CityName As String = ""
             Public Property CityUrl As String = ""
-            ' Число гостиниц с ценой у этого города (addresses_json → locality) — заполняется
-            ' только там, где посчитано явно (см. GetHomeShowcaseGroups/GetHotelCountsByCityName);
-            ' 0 по умолчанию, в остальных местах, где этот класс переиспользуется, не считается.
+            ' Число гостиниц у города. В каталоге городов региона (PartCities.aspx) это
+            ' city.count_hotels — количество объектов bigdata.Hotels в 2 км от центра,
+            ' которое обновляет usp_UpdateCityCountHotels. В остальных местах, где класс
+            ' переиспользуется без этого поля, остаётся 0 по умолчанию.
             Public Property HotelCount As Integer = 0
             ' Область/край города — заполняется там, где по названию нужно отличить
             ' одноимённые города (подсказки в форме расписаний); в остальных местах пусто.
@@ -13800,9 +13837,10 @@ namespace HotelsApp
             dim letterClean as string = if(string.IsNullOrEmpty(letter), nothing, letter.Trim().Substring(0, 1))
 
             dim sql as string =
-                "SELECT [city_id], [city], [city2], COUNT(*) OVER() AS total_count " &
+                "SELECT [city_id], [city], [city2], [count_hotels], COUNT(*) OVER() AS total_count " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
                 "WHERE [part] = @partId " &
+                "AND [count_hotels] > 5 " &
                 "AND (@search IS NULL OR UPPER([city]) LIKE '%' + UPPER(@search) + '%') " &
                 "AND (@letter IS NULL OR UPPER(LEFT([city], 1)) = @letter) " &
                 "AND (@partAreaId IS NULL OR [part_area_id] = @partAreaId) " &
@@ -13832,7 +13870,8 @@ namespace HotelsApp
                             result.Items.Add(New PartCityListItem With {
                                 .CityId = ReadInt(reader, "city_id"),
                                 .CityName = ReadString(reader, "city"),
-                                .CityUrl = ReadString(reader, "city2")
+                                .CityUrl = ReadString(reader, "city2"),
+                                .HotelCount = ReadInt(reader, "count_hotels")
                             })
                             if result.TotalCount = 0 then
                                 result.TotalCount = ReadInt(reader, "total_count")
@@ -15334,12 +15373,11 @@ namespace HotelsApp
         ''' буквам на каталоге городов региона (PartCities.aspx), тот же приём, что и
         ''' GetStreetFirstLetters.
         ''' </summary>
-        ''' <summary>Справочник региона — в кэше на шесть часов. Он меняется месяцами, а
-        ''' страница каталога спрашивала его заново на каждый заход (см. CachedValue).</summary>
+        ''' Не кэшируем: список зависит от city.count_hotels, который пересчитывает
+        ''' usp_UpdateCityCountHotels; после пересчёта буквы должны обновиться сразу.
+        ''' Запрос по одному региону дешёвый.
         Public Shared Function GetCityFirstLettersForPart(partId as integer) as List(Of String)
-            return CachedValue(Of List(Of String))("part_letters|" & partId.ToString(CultureInfo.InvariantCulture),
-                                      PartLookupCacheMinutes,
-                                      Function() GetCityFirstLettersForPartUncached(partId))
+            return GetCityFirstLettersForPartUncached(partId)
         End Function
 
         Private Shared Function GetCityFirstLettersForPartUncached(partId as integer) as List(Of String)
@@ -15354,6 +15392,7 @@ namespace HotelsApp
                 "SELECT DISTINCT UPPER(LEFT([city], 1)) AS first_letter " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
                 "WHERE [part] = @partId " &
+                "AND [count_hotels] > 5 " &
                 "AND [city] IS NOT NULL AND [city] <> ''"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
@@ -15389,12 +15428,10 @@ namespace HotelsApp
         ''' Используется фильтром по району на каталоге городов региона (PartCities.aspx) —
         ''' сами города фильтруются по city.part_area_id, см. GetCitiesForPart.
         ''' </summary>
-        ''' <summary>Справочник региона — в кэше на шесть часов. Он меняется месяцами, а
-        ''' страница каталога спрашивала его заново на каждый заход (см. CachedValue).</summary>
+        ''' Не кэшируем: после пересчёта city.count_hotels район без городов выше порога
+        ''' должен сразу исчезнуть из фильтра.
         Public Shared Function GetPartAreasForPart(partId as integer) as List(Of PartAreaListItem)
-            return CachedValue(Of List(Of PartAreaListItem))("part_areas|" & partId.ToString(CultureInfo.InvariantCulture),
-                                      PartLookupCacheMinutes,
-                                      Function() GetPartAreasForPartUncached(partId))
+            return GetPartAreasForPartUncached(partId)
         End Function
 
         Private Shared Function GetPartAreasForPartUncached(partId as integer) as List(Of PartAreaListItem)
@@ -15406,10 +15443,13 @@ namespace HotelsApp
             end if
 
             dim sql as string =
-                "SELECT [id], [part_area] " &
-                "FROM [" & StreetDatabaseName & "].[dbo].[" & PartAreaTableName & "] " &
-                "WHERE [part_id] = @partId " &
-                "ORDER BY [part_area]"
+                "SELECT [pa].[id], [pa].[part_area] " &
+                "FROM [" & StreetDatabaseName & "].[dbo].[" & PartAreaTableName & "] AS [pa] " &
+                "WHERE [pa].[part_id] = @partId " &
+                "AND EXISTS (SELECT 1 FROM [" & StreetDatabaseName & "].[dbo].[city] AS [c] " &
+                "WHERE [c].[part] = @partId AND [c].[part_area_id] = [pa].[id] " &
+                "AND [c].[count_hotels] > 5) " &
+                "ORDER BY [pa].[part_area]"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
                 using cmd as new SqlCommand(sql, conn)
