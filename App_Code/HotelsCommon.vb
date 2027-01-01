@@ -10471,7 +10471,7 @@ namespace HotelsApp
 
             dim isoCode as string = if(string.IsNullOrEmpty(countryCode), "RU", countryCode.Trim().ToUpperInvariant())
 
-            dim cacheKey as string = "nearby_cities_with_hotels_v2|" & isoCode & "|" &
+            dim cacheKey as string = "nearby_cities_with_hotels_v3|" & isoCode & "|" &
                 Math.Round(centerLat, 2).ToString(CultureInfo.InvariantCulture) & "|" &
                 Math.Round(centerLng, 2).ToString(CultureInfo.InvariantCulture) & "|" & maxCount
             dim cached = TryCast(CacheGet(cacheKey), List(Of NearbyCityWithHotels))
@@ -13989,7 +13989,7 @@ namespace HotelsApp
         ''' федеральному округу их региона (parts.fed_okrug → fed_okrugs.fed_okrug) — для галереи
         ''' городов на главной странице (Default.aspx), один слайдер на округ.
         ''' </summary>
-        Private Const RegionalCapitalsByFederalDistrictCacheKey As String = "regional_capitals_by_fed_district_v2"
+        Private Const RegionalCapitalsByFederalDistrictCacheKey As String = "regional_capitals_by_fed_district_v3"
 
         Public Shared Function GetRussianRegionalCapitalsByFederalDistrict() as List(Of FederalDistrictCities)
             dim cached = TryCast(CacheGet(RegionalCapitalsByFederalDistrictCacheKey), List(Of FederalDistrictCities))
@@ -14134,7 +14134,7 @@ namespace HotelsApp
             "Сергиев Посад", "Переславль-Залесский", "Ростов", "Ярославль",
             "Кострома", "Иваново", "Суздаль", "Владимир"}
 
-        Private Const GoldenRingCitiesCacheKey As String = "home_golden_ring_cities_v2"
+        Private Const GoldenRingCitiesCacheKey As String = "home_golden_ring_cities_v3"
 
         ''' <summary>
         ''' Города «Золотого кольца» с числом гостиниц у каждого. Города, которых нет в
@@ -14305,7 +14305,7 @@ namespace HotelsApp
             end if
         End Sub
 
-        Private Const HomeShowcaseGroupsCacheKey As String = "home_showcase_groups_v2"
+        Private Const HomeShowcaseGroupsCacheKey As String = "home_showcase_groups_v3"
 
         ''' <summary>
         ''' Витрина городов на главной странице (Default.aspx) — вместо всех областных центров
@@ -14707,7 +14707,7 @@ namespace HotelsApp
             return result
         End Function
 
-        Private Const ResortCitiesForCountryCacheKeyPrefix As String = "resort_cities_country_v2|"
+        Private Const ResortCitiesForCountryCacheKeyPrefix As String = "resort_cities_country_v3|"
 
         ''' <summary>
         ''' Популярные курорты страны для её страницы в каталоге (Parts.aspx): города из

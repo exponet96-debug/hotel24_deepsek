@@ -1,10 +1,10 @@
--- Видимость города на сайте: есть ли в радиусе 2,5 км от его центра хотя бы один
--- объект размещения (ЛЮБОГО типа, включая апартаменты/квартиры) с ценой и свежей
+-- Видимость города на сайте: есть ли в радиусе 2,5 км от его центра НЕ МЕНЕЕ 5
+-- объектов размещения (ЛЮБОГО типа, включая апартаменты/квартиры) с ценой и свежей
 -- отметкой цены не старше 14 суток (2 недели).
 --
 -- z217499.dbo.city.has_fresh_hotels_2_5km:
---   1 — такой объект есть, город можно показывать в списках/подборках;
---   0 — в радиусе 2,5 км подходящих объектов нет, город скрываем;
+--   1 — подходящих объектов не менее 5, город можно показывать в списках/подборках;
+--   0 — в радиусе 2,5 км подходящих объектов меньше 5, город скрываем;
 --   NULL — значение ещё не пересчитано (после применения скрипт сразу заполняет все).
 --
 -- Это отдельный признак, НЕ count_hotels: count_hotels по-прежнему считает по
@@ -22,7 +22,8 @@ GO
 CREATE OR ALTER PROCEDURE [dbo].[usp_RecalcCityFreshHotelsNearby]
     @FreshPriceDays INT = 14,
     @RadiusKm FLOAT = 2.5,
-    @CountryId INT = NULL
+    @CountryId INT = NULL,
+    @MinObjects INT = 5
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -35,6 +36,11 @@ BEGIN
     IF @RadiusKm IS NULL OR @RadiusKm <= 0 OR @RadiusKm > 100
     BEGIN
         THROW 50005, N'@RadiusKm должен быть больше 0 и не больше 100.', 1;
+        RETURN;
+    END
+    IF @MinObjects IS NULL OR @MinObjects < 1 OR @MinObjects > 100000
+    BEGIN
+        THROW 50006, N'@MinObjects должен быть от 1 до 100000.', 1;
         RETURN;
     END
 
@@ -65,7 +71,7 @@ BEGIN
           AND TRY_CONVERT(FLOAT, c.lng_city) BETWEEN -180 AND 180
     )
     INSERT INTO #Visible (city_id)
-    SELECT DISTINCT c.city_id
+    SELECT c.city_id
     FROM Centers AS c
     INNER JOIN [bigdata].[dbo].[Hotels] AS h WITH (INDEX(IX_Hotels_GeoCount_LatLon))
         ON h.lat BETWEEN c.latitude - c.lat_delta AND c.latitude + c.lat_delta
@@ -73,7 +79,9 @@ BEGIN
        AND h.price IS NOT NULL
        AND h.price_updated_at IS NOT NULL
        AND h.price_updated_at >= DATEADD(DAY, -@FreshPriceDays, SYSUTCDATETIME())
-       AND h.geo_location.STDistance(c.center_geog) <= @RadiusMeters;
+       AND h.geo_location.STDistance(c.center_geog) <= @RadiusMeters
+    GROUP BY c.city_id
+    HAVING COUNT(*) >= @MinObjects;
 
     UPDATE c
        SET c.has_fresh_hotels_2_5km = CASE WHEN v.city_id IS NULL THEN 0 ELSE 1 END
@@ -91,5 +99,5 @@ END
 GO
 
 -- Первичное заполнение для всех городов.
-EXEC [dbo].[usp_RecalcCityFreshHotelsNearby] @FreshPriceDays = 14, @RadiusKm = 2.5, @CountryId = NULL;
+EXEC [dbo].[usp_RecalcCityFreshHotelsNearby] @FreshPriceDays = 14, @RadiusKm = 2.5, @CountryId = NULL, @MinObjects = 5;
 GO
