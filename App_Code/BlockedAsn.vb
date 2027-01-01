@@ -33,6 +33,28 @@ Public NotInheritable Class BlockedAsn
 
     Private Shared ReadOnly Ranges As List(Of Range) = LoadRanges()
 
+    ' Три списка — это уже почти 3 800 сетей. Линейная проверка каждой на каждом
+    ' запросе съедала бы CPU на ровном месте, поэтому раскладываем сети по первому
+    ' байту адреса (все префиксы в списках не короче /13, так что он всегда значим).
+    ' Ищем только в корзине нужного адреса — максимум несколько сотен проверок вместо
+    ' тысяч. Корзина разделена и по длине адреса: IPv4 и IPv6 не смешиваются.
+    Private Shared ReadOnly RangesByFirstByte As Dictionary(Of Integer, List(Of Range)) = BuildIndex(Ranges)
+
+    Private Shared Function BuildIndex(source As List(Of Range)) As Dictionary(Of Integer, List(Of Range))
+        Dim index As New Dictionary(Of Integer, List(Of Range))()
+        For Each item As Range In source
+            If item.Address Is Nothing OrElse item.Address.Length = 0 Then Continue For
+            Dim key As Integer = item.Address.Length * 256 + CInt(item.Address(0))
+            Dim bucket As List(Of Range) = Nothing
+            If Not index.TryGetValue(key, bucket) Then
+                bucket = New List(Of Range)()
+                index(key) = bucket
+            End If
+            bucket.Add(item)
+        Next
+        Return index
+    End Function
+
     Private Shared Function LoadRanges() As List(Of Range)
         Dim result As New List(Of Range)()
 
@@ -120,7 +142,12 @@ Public NotInheritable Class BlockedAsn
 
         Dim bytes As Byte() = parsed.GetAddressBytes()
 
-        For Each item As Range In Ranges
+        Dim bucket As List(Of Range) = Nothing
+        If Not RangesByFirstByte.TryGetValue(bytes.Length * 256 + CInt(bytes(0)), bucket) Then
+            Return False
+        End If
+
+        For Each item As Range In bucket
             If item.Address.Length <> bytes.Length Then
                 Continue For
             End If
