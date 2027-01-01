@@ -3,8 +3,10 @@ Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Diagnostics
 Imports System.Globalization
+Imports System.IO
 Imports System.Linq
 Imports System.Web
+Imports System.Web.UI
 Imports System.Web.Script.Serialization
 Imports System.Web.UI.WebControls
 Imports System.Text.RegularExpressions
@@ -742,6 +744,68 @@ Public Class Landing
     ' рядом показывает только долю процедуры поиска, а это — всё остальное вместе с ней.
     Private ReadOnly PageTimer As Stopwatch = Stopwatch.StartNew()
 
+    ' После первого полного ответа городскую страницу можно отдавать уже готовым HTML:
+    ' поисковая выдача закэширована на 5 минут, но сборка разметки каждый раз занимает
+    ' десятки миллисекунд. Кэшируем только чистый GET канонического города без входа,
+    ' без cookie-вида карточек и без служебных параметров. Кэш живёт в памяти процесса.
+    ' Как и у кэша HotelPage, метка времени в /px.gif (только для клиентов без JS)
+    ' застывает на время жизни копии — для обычных посетителей с JS это не важно.
+    Private Const LandingHtmlCacheSeconds As Integer = 300
+    Private _landingHtmlCacheKey As String = Nothing
+    Private _landingHtmlCacheHit As Boolean = False
+    Private _landingHtmlCacheHtml As String = Nothing
+
+    Private Function GetLandingHtmlCacheKey() As String
+        If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return Nothing
+        ' После Rewrite Request.Url/QueryString — это уже Landing.aspx с внутренними
+        ' s_city/city2. Настоящий адрес посетителя лежит в HTTP_X_ORIGINAL_URL (или
+        ' RawUrl, если пришли прямо на файл); кэшируем только чистый исходный путь.
+        Dim original As String = Request.ServerVariables("HTTP_X_ORIGINAL_URL")
+        If String.IsNullOrEmpty(original) Then original = Request.RawUrl
+        If String.IsNullOrEmpty(original) Then Return Nothing
+        If original.IndexOf("?"c) >= 0 OrElse original.IndexOf("#"c) >= 0 Then Return Nothing
+        If Q("nocache") = "1" OrElse Q("debug") = "1" OrElse Q("challenge") = "1" Then Return Nothing
+        ' Вошедшему посетителю шапка рисует букву его почты — общий HTML ему отдавать нельзя.
+        If Request.Cookies(Accounts.AuthCookieName) IsNot Nothing Then Return Nothing
+        ' Вид карточек — единственный серверный cookie-вариант этой страницы. Нестандартный
+        ' или неизвестный вариант просто не кэшируем, чтобы не смешать сетку и список.
+        If Request.Cookies("hotelCardView") IsNot Nothing Then Return Nothing
+        If Not Regex.IsMatch(original, "^/[a-z0-9_-]+/[0-9]+$", RegexOptions.IgnoreCase) Then Return Nothing
+        Return "landing_city_html|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
+    End Function
+
+    Protected Overrides Sub Render(writer As HtmlTextWriter)
+        If _landingHtmlCacheHit Then
+            writer.Write(_landingHtmlCacheHtml)
+            Return
+        End If
+        If _landingHtmlCacheKey Is Nothing OrElse Response.StatusCode <> 200 Then
+            MyBase.Render(writer)
+            Return
+        End If
+
+        Try
+            Dim buffer As New StringBuilder()
+            Using sw As New StringWriter(buffer)
+                Using htmlWriter As New HtmlTextWriter(sw)
+                    MyBase.Render(htmlWriter)
+                    htmlWriter.Flush()
+                End Using
+                Dim html As String = buffer.ToString()
+                If html.Length > 0 Then
+                    HttpRuntime.Cache.Insert(_landingHtmlCacheKey, html, Nothing,
+                                             DateTime.UtcNow.AddSeconds(LandingHtmlCacheSeconds),
+                                             System.Web.Caching.Cache.NoSlidingExpiration,
+                                             System.Web.Caching.CacheItemPriority.Normal, Nothing)
+                End If
+                writer.Write(html)
+            End Using
+        Catch
+            ' Кэш не должен ломать ответ: при ошибке буферизации отдаём страницу обычным путём.
+            MyBase.Render(writer)
+        End Try
+    End Sub
+
     Protected ReadOnly Property PageElapsedMs As Long
         Get
             Return PageTimer.ElapsedMilliseconds
@@ -790,6 +854,17 @@ Public Class Landing
     Private ReadOnly QueryOverrides As New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+        _landingHtmlCacheKey = GetLandingHtmlCacheKey()
+        If _landingHtmlCacheKey IsNot Nothing Then
+            Dim cachedHtml As String = TryCast(HttpRuntime.Cache(_landingHtmlCacheKey), String)
+            If cachedHtml IsNot Nothing Then
+                _landingHtmlCacheHit = True
+                _landingHtmlCacheHtml = cachedHtml
+                Response.ContentType = "text/html; charset=utf-8"
+                Return
+            End If
+        End If
+
         ' Замер холодной загрузки: с nocache=1 в адресе страница собирается, будто кэш
         ' приложения пуст (справочники, фото, заголовки читаются из базы заново — см.
         ' CacheGet в HotelsCommon.vb), и ответ помечается как не подлежащий сохранению,
