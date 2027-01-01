@@ -771,7 +771,9 @@ Public Class Landing
         ' или неизвестный вариант просто не кэшируем, чтобы не смешать сетку и список.
         If Request.Cookies("hotelCardView") IsNot Nothing Then Return Nothing
         If Not Regex.IsMatch(original, "^/[a-z0-9_-]+/[0-9]+$", RegexOptions.IgnoreCase) Then Return Nothing
-        Return "landing_city_html|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
+        ' v2: 01.01.2027 FreshPriceWindowDays изменён с 1 на 10 суток; готовый HTML
+        ' со старой однодневной выдачей не должен отдаваться до истечения его TTL.
+        Return "landing_city_html_v2|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
     End Function
 
     Protected Overrides Sub Render(writer As HtmlTextWriter)
@@ -4528,11 +4530,13 @@ Public Class Landing
                                     priceMin, priceMax, sortBy, pageNumber)
         End If
 
+        ' v2: ключи поисковой выдачи версии 2 — после смены окна свежести 1→10 суток
+        ' старые записи (в т.ч. уличные) посчитаны по прежнему окну и не переиспользуются.
         Dim scope As String
         If ResolvedStreetId > 0 Then
-            scope = "landing_street_search|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture)
+            scope = "landing_street_search_v2|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture)
         Else
-            scope = "landing_city_search|" & ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+            scope = "landing_city_search_v2|" & ResolvedCityId.ToString(CultureInfo.InvariantCulture)
         End If
         Dim key As String = scope & "|" & PageSize.ToString(CultureInfo.InvariantCulture) &
                             "|" & Request.Url.PathAndQuery
