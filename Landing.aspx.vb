@@ -771,9 +771,9 @@ Public Class Landing
         ' или неизвестный вариант просто не кэшируем, чтобы не смешать сетку и список.
         If Request.Cookies("hotelCardView") IsNot Nothing Then Return Nothing
         If Not Regex.IsMatch(original, "^/[a-z0-9_-]+/[0-9]+$", RegexOptions.IgnoreCase) Then Return Nothing
-        ' v3: 01.01.2027 окно свежести 2 недели и показ всех типов (включая апартаменты);
-        ' готовый HTML v2 посчитан по прежним правилам и до истечения TTL не отдаётся.
-        Return "landing_city_html_v3|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
+        ' v4: 01.01.2027 унифицирован <title> городского лендинга («Отели в … — от N ₽»);
+        ' готовый HTML v3 с прежним title до истечения TTL не отдаётся.
+        Return "landing_city_html_v4|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
     End Function
 
     Protected Overrides Sub Render(writer As HtmlTextWriter)
@@ -7310,13 +7310,12 @@ Public Class Landing
             ' Падеж именно родительный: так звучит сам запрос ("гостиницы Москвы"), и так же
             ' устроен title у соседей по выдаче. Пусто или NULL — остаётся прежний путь
             ' (usp_GetLandingPageTitle, иначе BuildPageTitleFallback).
-            baseTitle = "Гостиницы " & H(PlainCityTitleName()) & CityRegionSuffix()
-
-            ' Цена — решение владельца 21.12.2026: «Гостиницы Москвы — цены от 902 ₽».
-            ' Живая цифра текущей выдачи — тот же ResolvedMinPriceFound, что в h1 и
-            ' описании (SearchResultFacts); нет цены — хвоста нет.
+            ' 01.01.2027: единый шаблон title всех лендингов — «Отели … в городе —
+            ' от N ₽». H1 города строится отдельно (BuildPlainCityH1Base) и остаётся
+            ' «Гостиницы …». Регион дописываем только не-областным центрам, как раньше.
+            baseTitle = "Отели" & CityInPrepositional(True) & CityRegionSuffix()
             If ResolvedMinPriceFound.HasValue Then
-                baseTitle &= " — цены от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
                     " " & PriceFilterCurrencySymbol()
             End If
         ElseIf ResolvedMetroId > 0 Then
@@ -7344,7 +7343,9 @@ Public Class Landing
             ' (MetroPageSubjectPlain), а из имени станции убираем дублирующий хвост
             ' «(Кольцевая)» / «(Арбатско-Покровская линия)»: «Отели у метро Краснопресненская
             ' в Москве — от 990 ₽». Минимальная цена — по всей текущей выборке.
-            baseTitle = "Отели у метро " & H(MetroStationNameWithoutLineSuffix(ResolvedMetroName)) &
+            ' 01.01.2027: единый шаблон title — «Отели рядом с … в городе — от N ₽»,
+            ' поэтому здесь тоже «рядом с метро», а не отдельное «у метро».
+            baseTitle = "Отели рядом с метро " & H(MetroStationNameWithoutLineSuffix(ResolvedMetroName)) &
                         CityInPrepositional(True)
             If ResolvedMinPriceFound.HasValue Then
                 baseTitle &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
@@ -7407,6 +7408,7 @@ Public Class Landing
         ElseIf ResolvedAgencyId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedAgencyName, ResolvedAgencyNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedAgencyName, ResolvedAgencyNameInstr)
         ElseIf ResolvedEduId > 0 Then
             ' То же, что у музея, плюс категория объекта — та же, что уже стоит
             ' в сниппете этой же страницы (json_ таблицы edu_export): тип заведения
@@ -7419,19 +7421,23 @@ Public Class Landing
             ' Названия у них сплошь одинаковые ("Автовокзал", "Центральный автовокзал"),
             ' и без адреса заголовки сотен страниц совпадали бы слово в слово.
             baseTitle = StationTitle()
-            titleBaseWithoutCategory = StationTitle(False)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedStationName, ResolvedStationNameInstr)
         ElseIf ResolvedVoenkomatId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedVoenkomatName, ResolvedVoenkomatNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedVoenkomatName, ResolvedVoenkomatNameInstr)
         ElseIf ResolvedComplexId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedComplexName, ResolvedComplexNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedComplexName, ResolvedComplexNameInstr)
         ElseIf ResolvedBathhouseId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedBathhouseName, ResolvedBathhouseNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedBathhouseName, ResolvedBathhouseNameInstr)
         ElseIf ResolvedCourtId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedCourtName, ResolvedCourtNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedCourtName, ResolvedCourtNameInstr)
         ElseIf ResolvedRestaurantId > 0 Then
             ' То же, что у музея, плюс категория объекта из справочника. В таблице
             ' restaurant вперемешку лежат рестораны, кафе, бары, столовые и пиццерии —
@@ -7448,21 +7454,27 @@ Public Class Landing
         ElseIf ResolvedZagsId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedZagsName, ResolvedZagsNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedZagsName, ResolvedZagsNameInstr)
         ElseIf ResolvedExpoId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedExpoName, ResolvedExpoNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedExpoName, ResolvedExpoNameInstr)
         ElseIf ResolvedStadiumId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedStadiumName, ResolvedStadiumNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedStadiumName, ResolvedStadiumNameInstr)
         ElseIf ResolvedTheaterId > 0 Then
             ' Падеж у театра может быть собран нами, см. TheaterNameInstrumental.
             baseTitle = BuildPlaceTitleBase(ResolvedTheaterName, TheaterNameInstrumental())
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedTheaterName, TheaterNameInstrumental())
         ElseIf ResolvedNightClubId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedNightClubName, ResolvedNightClubNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedNightClubName, ResolvedNightClubNameInstr)
         ElseIf ResolvedEmbassyId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedEmbassyName, ResolvedEmbassyNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedEmbassyName, ResolvedEmbassyNameInstr)
         ElseIf ResolvedZooId > 0 Then
             ' То же, что у музея, плюс категория объекта.
             baseTitle = BuildPlaceTitleBaseWithCategory(ResolvedZooName, ResolvedZooNameInstr,
@@ -7471,6 +7483,7 @@ Public Class Landing
         ElseIf ResolvedFsinId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedFsinName, ResolvedFsinNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedFsinName, ResolvedFsinNameInstr)
         ElseIf ResolvedFactoryId > 0 Then
             ' То же, что у музея, плюс категория объекта из справочника. В таблице factories
             ' вперемешку заводы, фабрики, комбинаты и производственные компании — по
@@ -7481,12 +7494,15 @@ Public Class Landing
         ElseIf ResolvedMfcId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedMfcName, ResolvedMfcNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedMfcName, ResolvedMfcNameInstr)
         ElseIf ResolvedMosqueId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedMosqueName, ResolvedMosqueNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedMosqueName, ResolvedMosqueNameInstr)
         ElseIf ResolvedParkId > 0 Then
             ' То же, что у музея.
             baseTitle = BuildPlaceTitleBase(ResolvedParkName, ResolvedParkNameInstr)
+            titleBaseWithoutCategory = BuildPlaceTitleNoCategory(ResolvedParkName, ResolvedParkNameInstr)
         ElseIf ResolvedAquaParkId > 0 Then
             ' Здесь падеж несёт ТИП объекта, а не его название, и причина не в красоте:
             ' колонки name_tvor у таблицы aquapark нет вовсе (см. HasTableColumn в
@@ -7510,9 +7526,18 @@ Public Class Landing
             ' строим фразу из обычного названия, чтобы заголовок не остался без линии вовсе.
             If Not String.IsNullOrEmpty(ResolvedVetkaNamePred) Then
                 baseTitle = "Гостиницы рядом с " & H(ResolvedVetkaNamePred) & " линией метро" & AreaSuffix()
+                titleBaseWithoutCategory = "Отели рядом с " & H(ResolvedVetkaNamePred) & " линией метро" &
+                                           CityInPrepositional(True) & AreaSuffix()
             Else
                 baseTitle = "Гостиницы рядом с линией метро " & H(ResolvedVetkaName) & AreaSuffix()
+                titleBaseWithoutCategory = "Отели рядом с линией метро " & H(ResolvedVetkaName) &
+                                           CityInPrepositional(True) & AreaSuffix()
             End If
+            If ResolvedMinPriceFound.HasValue Then
+                titleBaseWithoutCategory &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                                            " " & PriceFilterCurrencySymbol()
+            End If
+            _genericPlaceH1Base = baseTitle
         ElseIf ResolvedBeachId > 0 Then
             ' То же, что у музея, плюс категория объекта из справочника.
             baseTitle = BuildPlaceTitleBaseWithCategory(ResolvedBeachName, ResolvedBeachNameInstr,
@@ -7522,6 +7547,13 @@ Public Class Landing
             ' У района своя формулировка: гостиницы не "рядом с районом", а "в районе"
             ' (так же было и на старой странице, см. csstest_2).
             baseTitle = "Гостиницы " & H(DistrictWhereText(ResolvedDistrictName)) & AreaSuffix()
+            titleBaseWithoutCategory = "Отели " & H(DistrictWhereText(ResolvedDistrictName)) &
+                                       CityInPrepositional(True) & AreaSuffix()
+            If ResolvedMinPriceFound.HasValue Then
+                titleBaseWithoutCategory &= " — от " & FormatPriceWhole(CDbl(ResolvedMinPriceFound.Value)) &
+                                            " " & PriceFilterCurrencySymbol()
+            End If
+            _genericPlaceH1Base = baseTitle
         ElseIf IsPlainCityLanding() AndAlso Not ResolvedAnyHotelInCity Then
             ' Ни один найденный отель реально не в этом городе (см. ResolvedAnyHotelInCity/
             ' BindResults) — usp_GetLandingPageTitle пишет "в {городе}" не глядя на это, поэтому
@@ -7554,7 +7586,8 @@ Public Class Landing
         ' база без цены (сохранена выше), поэтому title и H1 не совпадают.
         Dim titleBase As String = If(titleBaseWithoutCategory IsNot Nothing, titleBaseWithoutCategory, baseTitle)
 
-        If IsGenericPlaceLanding() AndAlso ResolvedVokId = 0 Then
+        If (IsGenericPlaceLanding() OrElse ResolvedScienceId > 0 OrElse
+            (ResolvedMallId > 0 AndAlso Not IsColumbusMallLanding())) AndAlso ResolvedVokId = 0 Then
             _genericPlaceH1Base = baseTitle
             ' Как у ТЦ/метро/улицы: в title — «Отели», в H1 — «Гостиницы»; это
             ' разводит два сильнейших заголовка без потери смысла.
@@ -7631,6 +7664,12 @@ Public Class Landing
     ''' </summary>
     Private Function VokzalPageHeading(leadWord As String) As String
         If ResolvedVokId <= 0 OrElse String.IsNullOrEmpty(ResolvedVokNamePred) Then Return ""
+        If ResolvedVokType = 3 Then
+            ' vok_type=3 — административные округа: в названии уже есть «в … округе»,
+            ' поэтому «рядом с в …» давало сломанный заголовок. Шаблон тот же,
+            ' что у остальных: «Отели <где> в городе — от N ₽».
+            Return leadWord & " " & H(ResolvedVokNamePred.Trim()) & CityInPrepositional(True)
+        End If
         Return leadWord & " рядом с " & H(ResolvedVokNamePred) & CityInPrepositional(True)
     End Function
     Protected Function GetPageH1() As String
@@ -7664,7 +7703,8 @@ Public Class Landing
             ' H1 улицы — с «Гостиницы» и без цены; title теперь «Отели … — от N ₽».
             Return AppendFilterSummary(StreetPageHeading("Гостиницы"))
         End If
-        If IsGenericPlaceLanding() OrElse ResolvedScienceId > 0 OrElse ResolvedMallId > 0 Then
+        If IsGenericPlaceLanding() OrElse ResolvedScienceId > 0 OrElse ResolvedMallId > 0 OrElse
+           ResolvedVetkaId > 0 OrElse ResolvedDistrictId > 0 Then
             ' H1 объектных типов — прежняя база С категорией (GetPageTitle заполняет её
             ' в _genericPlaceH1Base), а в <title> категории уже нет. Для науки и обычного ТЦ
             ' отдельного H1 раньше не было — теперь он тоже берётся из сохранённой базы.
@@ -10181,12 +10221,19 @@ Public Class Landing
     ''' Без падежа названия — тот же запасной вид с двоеточием, что у BuildPlaceTitleBase.
     ''' </summary>
     Private Function BuildPlaceTitleNoCategory(placeName As String, placeNameInstrumental As String) As String
+        Dim namePart As String
         If Not String.IsNullOrEmpty(placeNameInstrumental) Then
-            Return "Гостиницы рядом с " & H(placeNameInstrumental) &
-                   CityInPrepositional(True) & AreaSuffix()
+            namePart = H(placeNameInstrumental.Trim())
+        ElseIf Not String.IsNullOrEmpty(placeName) Then
+            ' Падежной формы нет — единый шаблон не переходим на «рядом: …», а
+            ' ставим имя в кавычки в именительном падеже: «рядом с «Охотный ряд»».
+            ' Так у ВСЕХ объектных лендингов один зачин «Отели рядом с … в городе».
+            namePart = QuotedPlaceName(placeName.Trim(), True)
+        Else
+            Return ""
         End If
 
-        Return "Гостиницы рядом: " & H(placeName) & CityInPrepositional(True) & AreaSuffix()
+        Return "Гостиницы рядом с " & namePart & CityInPrepositional(True) & AreaSuffix()
     End Function
 
     Private Function BuildPlaceTitleBase(placeName As String, placeNameInstrumental As String) As String
