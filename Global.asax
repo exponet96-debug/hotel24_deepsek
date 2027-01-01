@@ -877,6 +877,7 @@
     ' под заслонку не попадут. С точкой на конце — это сеть, сравнение по началу.
     '
     '   5.164.34.158 — решение владельца от 03.12.2026: один адрес, капча на любой странице.
+    '   188.232.183.228 — решение владельца от 01.01.2027: один адрес, капча на любой странице.
     '
     ' Сетей 162.120.187./162.120.188. здесь больше нет, и это не забывчивость. Обратный DNS
     ' у них — "*.v4.fetch.tunnel.googlezip.net", прямой DNS подтверждает тот же адрес, то есть
@@ -885,7 +886,7 @@
     ' должны видеть проверку. Заодно googlezip.net добавлен в CrawlerHostSuffixes — по
     ' подтверждённому имени они проходят и правила про холодный заход.
     Const ChallengedIpPrefixes As String = _
-        "5.164.34.158"
+        "5.164.34.158,188.232.183.228"
 
     ' ---- «Из поиска прямо на главную» ----
     '
@@ -2411,7 +2412,9 @@
                    Not HasRefererTrapSkipExtension(path) AndAlso _
                    Not BrowserChallenge.HasValidCookie(Request, clientIp) AndAlso _
                    Not IsVerifiedCrawler(clientIp) Then
-                    RespondChallenge(clientIp)
+                    ' ignoreSwitch:=True — это точечное правило должно работать, даже
+                    ' когда общий выключатель BrowserChallenge.CaptchaEnabled выключен.
+                    RespondChallenge(clientIp, False, True)
                     Exit Sub
                 End If
 
