@@ -4431,24 +4431,36 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Короткий кэш результата тяжёлого usp_LandingHotelSearch для статических улично
-    ''' лендингов (5 минут). Цель владельца — уложить ответ страницы в 100 мс: сам
-    ''' usp занимает ~80–150 мс, поэтому на повторных просмотрах тот же результат
-    ''' берётся из HttpRuntime.Cache. Ключ — адрес страницы (PathAndQuery содержит
-    ''' page/сортировку/фильтры/даты) + street_id + PageSize. Только nocache=1 кэш обходит.
-    ''' Для живого поиска и остальных лендингов поведение не меняется.
+    ''' Короткий кэш результата тяжёлого usp_LandingHotelSearch для статических уличных
+    ''' и городских лендингов (5 минут). Цель владельца — уложить ответ страницы в 100 мс:
+    ''' на улицах сам usp занимает ~80–150 мс, а общегородская Москва — ~0,7–0,9 с,
+    ''' поэтому на повторных просмотрах тот же результат берётся из HttpRuntime.Cache.
+    ''' Ключ — адрес страницы (PathAndQuery содержит page/сортировку/фильтры/даты) +
+    ''' street_id или city_id + PageSize. Только nocache=1 кэш обходит. Для живого
+    ''' поиска, Островка и остальных лендингов поведение не меняется.
     ''' </summary>
     Private Function RunLandingSearchCached(lat As Double, lng As Double, radius As Double,
                                             starsCsv As String, typesCsv As String, amenitiesCsv As String,
                                             priceMin As Double?, priceMax As Double?,
                                             sortBy As String, pageNumber As Integer) As LandingSearchResult
-        If ResolvedStreetId <= 0 OrElse ShouldUseLiveYandexSearch() OrElse Q("nocache") = "1" Then
+        ' Городская посадочная теперь тоже общегородская: Москва отдаёт больше тысячи
+        ' отелей в радиусе 50 км, и usp_LandingHotelSearch занимает ~0.7–0.9 с на
+        ' каждом запросе. После первого расчёта короткий кэш отдаёт ту же выборку мгновенно.
+        ' Города Островка не кэшируем: у них живой партнёрский список и свои цены.
+        Dim cacheableCity As Boolean = IsPlainCityLanding() AndAlso Not UsesOstrovokFeed()
+        If (ResolvedStreetId <= 0 AndAlso Not cacheableCity) OrElse ShouldUseLiveYandexSearch() OrElse Q("nocache") = "1" Then
             Return RunLandingSearch(lat, lng, radius, starsCsv, typesCsv, amenitiesCsv,
                                     priceMin, priceMax, sortBy, pageNumber)
         End If
 
-        Dim key As String = "landing_street_search|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture) &
-                            "|" & PageSize.ToString(CultureInfo.InvariantCulture) & "|" & Request.Url.PathAndQuery
+        Dim scope As String
+        If ResolvedStreetId > 0 Then
+            scope = "landing_street_search|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture)
+        Else
+            scope = "landing_city_search|" & ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+        End If
+        Dim key As String = scope & "|" & PageSize.ToString(CultureInfo.InvariantCulture) &
+                            "|" & Request.Url.PathAndQuery
         Dim cached As LandingSearchResult = TryCast(HttpRuntime.Cache(key), LandingSearchResult)
         If cached IsNot Nothing Then
             ' В комментарии страницы этот показатель значит время именно SQL-поиска;
