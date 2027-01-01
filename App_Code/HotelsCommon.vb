@@ -13481,17 +13481,12 @@ namespace HotelsApp
         ''' названию молча терял бы страну. По этим же кодам в bigdata.dbo.Hotels лежит
         ''' country_code, см. GetAllCountries ниже.
         '''
-        ''' RU Россия, GE Грузия, KZ Казахстан, BY Беларусь, TJ Таджикистан, MD Молдова,
-        ''' KG Киргизия, AZ Азербайджан, AE ОАЭ, TH Таиланд, TR Турция, MA Марокко,
-        ''' CN Китай, EG Египет, UZ Узбекистан, AM Армения, VN Вьетнам, ID Индонезия,
-        ''' MV Мальдивы, TN Тунис, MX Мексика, DO Доминикана, TZ Танзания, KE Кения,
-        ''' IN Индия, LK Шри-Ланка.
+        ''' 01.01.2027: в каталоге стран оставлены только Россия, Беларусь, Казахстан,
+        ''' Узбекистан и Грузия — по просьбе владельца. Остальные направления из /catalog
+        ''' больше не показываются (сами страницы регионов/городов при этом не удалены).
         ''' </summary>
         Private Shared ReadOnly CatalogCountryIsoCodes As String() = {
-            "RU", "GE", "KZ", "BY", "TJ", "MD", "KG", "AZ",
-            "AE", "TH", "TR", "MA", "CN", "EG", "UZ", "AM",
-            "VN", "ID", "MV", "TN", "MX", "DO", "TZ", "KE",
-            "IN", "LK"
+            "RU", "BY", "KZ", "UZ", "GE"
         }
 
         Public Shared Function GetAllCountries() as List(Of CountryListItem)
