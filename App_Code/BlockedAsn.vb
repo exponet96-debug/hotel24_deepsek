@@ -6,10 +6,10 @@ Imports System.Net.Sockets
 Imports System.Web
 
 ''' <summary>
-''' Сети AS26548 PureVoltage Hosting Inc., AS6079 и AS5089 — отказ 403 на всём сайте.
+''' Сети AS26548 PureVoltage Hosting Inc., AS6079, AS5089 и AS6739 — отказ 403 на всём сайте.
 '''
-''' Списки лежат рядом, в blocked-asn-26548.txt, blocked-asn-6079.txt и
-''' blocked-asn-5089.txt: строки вида
+''' Списки лежат рядом, в blocked-asn-26548.txt, blocked-asn-6079.txt,
+''' blocked-asn-5089.txt и blocked-asn-6739.txt: строки вида
 ''' "2.27.84.0/24" и "2602:f5e5::/36". В Global.asax такое не записать: там сравнение по началу строки, а
 ''' здесь нужны настоящие CIDR — и /22, и /21, и шестнадцатеричные IPv6, где сравнение по
 ''' строке давало бы и лишние адреса, и пропуски.
@@ -24,7 +24,7 @@ Imports System.Web
 ''' </summary>
 Public NotInheritable Class BlockedAsn
 
-    Private Shared ReadOnly FileNames As String() = {"blocked-asn-26548.txt", "blocked-asn-6079.txt", "blocked-asn-5089.txt"}
+    Private Shared ReadOnly FileNames As String() = {"blocked-asn-26548.txt", "blocked-asn-6079.txt", "blocked-asn-5089.txt", "blocked-asn-6739.txt"}
 
     Private Class Range
         Public Address As Byte()
