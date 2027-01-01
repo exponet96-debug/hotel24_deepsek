@@ -243,7 +243,7 @@
             <% For Each city In Cities %>
             <a class="street-chip" href="<%= CityHref(city) %>">
                 <%= H(city.CityName) %>
-                <span class="street-chip-count"><%= H(HotelsFormat.PluralHotelsCount(city.HotelCount)) %></span>
+                <% If city.HotelCount > 0 Then %><span class="street-chip-count"><%= H(HotelsFormat.PluralHotelsCount(city.HotelCount)) %></span><% End If %>
             </a>
             <% Next %>
         </div>

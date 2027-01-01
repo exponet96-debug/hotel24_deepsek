@@ -131,21 +131,55 @@ Public Class PartCitiesCatalog
             pageNumber = 1
         End If
 
-        ' В каталоге региона показываем только города с city.count_hotels > 5: это
-        ' материализованный счётчик bigdata.Hotels в 2 км от центра, его обновляет
-        ' usp_UpdateCityCountHotels. SQL уже отбирает города по порогу и возвращает
-        ' count_hotels в PartCityListItem.HotelCount — им же показываем число на карточке.
-        ' Забираем все прошедшие порог города региона, а на страницы режем уже здесь,
-        ' чтобы "Найдено городов" и пагинация считались по реально видимому списку.
+        ' Российские города (bigdata-фид): порог city.count_hotels > 5 и признак
+        ' has_fresh_hotels_2_5km = 1 (минимум 5 свежих объектов в радиусе 2,5 км).
+        ' SQL уже отбирает города по этим условиям и возвращает count_hotels в
+        ' PartCityListItem.HotelCount — им же показываем число на карточке.
+        ' Для стран Островка источник выдачи — партнёрский фид, а не bigdata, поэтому
+        ' эти условия к ним неприменимы: там показываем только областной центр.
+        ' Забираем все города региона и режем на страницы уже здесь, чтобы
+        ' "Найдено городов" и пагинация считались по реально видимому списку.
         Dim result As HotelsDb.PartCitiesPageResult =
             HotelsDb.GetCitiesForPart(partId, searchQuery, letter, SelectedPartAreaId, sortBy, 1, AllCitiesPageSize)
 
         Dim matchingCities As List(Of HotelsDb.PartCityListItem) = result.Items
 
-        ' Областной центр показывается отдельной строкой над сеткой и из неё исключается.
-        ' Его объект кэшируется на часы, поэтому сам счётчик читаем свежим из city:
-        ' если count_hotels <= 5 или центра нет, областной центр тоже не показываем.
-        If RegionalCapitalCity IsNot Nothing Then
+        If HotelsDb.UsesOstrovokFeed(ResolvedCountryId) Then
+            ' Островок (Беларусь, Казахстан, Узбекистан, Грузия и др.): в каталоге городов
+            ' региона оставляем ТОЛЬКО областной центр (parts.obl_center). Остальные города
+            ' региона не показываем; count_hotels и has_fresh_hotels_2_5km — признаки
+            ' bigdata-фида, к Островку не применяются. Без областного центра список пуст.
+            AvailablePartAreas = New List(Of HotelsDb.PartAreaListItem)()
+            AvailableLetterSet = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            matchingCities = New List(Of HotelsDb.PartCityListItem)()
+            If RegionalCapitalCity IsNot Nothing Then
+                Dim centerCity As HotelsDb.PartCityListItem = RegionalCapitalCity
+                RegionalCapitalCity = Nothing
+                Dim centerMatches As Boolean = True
+                Dim searchClean As String = If(searchQuery, "").Trim()
+                If searchClean.Length > 0 AndAlso
+                   centerCity.CityName.IndexOf(searchClean, StringComparison.OrdinalIgnoreCase) < 0 Then
+                    centerMatches = False
+                End If
+                Dim letterClean As String = If(letter, "").Trim()
+                If letterClean.Length > 0 AndAlso
+                   Not centerCity.CityName.StartsWith(letterClean.Substring(0, 1), StringComparison.OrdinalIgnoreCase) Then
+                    centerMatches = False
+                End If
+                If centerCity.CityName.Length > 0 Then
+                    AvailableLetterSet.Add(centerCity.CityName.Substring(0, 1).ToUpperInvariant())
+                End If
+                If centerMatches Then
+                    Dim centerCount As Integer? = HotelsDb.GetCityCountHotels(centerCity.CityId, includeHidden:=True)
+                    centerCity.HotelCount = If(centerCount.HasValue, centerCount.Value, 0)
+                    matchingCities.Add(centerCity)
+                End If
+            End If
+        ElseIf RegionalCapitalCity IsNot Nothing Then
+            ' Российская область: областной центр показывается отдельной строкой над сеткой
+            ' и из неё исключается. Его объект кэшируется на часы, поэтому сам счётчик
+            ' читаем свежим из city: если count_hotels <= 5 или город скрыт признаком
+            ' has_fresh_hotels_2_5km, областной центр тоже не показываем.
             Dim capitalId As Integer = RegionalCapitalCity.CityId
             Dim capitalCount As Integer? = HotelsDb.GetCityCountHotels(capitalId)
             If Not capitalCount.HasValue OrElse capitalCount.Value <= 5 Then
