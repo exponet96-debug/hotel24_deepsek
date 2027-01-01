@@ -1,7 +1,7 @@
 -- Новый пересчёт z217499.dbo.city.count_hotels — по адресу, а не по радиусу.
 --
 -- Что считается:
---   1) только гостиницы, у которых в адресе (components kind='locality', locale='ru',
+--   1) объекты размещения, у которых в адресе (components kind='locality', locale='ru',
 --      заранее разложен в bigdata.dbo.Hotels.locality_ru) есть этот город/посёлок.
 --      Название сравнивается без учёта регистра и разницы ё/е; стандартная приставка
 --      типа населённого пункта отбрасывается: «Андреевка», «рабочий посёлок Андреевка»,
@@ -11,10 +11,9 @@
 --   2) цена свежая: price IS NOT NULL, price_updated_at заполнена и не старше
 --      14 суток (SYSUTCDATETIME), т.е. окно «2 недели». NULL-отметка НЕ считается
 --      свежей; это осознанно строже, чем в старом лендинговом фильтре.
---   3) не квартира/апартаменты. В фиде это один тип apartment: функция
---      fn_GetAccommodationTypeRu переводит его в «Апартаменты», а старый скрипт
---      fix_types_json.sql сопоставляет «Квартира» с тем же кодом apartment.
---      «Апарт-отель» — отдельный код apart-hotel, это гостиница, его НЕ исключаем.
+--   3) учитываются ВСЕ категории размещения, включая апартаменты и квартиры
+--      (в фиде это тип apartment; «Квартира» старый fix_types_json.sql сопоставляет
+--      с тем же apartment). Фильтра по types_json/type_hotel больше нет.
 --
 -- Для каждого города России (и любого другого при @CountryId = NULL) поле
 -- пересчитывается заново: 0, если подходящих гостиниц в адресе с таким locality нет.
@@ -62,9 +61,6 @@ BEGIN
       AND h.price IS NOT NULL
       AND h.price_updated_at IS NOT NULL
       AND h.price_updated_at >= DATEADD(DAY, -@FreshPriceDays, SYSUTCDATETIME())
-      AND LOWER(ISNULL(
-              [z217499].[dbo].[fn_GetAccommodationTypeRu](JSON_VALUE(h.types_json, '$[0]')),
-              N'')) <> N'апартаменты'
     GROUP BY LTRIM(RTRIM(h.locality_ru));
 
     -- Нормализованное имя населённого пункта: убрать только стандартную приставку
