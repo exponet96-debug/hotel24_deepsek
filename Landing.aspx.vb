@@ -1721,11 +1721,13 @@ Public Class Landing
         ResolvedPartId = coords.PartId
         ResolvedPartName = coords.PartName
 
-        ' 01.01.2027: у города с count_hotels=0 городского лендинга быть не должно.
+        ' 01.01.2027: у РОССИЙСКОГО города с count_hotels=0 городского лендинга быть не должно.
         ' Постоянный редирект на каталог городов его области (city.part → parts.id);
         ' если области нет — на каталог страны; если нет и страны — в общий каталог.
-        ' Только для обычного города: у улицы/метро/вокзала своя точка и своя выдача.
-        If IsPlainCityLanding() Then
+        ' Только для обычного города и только для России (IsRussianCity): города Островка
+        ' (зарубежные страны) остаются на своём лендинге и отдают 200 при любом count_hotels.
+        ' У улицы/метро/вокзала своя точка и своя выдача — их не перенаправляем.
+        If IsPlainCityLanding() AndAlso IsRussianCity() Then
             Dim cityCountHotels As Integer? = HotelsDb.GetCityCountHotels(ResolvedCityId, includeHidden:=True)
             If cityCountHotels.HasValue AndAlso cityCountHotels.Value = 0 Then
                 Dim target As String = "/catalog"
