@@ -6,10 +6,10 @@ Imports System.Net.Sockets
 Imports System.Web
 
 ''' <summary>
-''' Сети AS26548 PureVoltage Hosting Inc. — отказ 403 на всём сайте.
+''' Сети AS26548 PureVoltage Hosting Inc. и AS6079 — отказ 403 на всём сайте.
 '''
-''' Список лежит рядом, в blocked-asn-26548.txt: строки вида "2.27.84.0/24" и
-''' "2602:f5e5::/36". В Global.asax такое не записать: там сравнение по началу строки, а
+''' Списки лежат рядом, в blocked-asn-26548.txt и blocked-asn-6079.txt: строки вида
+''' "2.27.84.0/24" и "2602:f5e5::/36". В Global.asax такое не записать: там сравнение по началу строки, а
 ''' здесь нужны настоящие CIDR — и /22, и /21, и шестнадцатеричные IPv6, где сравнение по
 ''' строке давало бы и лишние адреса, и пропуски.
 '''
@@ -18,12 +18,12 @@ Imports System.Web
 ''' «ru + пустой Referer + Россия» сильнее и здесь, иначе живому человеку из закрытой
 ''' сети отказали бы за то, что он пришёл из закрытой сети.
 '''
-''' Список читается один раз за жизнь приложения. Нет файла — нет запрета: правило не
-''' должно ронять сайт из-за пропавшего txt.
+''' Списки читаются один раз за жизнь приложения. Нет файла — нет запрета по нему:
+''' правило не должно ронять сайт из-за пропавшего txt.
 ''' </summary>
 Public NotInheritable Class BlockedAsn
 
-    Private Const FileName As String = "blocked-asn-26548.txt"
+    Private Shared ReadOnly FileNames As String() = {"blocked-asn-26548.txt", "blocked-asn-6079.txt"}
 
     Private Class Range
         Public Address As Byte()
@@ -35,52 +35,54 @@ Public NotInheritable Class BlockedAsn
     Private Shared Function LoadRanges() As List(Of Range)
         Dim result As New List(Of Range)()
 
-        Try
-            Dim path As String = System.IO.Path.Combine(HttpRuntime.AppDomainAppPath, "App_Code", FileName)
+        For Each fileName As String In FileNames
+            Try
+                Dim path As String = System.IO.Path.Combine(HttpRuntime.AppDomainAppPath, "App_Code", fileName)
 
-            If Not System.IO.File.Exists(path) Then
-                Return result
-            End If
-
-            For Each line As String In System.IO.File.ReadAllLines(path)
-                Dim entry As String = line.Trim()
-
-                If entry.Length = 0 OrElse entry.StartsWith("#") Then
+                If Not System.IO.File.Exists(path) Then
                     Continue For
                 End If
 
-                Dim parts As String() = entry.Split("/"c)
+                For Each line As String In System.IO.File.ReadAllLines(path)
+                    Dim entry As String = line.Trim()
 
-                If parts.Length = 0 Then
-                    Continue For
-                End If
-
-                Dim address As IPAddress = Nothing
-
-                If Not IPAddress.TryParse(parts(0), address) Then
-                    Continue For
-                End If
-
-                Dim bits As Integer = If(address.AddressFamily = AddressFamily.InterNetwork, 32, 128)
-
-                If parts.Length > 1 Then
-                    Dim parsed As Integer
-
-                    If Not Integer.TryParse(parts(1), parsed) OrElse parsed < 0 OrElse parsed > bits Then
+                    If entry.Length = 0 OrElse entry.StartsWith("#") Then
                         Continue For
                     End If
 
-                    bits = parsed
-                End If
+                    Dim parts As String() = entry.Split("/"c)
 
-                Dim item As New Range()
-                item.Address = address.GetAddressBytes()
-                item.PrefixLength = bits
-                result.Add(item)
-            Next
-        Catch
-            ' Файла нет или он не читается — запрета по этому списку просто не будет.
-        End Try
+                    If parts.Length = 0 Then
+                        Continue For
+                    End If
+
+                    Dim address As IPAddress = Nothing
+
+                    If Not IPAddress.TryParse(parts(0), address) Then
+                        Continue For
+                    End If
+
+                    Dim bits As Integer = If(address.AddressFamily = AddressFamily.InterNetwork, 32, 128)
+
+                    If parts.Length > 1 Then
+                        Dim parsed As Integer
+
+                        If Not Integer.TryParse(parts(1), parsed) OrElse parsed < 0 OrElse parsed > bits Then
+                            Continue For
+                        End If
+
+                        bits = parsed
+                    End If
+
+                    Dim item As New Range()
+                    item.Address = address.GetAddressBytes()
+                    item.PrefixLength = bits
+                    result.Add(item)
+                Next
+            Catch
+                ' Файла нет или он не читается — запрета по этому списку просто не будет.
+            End Try
+        Next
 
         Return result
     End Function
