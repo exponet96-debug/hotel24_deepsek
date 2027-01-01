@@ -771,9 +771,9 @@ Public Class Landing
         ' или неизвестный вариант просто не кэшируем, чтобы не смешать сетку и список.
         If Request.Cookies("hotelCardView") IsNot Nothing Then Return Nothing
         If Not Regex.IsMatch(original, "^/[a-z0-9_-]+/[0-9]+$", RegexOptions.IgnoreCase) Then Return Nothing
-        ' v2: 01.01.2027 FreshPriceWindowDays изменён с 1 на 10 суток; готовый HTML
-        ' со старой однодневной выдачей не должен отдаваться до истечения его TTL.
-        Return "landing_city_html_v2|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
+        ' v3: 01.01.2027 окно свежести 2 недели и показ всех типов (включая апартаменты);
+        ' готовый HTML v2 посчитан по прежним правилам и до истечения TTL не отдаётся.
+        Return "landing_city_html_v3|" & Request.Url.Host.ToLowerInvariant() & "|" & original.ToLowerInvariant()
     End Function
 
     Protected Overrides Sub Render(writer As HtmlTextWriter)
@@ -2235,22 +2235,6 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Апартаменты/квартиры в обычной выдаче лендинга не показываем (страница про гостиницы).
-    ''' API отдаёт тип по-русски ("Апартаменты", "Квартира"), а не ключом "apartment" —
-    ''' поэтому сверяем и ключ, и подписи; "Апарт-отель" (отель) не исключаем.
-    ''' </summary>
-    Private Shared Function IsApartmentStay(accommType As String) As Boolean
-        Dim value As String = If(accommType, "").Trim()
-        If value.Length = 0 Then
-            Return False
-        End If
-
-        Return String.Equals(value, "apartment", StringComparison.OrdinalIgnoreCase) OrElse
-               String.Equals(value, "апартаменты", StringComparison.OrdinalIgnoreCase) OrElse
-               String.Equals(value, "квартира", StringComparison.OrdinalIgnoreCase)
-    End Function
-
-    ''' <summary>
     ''' Поисковый робот (по User-Agent). Нужен, чтобы отдать ему список гостиниц в HTML
     ''' сразу, а не скелетон: JavaScript робот не выполняет и карточек не увидит.
     ''' Список маркеров — по тем же ботам, что исключает IisLogStats (HourSkipAgents) и
@@ -2459,13 +2443,12 @@ Public Class Landing
                 hotel.DistanceKm = HotelsDb.HaversineDistanceKm(lat, lng, hotel.Latitude, hotel.Longitude)
             Next
 
-            ' Те же фильтры, что и у финальной выдачи (круг, а не квадрат bbox; фото, цена,
-            ' не апартаменты) — «набралось достаточно» значит ровно то, что увидит человек.
+            ' Те же фильтры, что и у финальной выдачи (круг, а не квадрат bbox; фото, цена) —
+            ' «набралось достаточно» значит ровно то, что увидит человек, включая все типы.
             Dim filteredAttempt As List(Of YandexHotel) = attempt.
                 Where(Function(h) h.DistanceKm.HasValue AndAlso h.DistanceKm.Value <= candidateRadius).
                 Where(Function(h) Not String.IsNullOrEmpty(h.ImageUrl)).
                 Where(Function(h) h.Price.HasValue).
-                Where(Function(h) Not IsApartmentStay(h.AccommType)).
                 ToList()
 
             ' НАКАПЛИВАЕМ результаты всех ступеней, а не берём последнюю: у Яндекса в
@@ -2524,16 +2507,9 @@ Public Class Landing
         ' Без цены гостиницу тоже не показываем — та же причина (фильтр до подсчёта total/пагинации).
         YandexResults = YandexResults.Where(Function(h) h.Price.HasValue).ToList()
 
-        ' Апартаменты в обычной выдаче лендинга не показываем: страница про гостиницы, а
-        ' апартаменты — отдельный тип жилья. В сайдбаре тип остаётся и включается по прямому
-        ' выбору: с отмеченным типом эта ветка вообще не работает (см. ShouldUseLiveYandexSearch —
-        ' выбор типа уводит выдачу в локальную, bigdata-ветку, где то же правило живёт в самой
-        ' процедуре, см. fix_usp_LandingHotelSearch_no_apartments.sql). Фильтруем до подсчёта
-        ' total/пагинации — по той же причине, что фото и цену выше.
-        ' "apart-hotel" (Апарт-отель) не трогаем: это гостиница, а не квартира.
-        YandexResults = YandexResults.
-            Where(Function(h) Not IsApartmentStay(h.AccommType)).
-            ToList()
+        ' 01.01.2027: апартаменты и квартиры больше не скрываем — на лендингах сразу
+        ' показываются все типы размещения, наравне с отелями. Тип остаётся в сайдбаре
+        ' обычным фильтром; локальная SQL-ветка также больше не исключает их по умолчанию.
 
         Select Case sortKey
             Case "distance_desc"
@@ -2600,7 +2576,7 @@ Public Class Landing
             dbg.AppendLine("=== сырой ответ hotels/search (как отдал Яндекс) ===")
             dbg.AppendLine(rawSearchResponse)
             dbg.AppendLine()
-            dbg.AppendLine("=== после фильтров лендинга (фото, цена, не апартаменты) ===")
+            dbg.AppendLine("=== после фильтров лендинга (фото, цена; все типы, включая апартаменты) ===")
             dbg.AppendLine("отелей: " & totalCount & " · страниц: " & totalPages)
             YandexDebugText = dbg.ToString()
         End If
@@ -2723,23 +2699,7 @@ Public Class Landing
     ''' кэша описаний (OstrovokHotelInfo) и запросом hotel/info к API: в ответе поиска её
     ''' нет вовсе. Возвращает тот же List(Of YandexHotel), поэтому карточки, фильтры и
     ''' пагинация дальше не меняются.
-    ''' </summary>    ''' <summary>
-    ''' Похож ли слаг гостиницы Островка на квартиру/апартаменты. Нужно только для
-    ''' порядка запросов hotel/info: такие гостиницы лендинг всё равно отсекает
-    ''' (IsApartmentStay), а в выдаче Островка их почти половина.
     ''' </summary>
-    Private Shared Function LooksLikeApartmentSlug(slug As String) As Boolean
-        Dim value As String = If(slug, "").ToLowerInvariant()
-        If value.Length = 0 Then
-            Return False
-        End If
-        For Each marker As String In New String() {"_flat", "flat_", "apartment", "apartament", "kvartir", "studiya", "studio"}
-            If value.Contains(marker) Then
-                Return True
-            End If
-        Next
-        Return False
-    End Function
 
     Private Function LoadOstrovokLandingHotels(lat As Double, lng As Double, checkIn As String, checkOut As String,
                                                adults As Integer, starsList As List(Of String),
@@ -2810,12 +2770,11 @@ Public Class Landing
         ' Чего нет в кэше — спрашиваем у API (hotel/info), не больше OstrovokLandingInfoLimit
         ' за запрос и только пока описаний мало (OstrovokLandingInfoTarget). Запрошенные
         ' складываем в базу (OstrovokHotelInfo) — от запроса к запросу выдача наполняется.
-        ' Сначала — те, чей слаг не выглядит как квартира: апартаменты лендинг всё равно
-        ' отсекает (IsApartmentStay), а в выдаче Островка их почти половина, и запросы
-        ' hotel/info на них тратили бы лимит частоты впустую.
+        ' 01.01.2027: квартиры и апартаменты больше не отсекаются и не откладываются в
+        ' конец очереди — лендинг показывает все типы сразу, поэтому порядок выдачи
+        ' Островка сохраняем как есть.
         Dim needInfo As List(Of OstrovokSerpHotel) = missing.
             Where(Function(h) Not infoByHid.ContainsKey(h.Hid) AndAlso Not String.IsNullOrEmpty(h.IdSlug)).
-            OrderBy(Function(h) If(LooksLikeApartmentSlug(h.IdSlug), 1, 0)).
             Take(OstrovokLandingInfoLimit).ToList()
 
         If needInfo.Count > 0 AndAlso infoByHid.Count < OstrovokLandingInfoTarget Then
@@ -4530,13 +4489,13 @@ Public Class Landing
                                     priceMin, priceMax, sortBy, pageNumber)
         End If
 
-        ' v2: ключи поисковой выдачи версии 2 — после смены окна свежести 1→10 суток
-        ' старые записи (в т.ч. уличные) посчитаны по прежнему окну и не переиспользуются.
+        ' v3: после смены окна свежести на 2 недели и включения всех типов старые
+        ' записи (в т.ч. уличные) не переиспользуются.
         Dim scope As String
         If ResolvedStreetId > 0 Then
-            scope = "landing_street_search_v2|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture)
+            scope = "landing_street_search_v3|" & ResolvedStreetId.ToString(CultureInfo.InvariantCulture)
         Else
-            scope = "landing_city_search_v2|" & ResolvedCityId.ToString(CultureInfo.InvariantCulture)
+            scope = "landing_city_search_v3|" & ResolvedCityId.ToString(CultureInfo.InvariantCulture)
         End If
         Dim key As String = scope & "|" & PageSize.ToString(CultureInfo.InvariantCulture) &
                             "|" & Request.Url.PathAndQuery
@@ -4650,8 +4609,8 @@ Public Class Landing
     End Function
 
     ''' <summary>
-    ''' Сколько дней цена считается свежей в выдаче лендингов. Десять суток — по просьбе
-    ''' владельца (было 1, до того 3/5/7). Окно применяется ко всем лендингам, а
+    ''' Сколько дней цена считается свежей в выдаче лендингов. Четырнадцать суток
+    ''' (2 недели) — по просьбе владельца (было 10, до того 1/3/5/7). Окно применяется ко всем лендингам, а
     ''' требование непустой отметки времени остаётся отдельным признаком
     ''' RequireFreshPriceStampForSearch (см. ниже).
     '''
@@ -4661,7 +4620,7 @@ Public Class Landing
     ''' (сейчас он стоит только на обычной странице города). Полный разбор — в шапке
     ''' fix_usp_LandingHotelSearch_fresh_price.sql.
     ''' </summary>
-    Private Const FreshPriceWindowDays As Integer = 10
+    Private Const FreshPriceWindowDays As Integer = 14
 
     ''' <summary>
     ''' Фильтр по свежести цены — на ВСЕХ лендингах, включая лендинги точки (улица, метро,
@@ -5717,15 +5676,10 @@ Public Class Landing
     ''' в них должна совпадать с выбранной на странице. Цены на самих метках при этом
     ''' фидовые: карта грузит их по bbox и без дат.
     '''
-    ''' hideApartments — апартаменты на метках показывать только когда тип выбран. Решает
-    ''' страница, а не карта: по фиду Островка работает ещё и страница живого поиска, где
-    ''' апартаменты показываются наравне с остальными. Флаг снимается, как только тип на
-    ''' странице выбран, — тогда метки и выдача показывают одно и то же.
-    '''
-    ''' На лендингах Островка флаг снят ВСЕГДА: тамошняя выдача апартаменты больше не
-    ''' прячет (см. usp_OstrovokLandingHotelSearch). Оставь его здесь — и карта при сдвиге
-    ''' показывала бы меньше, чем страница, то есть ровно то расхождение, против которого
-    ''' флаг и заводили, только наоборот.
+    ''' hideApartments — с 01.01.2027 ВСЕГДА false: лендинг показывает все типы, включая
+    ''' апартаменты и квартиры, сразу, поэтому метки карты не должны скрывать их даже
+    ''' при пустом выборе типа. Флаг оставлен в формате window.temp для совместимости JS;
+    ''' при сдвиге/зуме карты он тоже уходит нулём, и карта показывает столько же, сколько список.
     '''
     ''' Возвращает чистый JSON (не "var temp = ...;") — используется как значение атрибута
     ''' data-temp на скрытом элементе в разметке (#mapTempData), а не инлайновым &lt;script&gt;:
@@ -5749,7 +5703,7 @@ Public Class Landing
             """dataSource"":" & HotelsFormat.JsString(If(UsesOstrovokFeed(), "ostrovok", "bigdata")) & "," &
             """countryCode"":" & HotelsFormat.JsString(If(UsesOstrovokFeed(), OstrovokCountryCode(), "")) & "," &
             """currency"":" & HotelsFormat.JsString(If(UsesOstrovokFeed(), SelectedOstrovokCurrency(), "")) & "," &
-            """hideApartments"":" & If(UsesOstrovokFeed(), "false", If(ReadSelectedTypes().Count = 0, "true", "false")) & "," &
+            """hideApartments"":false," &
             """feedCurrency"":" & HotelsFormat.JsString(If(UsesOstrovokFeed(), FeedCurrencyFilter(), "")) & "," &
             """geoId"":" & LandingGeoId.ToString(CultureInfo.InvariantCulture) & "," &
             """ownHotelPage"":" & If(UsesOwnHotelPageLinks(), "true", "false") & "," &
