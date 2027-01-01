@@ -13798,7 +13798,7 @@ namespace HotelsApp
             Public Property CityName As String = ""
             Public Property CityUrl As String = ""
             ' Число гостиниц у города. В каталоге городов региона (PartCities.aspx) это
-            ' city.count_hotels — количество объектов bigdata.Hotels в 2 км от центра,
+            ' city.count_hotels — количество объектов bigdata.Hotels с ценой в радиусе 2,5 км от центра,
             ' которое обновляет usp_UpdateCityCountHotels. В остальных местах, где класс
             ' переиспользуется без этого поля, остаётся 0 по умолчанию.
             Public Property HotelCount As Integer = 0
