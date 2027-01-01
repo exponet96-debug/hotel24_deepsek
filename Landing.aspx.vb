@@ -1721,15 +1721,23 @@ Public Class Landing
         ResolvedPartId = coords.PartId
         ResolvedPartName = coords.PartName
 
-        ' 01.01.2027: у РОССИЙСКОГО города с count_hotels=0 городского лендинга быть не должно.
-        ' Постоянный редирект на каталог городов его области (city.part → parts.id);
-        ' если области нет — на каталог страны; если нет и страны — в общий каталог.
-        ' Только для обычного города и только для России (IsRussianCity): города Островка
-        ' (зарубежные страны) остаются на своём лендинге и отдают 200 при любом count_hotels.
-        ' У улицы/метро/вокзала своя точка и своя выдача — их не перенаправляем.
-        If IsPlainCityLanding() AndAlso IsRussianCity() Then
-            Dim cityCountHotels As Integer? = HotelsDb.GetCityCountHotels(ResolvedCityId, includeHidden:=True)
-            If cityCountHotels.HasValue AndAlso cityCountHotels.Value = 0 Then
+        ' 01.01.2027: городской лендинг с count_hotels=0 есть только у России. Для стран
+        ' Островка наоборот: в каталоге остаётся только областной центр (parts.obl_center),
+        ' а ВСЕ ОСТАЛЬНЫЕ города — 301 на область города (city.part → parts.id), если
+        ' области нет — на страну, если нет и страны — в общий каталог. Островок не
+        ' смотрит на count_hotels: он считается по bigdata, а не по партнёрскому фиду.
+        ' Только для обычного города: у улицы/метро/вокзала своя точка и своя выдача.
+        If IsPlainCityLanding() Then
+            Dim shouldRedirect As Boolean = False
+            If IsRussianCity() Then
+                Dim cityCountHotels As Integer? = HotelsDb.GetCityCountHotels(ResolvedCityId, includeHidden:=True)
+                shouldRedirect = cityCountHotels.HasValue AndAlso cityCountHotels.Value = 0
+            ElseIf HotelsDb.UsesOstrovokFeed(ResolvedCountryId) Then
+                Dim isRegionalCenter As Boolean = coords.PartOblCenterCityId > 0 AndAlso
+                    coords.PartOblCenterCityId = ResolvedCityId
+                shouldRedirect = Not isRegionalCenter
+            End If
+            If shouldRedirect Then
                 Dim target As String = "/catalog"
                 If ResolvedCountryId > 0 Then
                     Dim countryPath As String = "/catalog/" & HotelsFormat.UrlSlug(ResolvedCountryUrl) & "/" &
