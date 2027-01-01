@@ -1721,6 +1721,29 @@ Public Class Landing
         ResolvedPartId = coords.PartId
         ResolvedPartName = coords.PartName
 
+        ' 01.01.2027: у города с count_hotels=0 городского лендинга быть не должно.
+        ' Постоянный редирект на каталог городов его области (city.part → parts.id);
+        ' если области нет — на каталог страны; если нет и страны — в общий каталог.
+        ' Только для обычного города: у улицы/метро/вокзала своя точка и своя выдача.
+        If IsPlainCityLanding() Then
+            Dim cityCountHotels As Integer? = HotelsDb.GetCityCountHotels(ResolvedCityId, includeHidden:=True)
+            If cityCountHotels.HasValue AndAlso cityCountHotels.Value = 0 Then
+                Dim target As String = "/catalog"
+                If ResolvedCountryId > 0 Then
+                    Dim countryPath As String = "/catalog/" & HotelsFormat.UrlSlug(ResolvedCountryUrl) & "/" &
+                        ResolvedCountryId.ToString(CultureInfo.InvariantCulture)
+                    target = countryPath
+                    If ResolvedPartId > 0 AndAlso Not String.IsNullOrWhiteSpace(ResolvedPartName) Then
+                        target = countryPath & "/part/" &
+                            HttpUtility.UrlPathEncode(HotelsFormat.Slugify(ResolvedPartName)) & "/" &
+                            ResolvedPartId.ToString(CultureInfo.InvariantCulture)
+                    End If
+                End If
+                Response.RedirectPermanent(target, True)
+                Return
+            End If
+        End If
+
         ' Улица без предложного падежа (street.street_pred пуст в БД) — 301 на город.
         '
         ' Предложный падеж — это весь заголовок такой страницы: "Гостиницы на улице

@@ -12033,13 +12033,13 @@ namespace HotelsApp
                 "[city].[city_pred], ISNULL([city].[city_rod], [city].[city]) AS city_rod, " &
                 "[city].[city2], " &
                 "[city].[part] AS part_id, [pt].[part] AS part_name, [pt].[obl_center] AS part_obl_center, " &
-                "[pt].[country] AS country_id, [co].[country] AS country_name, [co].[country2] AS country_url, " &
+                "[co].[id] AS country_id, [co].[country] AS country_name, [co].[country2] AS country_url, " &
                 "[ct].[city_type_pred] " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] AS [city] " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[" & PartsTableName & "] AS [pt] " &
                 "ON [pt].[id] = [city].[part] " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[" & CountriesTableName & "] AS [co] " &
-                "ON [co].[id] = [pt].[country] " &
+                "ON [co].[id] = CASE WHEN ISNULL([pt].[country], 0) > 0 THEN [pt].[country] ELSE [city].[country] END " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[city_type] AS [ct] " &
                 "ON [ct].[id] = [city].[city_type] " &
                 "WHERE [city].[city_id] = @cityId"
@@ -13679,12 +13679,14 @@ namespace HotelsApp
 
         ''' <summary>
         ''' Текущее значение city.count_hotels по одному городу (без кэша — его обновляет
-        ''' usp_UpdateCityCountHotels, и каталог должен видеть свежий порог сразу).
-        ''' Nothing — города нет или центр непригоден (count_hotels IS NULL).
+        ''' usp_RecalcCityCountHotels, и каталог должен видеть свежий порог сразу).
+        ''' Nothing — города нет, count_hotels IS NULL или (по умолчанию) город скрыт
+        ''' признаком has_fresh_hotels_2_5km. includeHidden:=True — вернуть сырой счётчик
+        ''' даже у скрытого города (нужно лендингу для редиректа при count_hotels=0).
         ''' Нужно для областного центра: сам объект GetRegionalCapitalCity кэшируется
         ''' на часы, а счётчик гостиниц в его кэше устаревал бы после пересчёта.
         ''' </summary>
-        Public Shared Function GetCityCountHotels(cityId As Integer) As Integer?
+        Public Shared Function GetCityCountHotels(cityId As Integer, Optional includeHidden As Boolean = False) As Integer?
             Dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
             If connStringSettings Is Nothing Then
                 Return Nothing
@@ -13694,7 +13696,7 @@ namespace HotelsApp
                 "SELECT [count_hotels] " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
                 "WHERE [city_id] = @cityId " &
-                "AND [has_fresh_hotels_2_5km] = 1"
+                If(includeHidden, "", "AND [has_fresh_hotels_2_5km] = 1")
 
             Using conn As New SqlConnection(connStringSettings.ConnectionString)
                 Using cmd As New SqlCommand(sql, conn)
