@@ -10471,7 +10471,7 @@ namespace HotelsApp
 
             dim isoCode as string = if(string.IsNullOrEmpty(countryCode), "RU", countryCode.Trim().ToUpperInvariant())
 
-            dim cacheKey as string = "nearby_cities_with_hotels|" & isoCode & "|" &
+            dim cacheKey as string = "nearby_cities_with_hotels_v2|" & isoCode & "|" &
                 Math.Round(centerLat, 2).ToString(CultureInfo.InvariantCulture) & "|" &
                 Math.Round(centerLng, 2).ToString(CultureInfo.InvariantCulture) & "|" & maxCount
             dim cached = TryCast(CacheGet(cacheKey), List(Of NearbyCityWithHotels))
@@ -10513,6 +10513,7 @@ namespace HotelsApp
                 "        = [a].[locality_name] COLLATE SQL_Latin1_General_CP1_CI_AS " &
                 "      AND [ct].[city2] IS NOT NULL AND [ct].[city2] <> '' " &
                 "      AND [ct].[lat_city] IS NOT NULL AND [ct].[lng_city] IS NOT NULL " &
+                "      AND [ct].[has_fresh_hotels_2_5km] = 1 " &
                 "    ORDER BY geography::Point([ct].[lat_city], [ct].[lng_city], 4326).STDistance(@center) " &
                 ") AS [c] " &
                 "WHERE [c].[city_id] IS NOT NULL " &
@@ -13692,7 +13693,8 @@ namespace HotelsApp
             Dim sql As String =
                 "SELECT [count_hotels] " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
-                "WHERE [city_id] = @cityId"
+                "WHERE [city_id] = @cityId " &
+                "AND [has_fresh_hotels_2_5km] = 1"
 
             Using conn As New SqlConnection(connStringSettings.ConnectionString)
                 Using cmd As New SqlCommand(sql, conn)
@@ -13841,6 +13843,7 @@ namespace HotelsApp
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
                 "WHERE [part] = @partId " &
                 "AND [count_hotels] > 5 " &
+                "AND [has_fresh_hotels_2_5km] = 1 " &
                 "AND (@search IS NULL OR UPPER([city]) LIKE '%' + UPPER(@search) + '%') " &
                 "AND (@letter IS NULL OR UPPER(LEFT([city], 1)) = @letter) " &
                 "AND (@partAreaId IS NULL OR [part_area_id] = @partAreaId) " &
@@ -13901,7 +13904,7 @@ namespace HotelsApp
             dim sql as string =
                 "SELECT [city], [city_id], [city2] " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
-                "WHERE [country] = @countryId " &
+                "WHERE [country] = @countryId AND [has_fresh_hotels_2_5km] = 1 " &
                 "ORDER BY [city]"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
@@ -13949,6 +13952,7 @@ namespace HotelsApp
                 "SELECT [obl_center] FROM [" & StreetDatabaseName & "].[dbo].[" & PartsTableName & "] " &
                 "WHERE [country] = @countryId" &
                 ") " &
+                "AND [has_fresh_hotels_2_5km] = 1 " &
                 "ORDER BY [city]"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
@@ -13985,7 +13989,7 @@ namespace HotelsApp
         ''' федеральному округу их региона (parts.fed_okrug → fed_okrugs.fed_okrug) — для галереи
         ''' городов на главной странице (Default.aspx), один слайдер на округ.
         ''' </summary>
-        Private Const RegionalCapitalsByFederalDistrictCacheKey As String = "regional_capitals_by_fed_district"
+        Private Const RegionalCapitalsByFederalDistrictCacheKey As String = "regional_capitals_by_fed_district_v2"
 
         Public Shared Function GetRussianRegionalCapitalsByFederalDistrict() as List(Of FederalDistrictCities)
             dim cached = TryCast(CacheGet(RegionalCapitalsByFederalDistrictCacheKey), List(Of FederalDistrictCities))
@@ -14007,6 +14011,7 @@ namespace HotelsApp
                 "INNER JOIN [" & StreetDatabaseName & "].[dbo].[city] AS c ON c.[city_id] = p.[obl_center] " &
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[" & FedOkrugsTableName & "] AS fo ON fo.[id] = p.[fed_okrug] " &
                 "WHERE p.[country] = @countryId " &
+                "AND c.[has_fresh_hotels_2_5km] = 1 " &
                 "ORDER BY fo.[fed_okrug], c.[city]"
 
             dim groups as new Dictionary(Of String, FederalDistrictCities)(StringComparer.OrdinalIgnoreCase)
@@ -14086,7 +14091,8 @@ namespace HotelsApp
             dim sql as string =
                 "SELECT [city], [city_id], [city2] " &
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
-                "WHERE [country] = @countryId AND [city] IN (" & String.Join(", ", inClauseParts) & ") " &
+                "WHERE [country] = @countryId AND [has_fresh_hotels_2_5km] = 1 " &
+                "AND [city] IN (" & String.Join(", ", inClauseParts) & ") " &
                 "ORDER BY CASE [city] " & String.Join(" ", orderCaseParts) & " END"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
@@ -14128,7 +14134,7 @@ namespace HotelsApp
             "Сергиев Посад", "Переславль-Залесский", "Ростов", "Ярославль",
             "Кострома", "Иваново", "Суздаль", "Владимир"}
 
-        Private Const GoldenRingCitiesCacheKey As String = "home_golden_ring_cities"
+        Private Const GoldenRingCitiesCacheKey As String = "home_golden_ring_cities_v2"
 
         ''' <summary>
         ''' Города «Золотого кольца» с числом гостиниц у каждого. Города, которых нет в
@@ -14209,6 +14215,7 @@ namespace HotelsApp
                 "LEFT JOIN [" & StreetDatabaseName & "].[dbo].[" & PartsTableName & "] AS [pt] " &
                 "ON [pt].[id] = [c].[part] " &
                 "WHERE [c].[country] = @countryId AND [c].[city] IN (" & String.Join(", ", inClauseParts) & ") " &
+                "AND [c].[has_fresh_hotels_2_5km] = 1 " &
                 "AND TRY_CAST([c].[lat_city] AS FLOAT) IS NOT NULL " &
                 "AND TRY_CAST([c].[lng_city] AS FLOAT) IS NOT NULL " &
                 ") AS ranked WHERE [rn] = 1 ORDER BY [name_order]"
@@ -14298,7 +14305,7 @@ namespace HotelsApp
             end if
         End Sub
 
-        Private Const HomeShowcaseGroupsCacheKey As String = "home_showcase_groups"
+        Private Const HomeShowcaseGroupsCacheKey As String = "home_showcase_groups_v2"
 
         ''' <summary>
         ''' Витрина городов на главной странице (Default.aspx) — вместо всех областных центров
@@ -14700,7 +14707,7 @@ namespace HotelsApp
             return result
         End Function
 
-        Private Const ResortCitiesForCountryCacheKeyPrefix As String = "resort_cities_country|"
+        Private Const ResortCitiesForCountryCacheKeyPrefix As String = "resort_cities_country_v2|"
 
         ''' <summary>
         ''' Популярные курорты страны для её страницы в каталоге (Parts.aspx): города из
@@ -15393,6 +15400,7 @@ namespace HotelsApp
                 "FROM [" & StreetDatabaseName & "].[dbo].[city] " &
                 "WHERE [part] = @partId " &
                 "AND [count_hotels] > 5 " &
+                "AND [has_fresh_hotels_2_5km] = 1 " &
                 "AND [city] IS NOT NULL AND [city] <> ''"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
@@ -15448,7 +15456,7 @@ namespace HotelsApp
                 "WHERE [pa].[part_id] = @partId " &
                 "AND EXISTS (SELECT 1 FROM [" & StreetDatabaseName & "].[dbo].[city] AS [c] " &
                 "WHERE [c].[part] = @partId AND [c].[part_area_id] = [pa].[id] " &
-                "AND [c].[count_hotels] > 5) " &
+                "AND [c].[count_hotels] > 5 AND [c].[has_fresh_hotels_2_5km] = 1) " &
                 "ORDER BY [pa].[part_area]"
 
             using conn as new SqlConnection(connStringSettings.ConnectionString)
