@@ -6758,6 +6758,17 @@ namespace HotelsApp
             return result
         End Function
 
+        ''' <summary>Отель в мини-блоке деловой площадки: цена и расстояние от её координат.</summary>
+        Public Class BusinessVenueHotel
+            Public Property HotelId As String
+            Public Property Name As String
+            Public Property Stars As String
+            Public Property Price As Decimal
+            ''' <summary>Первый тип из types_json: hotel / hostel / apartment / guest-house…</summary>
+            Public Property Kind As String
+            Public Property DistanceMeters As Double
+        End Class
+
         Public Class ExpoCenterListItem
             Public Property ExpoCenterId As Integer
             Public Property ExpoCenterName As String
@@ -6767,6 +6778,10 @@ namespace HotelsApp
             ' (см. Business.aspx). Каталогу экспоцентров они не нужны и не мешают.
             Public Property Latitude As Double
             Public Property Longitude As Double
+            ' 01.01.2027: для хаба деловых площадок — ближайшие отели с ценой (до 5)
+            ' и общее число вариантов с актуальной ценой в радиусе 2 км от площадки.
+            Public Property Hotels As New List(Of BusinessVenueHotel)
+            Public Property PricedHotelsCount As Integer
         End Class
 
         Public Class ExpoCentersPageResult
@@ -6838,6 +6853,108 @@ namespace HotelsApp
             end using
 
             return result
+        End Function
+
+        ''' <summary>
+        ''' Деловые площадки города для хаба /{city2}/{city_id}/business.
+        ''' Берём только канонические площадки справочника (expocenter_translit3 заполнен)
+        ''' и только с настоящими координатами: строки, где lat/lng совпадает с центром
+        ''' города (заглушка), не показываем — иначе «отели рядом» считались бы от центра.
+        '''
+        ''' У каждой площадки — до пяти ближайших отелей с актуальной ценой (price IS NOT NULL,
+        ''' price_updated_at не старше 14 суток) в радиусе 2 км от КООРДИНАТ ЭТОЙ ПЛОЩАДКИ.
+        ''' Сначала берём именно тип hotel, а если таких меньше пяти — добираем остальные
+        ''' варианты размещения по расстоянию (например, у Сколково рядом апартаменты).
+        ''' Цена и расстояние считаются по каждой гостинице отдельно, без общего списка города.
+        '''
+        ''' PricedHotelsCount — сколько всего вариантов размещения с ценой в радиусе 2 км;
+        ''' Hotels — не более пяти ближайших из них (с приоритетом типа hotel).
+        ''' </summary>
+        Public Shared Function GetBusinessVenuesForCity(cityId As Integer) As List(Of ExpoCenterListItem)
+            Dim result As New List(Of ExpoCenterListItem)()
+
+            Dim connStringSettings = ConfigurationManager.ConnectionStrings(ConnectionStringName)
+            If connStringSettings Is Nothing Then Return result
+
+            Dim radiusMeters As Double = 2000.0
+            Dim sql As String =
+                ";WITH [Venues] AS (" &
+                " SELECT [e].[expocenter_id], LTRIM(RTRIM([e].[expocenter_name])) AS [venue_name]," &
+                "        [e].[expocenter_translit], TRY_CONVERT(FLOAT, [e].[lat]) AS [lat_f]," &
+                "        TRY_CONVERT(FLOAT, [e].[lng]) AS [lng_f]" &
+                " FROM [" & StreetDatabaseName & "].[dbo].[expocenter] AS [e]" &
+                " INNER JOIN [" & StreetDatabaseName & "].[dbo].[city] AS [c] ON [c].[city_id] = [e].[city]" &
+                " WHERE [e].[city] = @cityId AND [e].[expocenter_translit3] IS NOT NULL" &
+                "   AND TRY_CONVERT(FLOAT, [e].[lat]) BETWEEN -89 AND 89" &
+                "   AND TRY_CONVERT(FLOAT, [e].[lng]) BETWEEN -180 AND 180" &
+                "   AND NOT (TRY_CONVERT(FLOAT, [e].[lat]) = TRY_CONVERT(FLOAT, [c].[lat_city])" &
+                "        AND TRY_CONVERT(FLOAT, [e].[lng]) = TRY_CONVERT(FLOAT, [c].[lng_city]))" &
+                "), [Ranked] AS (" &
+                " SELECT [v].[expocenter_id], [v].[lat_f], [v].[lng_f], [h].[hotel_id], [h].[name_ru]," &
+                "        [h].[stars], [h].[price], [h].[price_updated_at]," &
+                "        ISNULL(JSON_VALUE([h].[types_json], '$[0]'), '') AS [primary_type]," &
+                "        [h].[geo_location].STDistance(geography::Point([v].[lat_f], [v].[lng_f], 4326)) AS [distance_m]," &
+                "        COUNT(*) OVER (PARTITION BY [v].[expocenter_id]) AS [priced_count]," &
+                "        ROW_NUMBER() OVER (PARTITION BY [v].[expocenter_id]" &
+                "            ORDER BY CASE WHEN ISNULL(JSON_VALUE([h].[types_json], '$[0]'), '') = 'hotel' THEN 0 ELSE 1 END," &
+                "                     [h].[geo_location].STDistance(geography::Point([v].[lat_f], [v].[lng_f], 4326))," &
+                "                     [h].[price], [h].[hotel_id]) AS [rn]" &
+                " FROM [Venues] AS [v]" &
+                " INNER JOIN [bigdata].[dbo].[Hotels] AS [h]" &
+                "    ON [h].[geo_location] IS NOT NULL" &
+                "   AND [h].[price] IS NOT NULL" &
+                "   AND [h].[price_updated_at] IS NOT NULL" &
+                "   AND [h].[price_updated_at] >= DATEADD(DAY, -14, SYSUTCDATETIME())" &
+                "   AND [h].[geo_location].STDistance(geography::Point([v].[lat_f], [v].[lng_f], 4326)) <= @radiusMeters" &
+                ")" &
+                " SELECT [v].[expocenter_id], [v].[venue_name], [v].[expocenter_translit]," &
+                "        [v].[lat_f], [v].[lng_f], [r].[hotel_id], [r].[name_ru], [r].[stars]," &
+                "        [r].[price], [r].[primary_type], [r].[distance_m], [r].[priced_count]" &
+                " FROM [Venues] AS [v]" &
+                " LEFT JOIN [Ranked] AS [r] ON [r].[expocenter_id] = [v].[expocenter_id] AND [r].[rn] <= 5" &
+                " ORDER BY [v].[expocenter_id], [r].[rn]"
+
+            Using conn As New SqlConnection(connStringSettings.ConnectionString)
+                Using cmd As New SqlCommand(sql, conn)
+                    cmd.Parameters.Add("@cityId", SqlDbType.Int).Value = cityId
+                    cmd.Parameters.Add("@radiusMeters", SqlDbType.Float).Value = radiusMeters
+                    conn.Open()
+                    Using reader As SqlDataReader = cmd.ExecuteReader()
+                        Dim byId As New Dictionary(Of Integer, ExpoCenterListItem)()
+                        While reader.Read()
+                            Dim venueId As Integer = ReadInt(reader, "expocenter_id")
+                            Dim venue As ExpoCenterListItem = Nothing
+                            If Not byId.TryGetValue(venueId, venue) Then
+                                venue = New ExpoCenterListItem With {
+                                    .ExpoCenterId = venueId,
+                                    .ExpoCenterName = ReadString(reader, "venue_name"),
+                                    .ExpoCenterSlug = ReadString(reader, "expocenter_translit"),
+                                    .Latitude = ReadCoordinate(reader, "lat_f"),
+                                    .Longitude = ReadCoordinate(reader, "lng_f")
+                                }
+                                byId(venueId) = venue
+                                result.Add(venue)
+                            End If
+
+                            If Not Convert.IsDBNull(reader("hotel_id")) Then
+                                Dim h As New BusinessVenueHotel With {
+                                    .HotelId = Convert.ToString(reader("hotel_id"), CultureInfo.InvariantCulture),
+                                    .Name = ReadString(reader, "name_ru").Trim(),
+                                    .Stars = ReadString(reader, "stars").Trim(),
+                                    .Price = Convert.ToDecimal(reader("price"), CultureInfo.InvariantCulture),
+                                    .Kind = ReadString(reader, "primary_type").Trim(),
+                                    .DistanceMeters = Convert.ToDouble(reader("distance_m"), CultureInfo.InvariantCulture)
+                                }
+                                venue.Hotels.Add(h)
+                                Dim pricedCount As Integer = Convert.ToInt32(reader("priced_count"), CultureInfo.InvariantCulture)
+                                If pricedCount > venue.PricedHotelsCount Then venue.PricedHotelsCount = pricedCount
+                            End If
+                        End While
+                    End Using
+                End Using
+            End Using
+
+            Return result
         End Function
 
         Public Class ChurchListItem

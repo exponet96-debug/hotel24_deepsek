@@ -13,15 +13,12 @@ Imports HotelsApp
 ''' приходят ИЗ БАЗЫ, а не из строки запроса. Города с таким номером нет — уходим на
 ''' главную, как это делают каталоги.
 '''
-''' Сам текст статьи пишет модель, а не мы: задание владельца и всё хозяйство вокруг него
-''' лежат в BusinessGuide. Страница делает из этого ровно два вывода:
-'''   * статья уже написана (память приложения или таблица PlaceGuides) — отдаём её
-'''     СЕРВЕРОМ прямо в разметке. Так её видят и все повторные посетители, и поисковые
-'''     обходчики, и стоит это один SELECT;
-'''   * статьи ещё нет — рисуем заглушку, а текст просит у ручки /businessguide.ashx уже
-'''     браузер. Ответ модели идёт секунды, и держать на них саму страницу нельзя.
-''' Здесь нарочно НЕ вызывается BusinessGuide.Build: первый посетитель не должен ждать
-''' модель с пустым экраном, а обходчик — заказывать нам платную генерацию.
+    ''' 01.01.2027: страница переделана в настоящий хаб деловых площадок (вариант А).
+    ''' Никакой статьи модели и общего списка отелей: только справочник канонических
+    ''' площадок с координатами и POI-страницами. У каждой площадки собственная карточка:
+    ''' до пяти ближайших отелей с актуальной ценой в радиусе 2 км от ЕЁ координат,
+    ''' расстояние и ссылка на её лендинг. Всё собирается сервером сразу — поэтому
+    ''' страница всегда index, follow, без скелетонов и фоновой генерации.
 '''
 ''' AutoEventWireup="false" в директиве страницы не случайно: обработчик навешен через
 ''' Handles Me.Load, и при включённом AutoEventWireup он отработал бы дважды — вместе с
@@ -65,18 +62,6 @@ Public Class BusinessPage
     ''' «где остановиться»: ссылка на каталог метро в городе без метро вела бы в пустоту
     ''' (справочник один общий, см. HotelsDb.GetAvailableCatalogsForCity).</summary>
     Protected CityCatalogLinks As New List(Of HotelsDb.CityCatalogLink)
-
-    ''' <summary>Готовая статья из памяти или базы. Пусто — её ещё не писали, и страница
-    ''' покажет заглушку, а текст подгрузит скрипт.</summary>
-    Protected GuideHtml As String = ""
-
-    ''' <summary>Есть ли что отдавать сервером — разметка выбирает ветку по этому
-    ''' признаку, а не по длине строки, чтобы условие читалось.</summary>
-    Protected ReadOnly Property GuideReady As Boolean
-        Get
-            Return GuideHtml.Length > 0
-        End Get
-    End Property
 
     Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
         Dim cityIdRaw As String = Q("s_city")
@@ -129,13 +114,6 @@ Public Class BusinessPage
             Return
         End If
 
-        ' Только готовое: Stored не ходит к модели и не стоит денег (см. BusinessGuide).
-        Try
-            GuideHtml = BusinessGuide.Stored(ResolvedCityId)
-        Catch ex As Exception
-            GuideHtml = ""
-        End Try
-
         ' Соседний гид этого же города — ссылка на него появится, только если текст у
         ' него уже есть (см. BusinessGuideReady/WeekendGuideReady).
         Try
@@ -156,24 +134,14 @@ Public Class BusinessPage
             CityCatalogLinks = New List(Of HotelsDb.CityCatalogLink)()
         End Try
 
-        ' Площадки для списка и для разметки — пересечение двух источников, и ни один из
-        ' них в одиночку не годится.
-        '
-        ' Справочник экспоцентров знает настоящие координаты и адрес страницы, но он
-        ' широкий: вместе с «Крокус Экспо» в нём лежат «Anima Art Gallery» и «Art boutique
-        ' Moon». Это выставочные залы, но не деловые площадки, и на этой странице им не
-        ' место — задание модели прямо велит исключить художественные галереи.
-        '
-        ' Статья знает, какие площадки деловые, но у неё нет ни координат, ни страниц.
-        '
-        ' Берём то, что есть в обоих: площадки справочника, НАЗВАННЫЕ в статье. Проверка
-        ' точная, без догадок по названию: при написании статьи BusinessGuide подставил в
-        ' неё ссылки на страницы площадок (StreetGuide.LinkPlaces), и достаточно поискать
-        ' в готовой разметке этот самый адрес.
-        '
-        ' Пока статьи нет (первый заход, текст ещё пишется) список пуст и блока на странице
-        ' нет — показывать «эти площадки» раньше, чем появилось «эти», не из чего.
-        CityVenues = MentionedVenues(BusinessGuide.CityVenues(ResolvedCityId))
+        ' 01.01.2027: хаб деловых площадок строится не из текста модели, а из справочника.
+        ' Только канонические площадки с настоящими координатами; у каждой — свои ближайшие
+        ' отели с ценой в радиусе 2 км (см. HotelsDb.GetBusinessVenuesForCity).
+        Try
+            CityVenues = HotelsDb.GetBusinessVenuesForCity(ResolvedCityId)
+        Catch ex As Exception
+            CityVenues = New List(Of HotelsDb.ExpoCenterListItem)()
+        End Try
 
         ' Форма поиска гостиниц наверху: город и его центр уже резолвлены, поэтому поиск
         ' уходит на /online сразу по этому городу — без координат первая же отправка ушла
@@ -312,106 +280,132 @@ Public Class BusinessPage
         Return AreaSuffix() & CityRegionSuffix()
     End Function
 
-    ''' <summary>Заголовок страницы и h1 — разметка выводит его в обоих местах.</summary>
+    ''' <summary>
+    ''' 01.01.2027: единый шаблон title хаба — «Деловые площадки в городе: отели на
+    ''' выставки и форумы — от N ₽». Цена — минимальная среди отелей, реально показанных
+    ''' в мини-блоках (актуальная цена, радиус 2 км от площадки). H1 — про площадки и
+    ''' деловой туризм, без коммерческого хвоста цены.
+    ''' </summary>
     Protected Function GetPageTitle() As String
         Dim city As String = CityInPrepositional()
-
-        If city.Length = 0 Then
-            Return "Где проходят выставки и деловые форумы"
+        Dim head As String = If(city.Length > 0, "Деловые площадки " & city & CityPlaceSuffix(), "Деловые площадки")
+        Dim title As String = head & ": отели на выставки и форумы"
+        Dim minPrice As Decimal? = MinDisplayedHotelPrice()
+        If minPrice.HasValue Then
+            title &= " — от " & FormatWholePrice(minPrice.Value) & " ₽"
         End If
-
-        Return "Где проходят выставки и деловые форумы " & city & CityPlaceSuffix()
+        Return title
     End Function
 
-    ''' <summary>
-    ''' Хвост заголовка вкладки — ": экспоцентры, конгресс-холлы и технопарки". Отдаётся ТОЛЬКО когда к названию
-    ''' города нечего дописать: у одноимённых городов его место занимают район и регион,
-    ''' и они там нужнее. Хвост одинаков у всех городов и от дублей не спасает, а длину
-    ''' съедает — поисковик обрежет заголовок как раз там, где начинается отличие.
-    ''' </summary>
-    Protected Function TitleTail() As String
-        If CityPlaceSuffix().Length > 0 Then
-            Return ""
-        End If
+    ''' <summary>H1 хаба: про деловые площадки города и деловой туризм, без цены.</summary>
+    Protected Function GetPageH1() As String
+        Dim city As String = CityInPrepositional()
+        Dim head As String = If(city.Length > 0, "Деловые площадки " & city & CityPlaceSuffix(), "Деловые площадки")
+        Return head & ": выставки, конгрессы и отели рядом"
+    End Function
 
-        Return ": экспоцентры, конгресс-холлы и технопарки"
+    ''' <summary>Хвост title больше не нужен: заголовок собирается целиком в GetPageTitle.</summary>
+    Protected Function TitleTail() As String
+        Return ""
+    End Function
+
+    ''' <summary>Минимальная цена среди отелей, которые реально выведены в карточках площадок.</summary>
+    Private Function MinDisplayedHotelPrice() As Decimal?
+        Dim best As Decimal? = Nothing
+        For Each venue As HotelsDb.ExpoCenterListItem In CityVenues
+            If venue Is Nothing OrElse venue.Hotels Is Nothing Then Continue For
+            For Each hotel As HotelsDb.BusinessVenueHotel In venue.Hotels
+                If Not best.HasValue OrElse hotel.Price < best.Value Then best = hotel.Price
+            Next
+        Next
+        Return best
     End Function
 
     Protected Function GetPageDescription() As String
-        Return HotelsFormat.PageDescription(GetPageTitle())
-    End Function
-
-    ''' <summary>
-    ''' Из всех площадок города — только те, что названы в статье.
-    '''
-    ''' Ищем не название, а АДРЕС страницы площадки: его подставил в разметку сам
-    ''' BusinessGuide, когда писал статью (StreetGuide.LinkPlaces). Поиск по названию
-    ''' ошибался бы в обе стороны — «Олимпийский» встречается в тексте и как район, а
-    ''' «Экспоцентр» модель пишет и просто словом.
-    '''
-    ''' Порядок — как в статье: читатель идёт по списку сверху вниз и находит те же
-    ''' площадки в том же порядке, в каком только что про них прочитал.
-    ''' </summary>
-    Private Function MentionedVenues(venues As List(Of HotelsDb.ExpoCenterListItem)) As List(Of HotelsDb.ExpoCenterListItem)
-        Dim found As New List(Of HotelsDb.ExpoCenterListItem)
-
-        If venues Is Nothing OrElse venues.Count = 0 OrElse GuideHtml.Length = 0 Then
-            Return found
+        Dim city As String = CityInPrepositional()
+        If CityVenues.Count = 0 Then
+            Return H("Деловые площадки " & city & ": выставочные центры, конгресс-холлы и отели рядом с ними.")
         End If
 
-        Dim order As New Dictionary(Of Integer, Integer)()
+        Dim minPrice As Decimal? = MinDisplayedHotelPrice()
+        Dim text As String = "Деловые площадки " & city & ": " & CityVenues.Count.ToString(CultureInfo.InvariantCulture) &
+            " выставочных и конгресс-центров. У каждой — ближайшие отели в радиусе 2 км с ценами"
+        If minPrice.HasValue Then text &= " от " & FormatWholePrice(minPrice.Value) & " ₽"
+        text &= " и ссылка на страницу площадки."
+        Return H(text)
+    End Function
 
-        For Each venue As HotelsDb.ExpoCenterListItem In venues
-            If venue Is Nothing Then
-                Continue For
-            End If
+    ''' <summary>Целое число цены с разделителями разрядов по-русски: 2 500.</summary>
+    Protected Function FormatWholePrice(value As Decimal) As String
+        Return Math.Round(value, 0, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))
+    End Function
 
-            Dim path As String = VenueHref(venue)
+    ''' <summary>Расстояние до отеля от координат конкретной площадки.</summary>
+    Protected Function FormatHotelDistance(distanceMeters As Double) As String
+        If distanceMeters < 1000 Then
+            Return Math.Round(distanceMeters, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) & " м"
+        End If
+        Return (distanceMeters / 1000.0).ToString("0.0", CultureInfo.GetCultureInfo("ru-RU")) & " км"
+    End Function
 
-            If path.Length = 0 Then
-                Continue For
-            End If
+    ''' <summary>Человеческое название типа жилья для бейджа (для отелей звёзды показываем отдельно).</summary>
+    Protected Function HotelKindLabel(kind As String) As String
+        Select Case (kind & "").Trim().ToLowerInvariant()
+            Case "hostel" : Return "Хостел"
+            Case "apartment", "apartments" : Return "Апартаменты"
+            Case "guest-house", "guesthouse" : Return "Гостевой дом"
+            Case "holiday-home", "holidayhome" : Return "Дом отдыха"
+            Case "cottages_and_houses", "cottage" : Return "Коттедж"
+            Case Else : Return ""
+        End Select
+    End Function
 
-            ' Кавычка после адреса обязательна: без неё ссылка на площадку 3 нашлась бы
-            ' внутри адреса площадки 37.
-            Dim at As Integer = GuideHtml.IndexOf(path & """", StringComparison.OrdinalIgnoreCase)
+    ''' <summary>Понятное название площадки для хаба; ссылка при этом ведёт на её обычную POI-страницу.</summary>
+    Protected Function VenueDisplayName(venue As HotelsDb.ExpoCenterListItem) As String
+        If venue Is Nothing Then Return ""
+        If String.Equals(venue.ExpoCenterSlug, "skolkovo", StringComparison.OrdinalIgnoreCase) Then Return "Технопарк «Сколково»"
+        Select Case venue.ExpoCenterId
+            Case 1 : Return "ЦВК «Экспоцентр»"
+            Case 2 : Return "ВДНХ"
+            Case 3 : Return "Крокус Экспо"
+            Case 4 : Return "Конгрессно-выставочный центр «Сокольники»"
+            Case 5 : Return "Манеж"
+            Case 7 : Return "Гостиный двор"
+            Case 8 : Return "Центральный дом художника (ЦДХ)"
+            Case 10 : Return "Спортивный комплекс «Олимпийский»"
+            Case 11 : Return "Центр международной торговли (ЦМТ/WTC)"
+            Case 12 : Return "Торгово-выставочный комплекс «Тишинка»"
+        End Select
+        Return Regex.Replace((venue.ExpoCenterName & "").Trim(), "\s+", " ")
+    End Function
 
-            If at < 0 Then
-                Continue For
-            End If
-
-            order(venue.ExpoCenterId) = at
-            found.Add(venue)
-        Next
-
-        found.Sort(Function(a, b) order(a.ExpoCenterId).CompareTo(order(b.ExpoCenterId)))
-
-        Return found
+    ''' <summary>Географическая оговорка там, где площадка не в центре Москвы — чтобы «рядом» было честным.</summary>
+    Protected Function VenueLocationNote(venue As HotelsDb.ExpoCenterListItem) As String
+        If venue Is Nothing Then Return ""
+        If venue.ExpoCenterId = 3 Then
+            Return "Площадка фактически находится в Красногорске за МКАД — отели считаны от её координат, а не от центра Москвы."
+        End If
+        If String.Equals(venue.ExpoCenterSlug, "skolkovo", StringComparison.OrdinalIgnoreCase) Then
+            Return "Технопарк южнее МКАД, в Инновационном центре «Сколково» — расстояния считаны от его координат. Рядом представлены апартаменты: отелей с актуальной ценой в радиусе 2 км нет."
+        End If
+        Return ""
     End Function
 
     ''' <summary>
-    ''' Разметка для машин (JSON-LD) — поисковикам и ИИ-помощникам.
-    '''
-    ''' Зачем отдельно от текста. Сам гид пишет модель, и разобрать его обратно в данные
-    ''' нечем: где там название площадки, а где оборот речи — видно только человеку. А вот
-    ''' справочник экспоцентров — это уже данные: настоящее название, настоящие координаты и
-    ''' своя страница. Их и отдаём машинам, честно и без догадок.
-    '''
-    ''' Что внутри: сама страница (Article — у неё есть текст и он про город) и список
-    ''' площадок (ItemList из ExhibitionEvent-площадок, тип Place с координатами и адресом
-    ''' страницы). Ничего, чего нет в базе, сюда не попадает: ни дат мероприятий, ни
-    ''' телефонов, ни сайтов.
-    '''
-    ''' Пустой список площадок — отдаём одну страницу без ItemList: пустой список в разметке
-    ''' говорит «мы знаем, что их нет», а правда в том, что их нет В СПРАВОЧНИКЕ.
+    ''' Разметка для машин (JSON-LD) — CollectionPage хаба и ItemList деловых площадок.
+    ''' Площадка — EventVenue с координатами и ссылкой на свою POI-страницу. Никаких
+    ''' выдуманных дат/телефонов/сайтов: только справочник и реально показанные отели.
     ''' </summary>
     Protected Function JsonLd() As String
         Dim serializer As New JavaScriptSerializer()
 
         Dim page As New Dictionary(Of String, Object)(StringComparer.Ordinal)
         page("@context") = "https://schema.org"
-        page("@type") = "Article"
+        page("@type") = "CollectionPage"
+        page("name") = GetPageH1()
         page("headline") = GetPageTitle()
+        page("description") = HttpUtility.HtmlDecode(GetPageDescription())
+        page("url") = SiteOrigin & CanonicalPath()
         page("inLanguage") = "ru-RU"
         page("mainEntityOfPage") = SiteOrigin & CanonicalPath()
 
@@ -426,24 +420,14 @@ Public Class BusinessPage
         Dim position As Integer = 0
 
         For Each venue As HotelsDb.ExpoCenterListItem In CityVenues
-            If venue Is Nothing OrElse String.IsNullOrEmpty(venue.ExpoCenterName) Then
-                Continue For
-            End If
+            If venue Is Nothing OrElse String.IsNullOrEmpty(venue.ExpoCenterName) Then Continue For
 
             position += 1
-
             Dim place As New Dictionary(Of String, Object)(StringComparer.Ordinal)
-            place("@type") = "ExhibitionEvent"
-            place("name") = venue.ExpoCenterName.Trim()
-
+            place("@type") = "EventVenue"
+            place("name") = VenueDisplayName(venue)
             Dim href As String = VenueHref(venue)
-
-            If href.Length > 0 Then
-                place("url") = SiteOrigin & href
-            End If
-
-            ' Координаты только настоящие: ноль в таблице значит «не заполнено», и выдавать
-            ' его за точку в Гвинейском заливе нельзя.
+            If href.Length > 0 Then place("url") = SiteOrigin & href
             If venue.Latitude <> 0 AndAlso venue.Longitude <> 0 Then
                 place("geo") = New Dictionary(Of String, Object)(StringComparer.Ordinal) From {
                     {"@type", "GeoCoordinates"},
@@ -451,7 +435,6 @@ Public Class BusinessPage
                     {"longitude", venue.Longitude}
                 }
             End If
-
             items.Add(New Dictionary(Of String, Object)(StringComparer.Ordinal) From {
                 {"@type", "ListItem"},
                 {"position", position},
@@ -459,18 +442,17 @@ Public Class BusinessPage
             })
         Next
 
-        If items.Count = 0 Then
-            Return Harden(serializer.Serialize(page))
-        End If
+        If items.Count = 0 Then Return Harden(serializer.Serialize(page))
 
         Dim list As New Dictionary(Of String, Object)(StringComparer.Ordinal)
         list("@context") = "https://schema.org"
         list("@type") = "ItemList"
-        list("name") = "Площадки деловых мероприятий" & If(CityInPrepositional().Length > 0, " " & CityInPrepositional(), "")
+        list("name") = "Деловые площадки" & If(CityInPrepositional().Length > 0, " " & CityInPrepositional(), "")
         list("numberOfItems") = items.Count
         list("itemListElement") = items
+        page("mainEntity") = list
 
-        Return Harden(serializer.Serialize(New Object() {page, list}))
+        Return Harden(serializer.Serialize(page))
     End Function
 
     ''' <summary>

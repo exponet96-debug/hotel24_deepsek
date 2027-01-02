@@ -1,5 +1,6 @@
-<%@ Page Title="" Language="VB" AutoEventWireup="false" EnableViewState="false" EnableEventValidation="false" CodeFile="Business.aspx.vb" Inherits="BusinessPage" %>
+﻿<%@ Page Title="" Language="VB" AutoEventWireup="false" EnableViewState="false" EnableEventValidation="false" CodeFile="Business.aspx.vb" Inherits="BusinessPage" %>
 <%@ Import Namespace="HotelsApp" %>
+<%@ Import Namespace="System.Globalization" %>
 <%@ Register Src="~/SearchForm.ascx" TagPrefix="uc" TagName="SearchForm" %>
 <%@ Register Src="~/Footer.ascx" TagPrefix="uc" TagName="Footer" %>
 
@@ -11,15 +12,9 @@
     <title><%= H(GetPageTitle()) %><%= H(TitleTail()) %></title>
     <meta name="description" content="<%= GetPageDescription() %>" />
     <link rel="canonical" href="https://www.hotel24.ru<%= H(CanonicalPath()) %>" />
-    <%-- Пока статьи нет — noindex. Заглушку индексировать нечего, а сама она от прихода
-         робота и не заполнится: текст просит скрипт, а робот скриптов не выполняет.
-         Статья пишется по заходу человека, и тогда же о странице узнают IndexNow и карта
-         сайта — робот придёт уже на готовое, и здесь будет index, follow. --%>
-    <% If GuideReady Then %>
+    <%-- 01.01.2027: хаб собирается сервером из справочника и цен — не из ответа модели,
+         поэтому готов сразу и индексируется всегда. Старый noindex-заглушки больше нет. --%>
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-    <% Else %>
-    <meta name="robots" content="noindex, follow" />
-    <% End If %>
     <link rel="icon" href="https://www.hotel24.ru/favicon.ico" />
     <%-- Разметка для машин — поисковикам и ИИ-помощникам. Собирается из справочника, а не
          из текста статьи: см. JsonLd в Business.aspx.vb. Экранировать её нельзя — это
@@ -94,6 +89,49 @@
         .guide-cta p { margin-bottom: .75rem; line-height: 1.6; }
         .guide-cta ul { margin: 0 0 .75rem; padding-left: 1.25rem; line-height: 1.7; list-style: disc outside; }
         .guide-cta a { color: #2563eb; }
+
+        /* 01.01.2027: хаб деловых площадок. Каждая площадка — своя карточка со ссылкой
+           на POI-страницу и собственным мини-блоком ближайших отелей (радиус 2 км). */
+        .venue-hub { max-width: 60rem; }
+        .venue-hub .guide-lead { margin-bottom: .5rem; }
+        .venue-hub-note { margin: 0 0 1.25rem; color: #64748b; font-size: .875rem; line-height: 1.55; }
+        .venue-list { display: grid; gap: 1rem; margin: 1.25rem 0 1.5rem; }
+        .venue-card {
+            border: 1px solid #dbe3ee; border-radius: .875rem; background: #fff;
+            padding: 1.125rem 1.25rem 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+            scroll-margin-top: 1rem;
+        }
+        .venue-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+        .venue-card h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; color: #0f172a; }
+        .venue-card h2 a { color: #0f172a; text-decoration: none; }
+        .venue-card h2 a:hover, .venue-card h2 a:focus { color: #1d4ed8; text-decoration: underline; }
+        .venue-card-count { white-space: nowrap; color: #64748b; font-size: .8125rem; line-height: 1.6; }
+        .venue-card-location { margin: .5rem 0 0; color: #475569; font-size: .875rem; line-height: 1.55; }
+        .venue-hotels-title { margin: .9rem 0 .35rem; color: #0f172a; font-size: .9375rem; font-weight: 700; }
+        .venue-hotels { list-style: none none; margin: 0; padding: 0; }
+        .venue-hotel {
+            display: flex; align-items: baseline; justify-content: space-between; gap: .875rem;
+            border-top: 1px solid #eef2f7; padding: .55rem 0;
+        }
+        .venue-hotel-main { min-width: 0; }
+        .venue-hotel-name { color: #0f172a; font-weight: 600; line-height: 1.4; }
+        .venue-hotel-meta { margin-left: .4rem; white-space: nowrap; color: #64748b; font-size: .8125rem; }
+        .venue-hotel-distance { display: block; margin-top: .125rem; color: #64748b; font-size: .8125rem; }
+        .venue-hotel-price { flex: 0 0 auto; white-space: nowrap; color: #0f172a; font-weight: 700; }
+        .venue-card-cta { display: inline-block; margin-top: .55rem; color: #2563eb; font-weight: 600; text-decoration: none; }
+        .venue-card-cta:hover, .venue-card-cta:focus { text-decoration: underline; }
+        .venue-separate {
+            margin: 1.5rem 0 0; border: 1px solid #dbe3ee; border-radius: .875rem;
+            background: #f8fafc; padding: 1rem 1.125rem;
+        }
+        .venue-separate h2 { margin: 0 0 .4rem; font-size: 1.125rem; color: #0f172a; }
+        .venue-separate p { margin: 0; line-height: 1.6; }
+        .venue-separate a { color: #2563eb; }
+        @media (max-width: 640px) {
+            .venue-card { padding: 1rem; }
+            .venue-hotel { align-items: flex-start; }
+            .venue-hotel-meta { display: block; margin-left: 0; white-space: normal; }
+        }
     </style>
     <link rel="stylesheet" href="/search-form.css?v=<%= HotelsFormat.AssetVersion("~/search-form.css") %>" />
 </head>
@@ -128,73 +166,18 @@
              списком площадок, но жильё ему нужно на даты мероприятия. --%>
         <uc:SearchForm runat="server" id="SearchFormControl" />
 
-        <div class="guide">
-            <h1><%= H(GetPageTitle()) %></h1>
+        <div class="guide venue-hub">
+            <h1><%= H(GetPageH1()) %></h1>
             <p class="guide-lead">
-                Экспоцентры, конгресс-холлы, технопарки и арены, где проходят промышленные
-                и отраслевые выставки, технологические форумы и крупные B2B-конференции:
-                что за площадка, какие мероприятия на ней бывают и где рядом остановиться —
-                всё про <%= H(ResolvedCityName) %>.
+                Экспоцентры, конгресс-центры и технопарки <%= H(ResolvedCityName) %>: для каждой
+                площадки — её координаты и ближайшие отели с актуальными ценами в радиусе 2 км.
+                Жильё считается от самой площадки, а не от центра города.
+            </p>
+            <p class="venue-hub-note">
+                Цены обновляются ежедневно. В карточке — до пяти ближайших отелей; полный список
+                с адресом и картой открывается по ссылке на страницу площадки.
             </p>
 
-            <%-- Текст статьи.
-
-                 Первый заход: в базе ещё ничего нет, и сервер отдаёт заглушку — статью
-                 просит скрипт у ручки /businessguide.ashx, она идёт к модели несколько
-                 секунд (см. BusinessGuide).
-
-                 Все следующие заходы: статья уже написана и лежит в базе, сервер кладёт
-                 её прямо в разметку, и ни скрипт, ни ручка не нужны вовсе. Этим же
-                 вариантом страницу видят поисковые обходчики. --%>
-            <% If GuideReady Then %>
-            <div class="guide-body"><%= GuideHtml %></div>
-            <% Else %>
-            <div class="guide-body" id="guideBody">
-                <div class="guide-skeleton" id="guideSkeleton" aria-hidden="true">
-                    <div class="guide-skeleton-line is-head"></div>
-                    <div class="guide-skeleton-line"></div>
-                    <div class="guide-skeleton-line"></div>
-                    <div class="guide-skeleton-line is-short"></div>
-                    <div class="guide-skeleton-line is-head"></div>
-                    <div class="guide-skeleton-line"></div>
-                    <div class="guide-skeleton-line is-short"></div>
-                </div>
-                <p class="guide-wait" id="guideWait" role="status">
-                    Собираем список площадок — это занимает несколько секунд…
-                </p>
-            </div>
-            <script>
-                (function () {
-                    var box = document.getElementById('guideBody');
-                    var wait = document.getElementById('guideWait');
-                    var skeleton = document.getElementById('guideSkeleton');
-
-                    if (!box) { return; }
-
-                    function fail() {
-                        if (skeleton) { skeleton.remove(); }
-                        if (wait) {
-                            wait.textContent = 'Список пока не готов — загляните чуть позже.';
-                        }
-                    }
-
-                    // Адрес строчными буквами: правило Lowercase_urls в web.config отдаёт
-                    // на адрес с заглавной 301, и запрос ушёл бы по второму кругу.
-                    fetch('/businessguide.ashx?c=<%= ResolvedCityId %>', { credentials: 'same-origin' })
-                        .then(function (r) {
-                            // 204 — «пока показывать нечего»: модель не ответила или
-                            // упёрлись в суточный потолок статей.
-                            if (r.status !== 200) { return ''; }
-                            return r.text();
-                        })
-                        .then(function (html) {
-                            if (!html) { fail(); return; }
-                            box.innerHTML = html;
-                        })
-                        .catch(fail);
-                })();
-            </script>
-            <% End If %>
 
             <%-- Соседний гид этого же города. Ставится, только когда текст у него уже
                  есть: вести на пустую заглушку незачем, она и сама отдаёт noindex. --%>
@@ -213,42 +196,59 @@
             </p>
             <% End If %>
 
-            <%-- Площадки, названные в статье, — списком со ссылками и кнопкой карты.
-                 Пересечение двух источников: статья говорит, какие площадки деловые, а
-                 справочник экспоцентров даёт на них настоящие координаты и свою страницу.
-                 Один справочник брать нельзя — в нём вместе с «Крокус Экспо» лежат
-                 художественные галереи, которых на этой странице быть не должно (см.
-                 MentionedVenues в Business.aspx.vb). --%>
+            <%-- 01.01.2027: настоящий хаб. Никакого общего списка отелей «рядом со всем
+                 городом»: у каждой площадки собственная карточка, собственные ближайшие
+                 отели с ценой в радиусе 2 км от ЕЁ координат и ссылка на её POI-страницу. --%>
             <% If CityVenues.Count > 0 Then %>
-            <div class="guide-venues">
-                <h2>Эти площадки на карте</h2>
-                <p>
-                    Площадки из статьи, о которых у нас есть своя страница: там карта,
-                    адрес и гостиницы вокруг.
-                </p>
-                <ul class="guide-venue-list">
-                    <% For Each venue As HotelsDb.ExpoCenterListItem In CityVenues %>
-                    <%-- Имя локальной переменной НЕ должно повторять имя функции VenueHref:
-                         регистр для VB значения не имеет, локальная затенила бы функцию, и
-                         «VenueHref(venue)» читалось бы как символ строки по номеру. Так и
-                         случилось: BC30311, «невозможно преобразовать ExpoCenterListItem в
-                         Integer». --%>
-                    <% Dim venuePath As String = VenueHref(venue) %>
-                    <li>
-                        <% If venuePath.Length > 0 Then %>
-                        <a href="<%= H(venuePath) %>"><%= H(venue.ExpoCenterName) %></a>
-                        <% Else %>
-                        <%= H(venue.ExpoCenterName) %>
-                        <% End If %>
-                    </li>
-                    <% Next %>
-                </ul>
-                <%-- Кнопка и её id — те же, что на каталогах: их ищет
-                     map-fullscreen-claude.js. Карточек выдачи здесь нет, поэтому карта
-                     открывается по городу из #mapTempData внизу страницы и догружает метки
-                     гостиниц по видимой части. --%>
-                <button type="button" class="show-map-btn" id="showmap">🗺 Показать на карте</button>
+            <div class="venue-list">
+                <% For Each venue As HotelsDb.ExpoCenterListItem In CityVenues %>
+                <% Dim venuePath As String = VenueHref(venue) %>
+                <article class="venue-card" id="venue-<%= venue.ExpoCenterId %>">
+                    <div class="venue-card-head">
+                        <h2><a href="<%= H(venuePath) %>"><%= H(VenueDisplayName(venue)) %></a></h2>
+                        <span class="venue-card-count">Вариантов с ценой в радиусе 2 км: <%= venue.PricedHotelsCount.ToString("N0", CultureInfo.GetCultureInfo("ru-RU")) %></span>
+                    </div>
+                    <% Dim locationNote As String = VenueLocationNote(venue) %>
+                    <% If locationNote.Length > 0 Then %>
+                    <p class="venue-card-location"><%= H(locationNote) %></p>
+                    <% End If %>
+                    <% If venue.Hotels.Count > 0 Then %>
+                    <p class="venue-hotels-title"><% If String.Equals(venue.ExpoCenterSlug, "skolkovo", StringComparison.OrdinalIgnoreCase) Then %>Ближайшие варианты размещения с ценами<% Else %>Ближайшие отели с ценами<% End If %></p>
+                    <ul class="venue-hotels">
+                        <% For Each hotel As HotelsDb.BusinessVenueHotel In venue.Hotels %>
+                        <% Dim kindLabel As String = HotelKindLabel(hotel.Kind) %>
+                        <li class="venue-hotel">
+                            <div class="venue-hotel-main">
+                                <span class="venue-hotel-name"><%= H(hotel.Name) %></span>
+                                <% If hotel.Stars.Length > 0 OrElse kindLabel.Length > 0 Then %>
+                                <span class="venue-hotel-meta"><% If hotel.Stars.Length > 0 Then %><%= H(hotel.Stars) %>★<% End If %><% If hotel.Stars.Length > 0 AndAlso kindLabel.Length > 0 Then %> · <% End If %><%= H(kindLabel) %></span>
+                                <% End If %>
+                                <span class="venue-hotel-distance"><%= H(FormatHotelDistance(hotel.DistanceMeters)) %> от площадки</span>
+                            </div>
+                            <div class="venue-hotel-price">от <%= H(FormatWholePrice(hotel.Price)) %> ₽</div>
+                        </li>
+                        <% Next %>
+                    </ul>
+                    <% Else %>
+                    <p class="venue-card-location">В радиусе 2 км пока нет вариантов с актуальной ценой.</p>
+                    <% End If %>
+                    <a class="venue-card-cta" href="<%= H(venuePath) %>">Отели рядом с площадкой: адрес, карта и все варианты →</a>
+                </article>
+                <% Next %>
             </div>
+            <% Else %>
+            <p>В справочнике пока нет деловых площадок этого города. <a href="<%= H(CityPath()) %>">Гостиницы города <%= H(ResolvedCityName) %></a>.</p>
+            <% End If %>
+
+            <% If ResolvedCityId = 1 Then %>
+            <section class="venue-separate">
+                <h2>Концерты в Крокус Сити Холле</h2>
+                <p>
+                    Крокус — не только выставочный центр. Для поездки на концерт в Крокус Сити Холл
+                    у нас отдельная подборка: <a href="/krasnogorsk/1395/concert-halls/hotels-near-concert-hall/1777">отели рядом с концертной площадкой</a>
+                    с ценами и расстоянием от неё, а не от центра Москвы.
+                </p>
+            </section>
             <% End If %>
 
             <div class="guide-cta">
@@ -333,52 +333,6 @@
     </div>
 
     <uc:Footer runat="server" id="SiteFooterControl" />
-    <% If ResolvedCityId > 0 Then %>
-    <%-- Настройки полноэкранной карты (window.temp) — тем же способом и под тем же
-         идентификатором, что на лендинге города и на каталогах: скрипт карты читает этот
-         атрибут сам. --%>
-    <div id="mapTempData" data-temp="<%= H(HotelsFormat.CityMapTempJson(ResolvedCityId, ResolvedCountryId, ResolvedCityName, ResolvedCityLat, ResolvedCityLng)) %>" style="display: none" aria-hidden="true"></div>
-    <%-- Сам скрипт карты — самый большой на сайте, и странице на загрузке он не нужен
-         вовсе: грузим его в простое после load, а если человек нажал раньше — немедленно,
-         перехватив pointerdown на фазе погружения (обработчик самого скрипта к этому
-         моменту ещё не навешен, и первый клик иначе пропал бы). Тот же приём, что на
-         лендинге города и каталогах. --%>
-    <script>
-        (function () {
-            var src = '/map-fullscreen-claude.js?v=<%= HotelsFormat.AssetVersion("~/map-fullscreen-claude.js") %>';
-            var started = false;
-
-            function loadMapScript() {
-                if (started) { return; }
-                started = true;
-                var s = document.createElement('script');
-                s.src = src;
-                document.body.appendChild(s);
-            }
-
-            document.addEventListener('pointerdown', function (e) {
-                var t = e.target;
-                if (t && t.closest && t.closest('#showmap')) {
-                    loadMapScript();
-                }
-            }, true);
-
-            function scheduleMapScript() {
-                if (window.requestIdleCallback) {
-                    requestIdleCallback(loadMapScript, { timeout: 2500 });
-                } else {
-                    setTimeout(loadMapScript, 800);
-                }
-            }
-
-            if (document.readyState === 'complete') {
-                scheduleMapScript();
-            } else {
-                window.addEventListener('load', scheduleMapScript);
-            }
-        })();
-    </script>
-    <% End If %>
     <script src="/wishlist.js?v=<%= HotelsFormat.AssetVersion("~/wishlist.js") %>"></script>
 
 </body>
