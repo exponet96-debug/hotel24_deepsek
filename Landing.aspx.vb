@@ -9206,10 +9206,14 @@ Public Class Landing
 
         If Not String.IsNullOrEmpty(ResolvedNearestHotelName) AndAlso
            ResolvedNearestDistanceKm.HasValue AndAlso ResolvedNearestPriceFound.HasValue Then
-            Dim lead As String = "Ближайший вариант"
-            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) AndAlso
-               ResolvedNearestHotelType.IndexOf("отель", StringComparison.OrdinalIgnoreCase) >= 0 Then
-                lead = "Ближайший отель"
+            ' 02.01.2027: в коротком сниппете рядом с названием ближайшего объекта
+            ' обязательно пишем его категорию из данных карточки — «апартаменты
+            ' Херсонская улица, 21А», «отель …», «хостел …». Раньше тип был только
+            ' в FAQ и карточке, а сниппет начинался сразу с имени. Зачин всегда
+            ' «Ближайший вариант — », чтобы не получалось «Ближайший отель — отель …».
+            Dim nearestType As String = ""
+            If Not String.IsNullOrEmpty(ResolvedNearestHotelType) Then
+                nearestType = H(ResolvedNearestHotelType.Trim().ToLowerInvariant()) & " "
             End If
             ' То же расстояние, что видно в карточке: от ориентира страницы по Haversine,
             ' а не distance_km из SQL (он может отличаться на метр из-за округления).
@@ -9220,7 +9224,7 @@ Public Class Landing
             If String.IsNullOrEmpty(nearestDistanceText) Then
                 nearestDistanceText = HotelsFormat.FormatDistance(ResolvedNearestDistanceKm.Value)
             End If
-            parts.Add(lead & " — " & H(ResolvedNearestHotelName) & " (" &
+            parts.Add("Ближайший вариант — " & nearestType & H(ResolvedNearestHotelName) & " (" &
                 H(nearestDistanceText) & " по прямой, от " &
                 FormatPriceWhole(CDbl(ResolvedNearestPriceFound.Value)) & " " & PriceFilterCurrencySymbol() & ").")
         End If
