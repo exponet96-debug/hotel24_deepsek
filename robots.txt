@@ -102,8 +102,6 @@ Disallow: /*.ashx*
 
 Clean-param: adults&sort&min&max&to&place&from&lat&lng&utm_source&utm_medium&page&type_hotel&myCountry&checkoutDate&checkinDate&max_price&min_price&stars&meal&amenities&childrenAges&ask&uid&s_stars&s_min_price&s_max_price&s_meal_type&s_amenities&s_type_hotel&letter&q&district
 
-Sitemap: https://www.hotel24.ru/sitemap_weekend
-Sitemap: https://www.hotel24.ru/sitemap_business
 Sitemap: https://www.hotel24.ru/sitemap_hostels
 Sitemap: https://www.hotel24.ru/sitemapaero
 Sitemap: https://www.hotel24.ru/sitemapvokzal
@@ -111,7 +109,6 @@ Sitemap: https://www.hotel24.ru/sitemapvokzal
 Sitemap: https://www.hotel24.ru/sitemapstadiums
 Sitemap: https://www.hotel24.ru/sitemaplawcourt
 
-Sitemap: https://www.hotel24.ru/sitemapnightclub
 Sitemap: https://www.hotel24.ru/sitemapembassy
 
 Sitemap: https://www.hotel24.ru/sitemapexpo
